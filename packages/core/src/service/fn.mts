@@ -4,7 +4,7 @@ import {async} from "@typesec/the/async";
 import {fn, is} from "@typesec/the/fn";
 import {task} from "@typesec/the/task";
 
-import {isAsyncDisposable, isDisposable, toAsyncDisposable} from "../lib/dispostable.mjs";
+import {isAsyncDisposable, isDisposable, toAsyncDisposable} from "../lib/disposable.mjs";
 import {lifecycle} from "../runtime/controller/lifecycle.mjs";
 import {RuntimeClosedException} from "../runtime/controller/RuntimeClosedException.mjs";
 import type {RuntimeController} from "../runtime/controller/RuntimeController.mjs";

@@ -7,7 +7,7 @@ import {
     toDisposable,
     withDisposable,
     withDisposablePending,
-} from "../../dispostable.mjs";
+} from "../../disposable.mjs";
 
 describe("disposable", () => {
     test("isAsyncDisposable(value)", () => {

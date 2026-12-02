@@ -1,7 +1,7 @@
 import {assert} from "@typesec/the/assert";
 import type {Prop} from "@typesec/the/type";
 
-import {toAsyncDisposable} from "../lib/dispostable.mjs";
+import {toAsyncDisposable} from "../lib/disposable.mjs";
 import {WeakSequence} from "../lib/WeakSequence.mts";
 import {registration} from "../service/registration.mjs";
 import {store} from "./controller/hmr.mjs";

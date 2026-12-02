@@ -23,8 +23,14 @@
     "./bytes": {
       "import": "./src/bytes.mts"
     },
+    "./classes": {
+      "import": "./src/classes.mts"
+    },
     "./date": {
       "import": "./src/date.mts"
+    },
+    "./disposable": {
+      "import": "./src/disposable.mts"
     },
     "./env": {
       "import": "./src/env.mts"

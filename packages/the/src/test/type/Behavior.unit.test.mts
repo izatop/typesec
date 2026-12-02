@@ -152,6 +152,13 @@ describe("Type", () => {
         expect(isXEqualToY<KeyOf<D1, any>, string | number | symbol>(true)).toBeTrue();
     });
 
+    test("KeyOf<{....}, I>", () => {
+        type D1 = {a: 1; b: 2; [k: symbol]: true; [k: number]: false};
+        expect(isXEqualToY<KeyOf<D1, string>, "a" | "b">(true)).toBeTrue();
+        expect(isXEqualToY<KeyOf<D1, string>, string>(false)).toBeFalse();
+        expect(isXEqualToY<KeyOf<D1, string>, "e">(false)).toBeFalse();
+    });
+
     test("ValueOf<T>", () => {
         type T = {a: 1; b: "x"};
         expect(isXEqualToY<ValueOf<T>, 1 | "x">(true)).toBeTrue();

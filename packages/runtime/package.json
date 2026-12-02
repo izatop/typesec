@@ -1,0 +1,18 @@
+{
+  "name": "@typesec/runtime",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.mts",
+  "module": "./src/index.mts",
+  "exports": {
+    ".": {
+      "import": "./src/index.mts"
+    }
+  },
+  "dependencies": {
+    "@typesec/the": "workspace:*",
+    "@typesec/tracer": "workspace:*",
+    "zod": "catalog:"
+  }
+}

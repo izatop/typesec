@@ -2,7 +2,7 @@ import {describe, expect, mock, test} from "bun:test";
 
 import {ApplicationException} from "@typesec/the/errors";
 
-import {toAsyncDisposable, toDisposable} from "../../../../lib/dispostable.mjs";
+import {toAsyncDisposable, toDisposable} from "../../../../lib/disposable.mjs";
 import {RuntimeClosedException, RuntimeController} from "../../index.mjs";
 
 describe("RuntimeController late registration", () => {

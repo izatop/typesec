@@ -1,6 +1,6 @@
 import {describe, expect, mock, test} from "bun:test";
 
-import {toAsyncDisposable, toDisposable} from "../../../lib/dispostable.mjs";
+import {toAsyncDisposable, toDisposable} from "../../../lib/disposable.mjs";
 import {dispose} from "../../dispose.mjs";
 
 describe("dispose regressions", () => {

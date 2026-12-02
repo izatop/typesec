@@ -1,3 +1,29 @@
+import {dispose} from "./disposable.mts";
+import {is} from "./fn.mts";
+import type {DisposableList, Fn, MaybeThenable} from "./type.mts";
+
+export type TaskResult = DisposableList | null | undefined;
+export type Task<A extends unknown[], R extends TaskResult> = Fn<A, MaybeThenable<R>>;
+export type TaskArgsResolver<A extends unknown[]> = A | Fn<[], A>;
+
+function getTaskArgs<A extends unknown[]>(args?: TaskArgsResolver<A>): A {
+    return Array.isArray(args) ? args : is(args, "function") ? args() : ([] as unknown as A);
+}
+
+/**
+ * Run task with disposable resources
+ *
+ * @param task
+ */
+async function run<R extends TaskResult>(task: Task<never[], R>): Promise<R>;
+async function run<A extends unknown[], R extends TaskResult>(task: Task<A, R>, args: TaskArgsResolver<A>): Promise<R>;
+async function run<R extends TaskResult>(task: Task<any, R>, args?: TaskArgsResolver<any>): Promise<R> {
+    const result = await task(...getTaskArgs(args));
+    await dispose(result);
+
+    return result;
+}
+
 /**
  * Awaits a promise and reports the outcome instead of throwing.
  * @category async
@@ -36,4 +62,5 @@ export const task = {
     all,
     tolerant,
     settle,
+    run,
 };

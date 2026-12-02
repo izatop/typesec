@@ -9,16 +9,19 @@ export type RefResult<T> =
     | {state: "pending"; value: Promise<T>}
     | {state: "persisted"; value: T}
     | {state: "error"; error: unknown};
+
 /**
  * The slot state, including none before the factory is first called.
  * @category lib
  */
 export type RefState<T> = RefResult<T> | {state: "none"};
+
 /**
  * Unwraps a Promise or PromiseLike factory result to its resolved value type; synchronous types stay unchanged.
  * @category lib
  */
 export type RefValue<T> = T extends PromiseLike<infer R> ? R : T;
+
 /**
  * The ensure result: T for a synchronous factory, or R | Promise<R> for a Promise or PromiseLike factory.
  * @category lib

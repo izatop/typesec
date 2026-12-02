@@ -103,7 +103,7 @@ export type Promisify<T> = T | Promise<T> | PromiseLike<T>;
  * A `Promisify` that also admits a foreign thenable.
  * @category type
  */
-export type MaybeThenable<T> = Promisify<T> | {then: (resolve: (value: number) => void) => any};
+export type MaybeThenable<T> = Promisify<T> | {then: (resolve: (value: T) => void) => unknown};
 
 /**
  * The keys of a record, optionally narrowed to one key kind.
@@ -280,3 +280,15 @@ export type Constructor<T, A extends any[] = any[], P extends Rec = Rec> = {
  * @category type
  */
 export type ConstructorAbstract<T, A extends any[] = any[], P extends Rec = Rec> = (abstract new (...args: A) => T) & P;
+
+/**
+ * Cancellable object
+ */
+export interface ICancellable {
+    cancel(): void;
+}
+
+/**
+ * Any disposable resources
+ */
+export type DisposableList = AsyncDisposable | Disposable;

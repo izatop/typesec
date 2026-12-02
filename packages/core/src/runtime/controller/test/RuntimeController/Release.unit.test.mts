@@ -2,7 +2,7 @@ import {describe, expect, mock, test} from "bun:test";
 
 import {AssertionException} from "@typesec/the/errors";
 
-import {toAsyncDisposable, toDisposable} from "../../../../lib/dispostable.mjs";
+import {toAsyncDisposable, toDisposable} from "../../../../lib/disposable.mjs";
 import {RuntimeController} from "../../index.mjs";
 
 const tick = () => new Promise((done) => setImmediate(done));
