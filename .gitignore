@@ -4,13 +4,13 @@
 # Project artifacts
 /coverage/
 /.backup/
+/.artifacts/
+/.worktrees/
 .env
-~*
 
 dist/
 node_modules/
 tsconfig.tsbuildinfo
 
-# Agents artifacts
+# Agents internal documentation
 /.agents/doc/
-/.worktrees/
