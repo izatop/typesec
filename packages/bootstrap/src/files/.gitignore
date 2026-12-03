@@ -1,21 +1,16 @@
-# MacOS
+# OS-specific files
 .DS_Store
 
-# project
+# Project artifacts
+/coverage/
+/.backup/
+.env
+~*
+
 dist/
 node_modules/
 tsconfig.tsbuildinfo
 
-# local AI documentation
+# Agents artifacts
 /.agents/doc/
-
-# testing
-/coverage
-
-# excludes
-/docker-compose.yml
-.env
-~*
-
-# sync backups
-/.backup/
+/.worktrees/
