@@ -1,6 +1,7 @@
 import {describe, expect, mock, test} from "bun:test";
 
-import {toAsyncDisposable, toDisposable} from "../../../lib/disposable.mjs";
+import {toAsyncDisposable, toDisposable} from "@typesec/the/disposable";
+
 import {define, resolve, state, unload} from "../../fn.mjs";
 
 // Bun's runner fails the running test on any unhandled rejection, so a test that awaits a tick after a release

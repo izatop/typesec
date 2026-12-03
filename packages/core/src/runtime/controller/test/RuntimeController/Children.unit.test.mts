@@ -1,6 +1,7 @@
 import {describe, expect, mock, test} from "bun:test";
 
-import {toDisposable} from "../../../../lib/disposable.mjs";
+import {toDisposable} from "@typesec/the/disposable";
+
 import {RuntimeController} from "../../index.mjs";
 import {RuntimeClosedException} from "../../RuntimeClosedException.mjs";
 

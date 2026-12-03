@@ -1,6 +1,7 @@
 import {describe, expect, mock, test} from "bun:test";
 
-import {toAsyncDisposable} from "../../../lib/disposable.mjs";
+import {toAsyncDisposable} from "@typesec/the/disposable";
+
 import {define, resolve, service, state, unload} from "../../fn.mjs";
 
 // Bun's runner fails the running test on an unhandled rejection after a loop turn, so a tick after a dropped result

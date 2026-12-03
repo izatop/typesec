@@ -1,6 +1,6 @@
 import {identify} from "@typesec/the";
+import {isAsyncDisposable, isDisposable} from "@typesec/the/disposable";
 
-import {isAsyncDisposable, isDisposable} from "../lib/disposable.mjs";
 import {tracer} from "../tracer.mjs";
 
 /**

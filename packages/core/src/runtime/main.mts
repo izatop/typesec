@@ -1,8 +1,8 @@
 import {assert} from "@typesec/the/assert";
+import {isAsyncDisposable, isDisposable, toAsyncDisposable} from "@typesec/the/disposable";
 import {identify} from "@typesec/the/object";
 import {get} from "radash";
 
-import {isAsyncDisposable, isDisposable, toAsyncDisposable} from "../lib/disposable.mjs";
 import {AsyncLock} from "../lib/index.mjs";
 import {registration} from "../service/registration.mjs";
 import {tracer} from "../tracer.mjs";

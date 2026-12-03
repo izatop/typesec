@@ -1,7 +1,8 @@
 import {describe, expect, mock, spyOn, test} from "bun:test";
 
+import {toAsyncDisposable, toDisposable} from "@typesec/the/disposable";
+
 import {ExitSignals} from "../../../../const.mjs";
-import {toAsyncDisposable, toDisposable} from "../../../../lib/disposable.mjs";
 import {RuntimeClosedException, RuntimeController} from "../../index.mjs";
 
 describe("RuntimeController resource ownership", () => {

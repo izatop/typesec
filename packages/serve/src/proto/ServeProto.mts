@@ -1,7 +1,8 @@
 import {hostname} from "node:os";
 import path from "node:path";
 
-import {dispose, runtime, toAsyncDisposable} from "@typesec/core";
+import {dispose, runtime} from "@typesec/core";
+import {toAsyncDisposable} from "@typesec/the/disposable";
 import {wrap} from "@typesec/tracer";
 import {getHandle, type MainArgs, ProtoAbstract} from "@typesec/unit";
 import {type BunRequest, FileSystemRouter, type MatchedRoute, type Serve, type Server} from "bun";

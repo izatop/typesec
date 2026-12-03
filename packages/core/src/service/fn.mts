@@ -1,10 +1,10 @@
 import {defnify, type Fn, identify} from "@typesec/the";
 import {assert} from "@typesec/the/assert";
 import {async} from "@typesec/the/async";
+import {isAsyncDisposable, isDisposable, toAsyncDisposable} from "@typesec/the/disposable";
 import {fn, is} from "@typesec/the/fn";
 import {task} from "@typesec/the/task";
 
-import {isAsyncDisposable, isDisposable, toAsyncDisposable} from "../lib/disposable.mjs";
 import {lifecycle} from "../runtime/controller/lifecycle.mjs";
 import {RuntimeClosedException} from "../runtime/controller/RuntimeClosedException.mjs";
 import type {RuntimeController} from "../runtime/controller/RuntimeController.mjs";

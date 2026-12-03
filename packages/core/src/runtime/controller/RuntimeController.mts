@@ -1,6 +1,7 @@
 import {scheduler} from "node:timers/promises";
 
 import {assert} from "@typesec/the/assert";
+import {toAsyncDisposable} from "@typesec/the/disposable";
 import {identify} from "@typesec/the/object";
 import {task} from "@typesec/the/task";
 import type {Fn, Promisify} from "@typesec/the/type";
@@ -9,7 +10,6 @@ import {type Tracer, wrap} from "@typesec/tracer";
 import {ExitSignals} from "../../const.mjs";
 import type {EnvModeType} from "../../env.mjs";
 import {AsyncLock} from "../../lib/AsyncLock.mjs";
-import {toAsyncDisposable} from "../../lib/disposable.mjs";
 import {DisposableListener} from "../../lib/DisposableListener.mts";
 import {Ref} from "../../lib/Ref.mjs";
 import {WeakSequence} from "../../lib/WeakSequence.mts";
