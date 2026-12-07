@@ -34,8 +34,14 @@ missing one fails `bun install` with `<name>@catalog: is not in the catalog`.
 `vendor/` at the project root is the place for submodules. Checks cover the repository's own code
 only, so the shared configuration leaves `vendor/` out of `bun test`, `bun fmt` and oxlint: a
 submodule changes independently and is checked by its own pipeline, and re-running its tests and lint
-in every project that pins it slows the development loop and adds CI/CD overhead. TypeSec always sits
-there, never at the project root: `typesec sync` refuses to run from a checkout outside `vendor/`.
+in every project that pins it slows the development loop and adds CI/CD overhead. From a standalone TypeSec checkout, initialize an empty project with:
+
+```sh
+bun typesec sync -t /path/to/project
+```
+
+This initializes Git, adds TypeSec at `vendor/typesec`, creates a private `package.json` and
+runs the sync described below. An existing project reuses its vendored checkout and manifest.
 Paths below assume `vendor/typesec/`. Scaffolding the shared lint, format and TypeScript
 configuration into an existing project:
 

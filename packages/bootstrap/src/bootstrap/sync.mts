@@ -1,3 +1,4 @@
+import {existsSync} from "node:fs";
 import {mkdir, rename} from "node:fs/promises";
 import path from "node:path";
 
@@ -41,6 +42,8 @@ export type SyncOptions = {
      * It has to be the project itself or sit in the project's `vendor/`.
      */
     source?: string;
+    /** Prepare a new project or use its vendored TypeSec when the CLI receives --target. */
+    initialize?: boolean;
     prompt?: SyncPrompt;
     /** Runs after `package.json` is written; `bun install` in the CLI, omitted to skip installing. */
     install?: (target: string) => Promise<void>;
@@ -112,15 +115,22 @@ const OBSOLETE_DEPENDENCIES: Record<string, string> = {
  */
 export async function sync(options: SyncOptions): Promise<void> {
     const target = path.resolve(options.target);
-    const source = options.source ?? (await findRoot(import.meta.dir));
+    let source = options.source ?? (await findRoot(import.meta.dir));
     const log = options.log ?? (() => {});
     const manifestFile = Bun.file(path.join(target, "package.json"));
+    const exists = await manifestFile.exists();
 
-    if (!(await manifestFile.exists())) {
+    if (!exists && !options.initialize) {
         throw new Error(`No package.json in ${target}: run sync from the project root.`);
     }
 
-    const submodule = path.relative(target, source).split(path.sep).join("/");
+    const manifest: Manifest = exists ? await manifestFile.json() : {name: path.basename(target), private: true};
+    let submodule = path.relative(target, source).split(path.sep).join("/");
+
+    if (options.initialize && (submodule === ".." || submodule.startsWith("../"))) {
+        source = await prepareVendor(target);
+        submodule = path.relative(target, source).split(path.sep).join("/");
+    }
 
     if (submodule !== "" && !/^vendor\/[^/]+$/.test(submodule)) {
         throw new Error(
@@ -131,7 +141,6 @@ export async function sync(options: SyncOptions): Promise<void> {
 
     await syncFiles(target, options.now ?? new Date(), options.prompt, log);
 
-    const manifest: Manifest = await manifestFile.json();
     const before = JSON.stringify(manifest);
     const typesec: Manifest = await Bun.file(path.join(source, "package.json")).json();
 
@@ -149,6 +158,33 @@ export async function sync(options: SyncOptions): Promise<void> {
     }
 
     await options.install?.(target);
+}
+
+/** Find the target's checkout, or register the standard submodule on first use. */
+async function prepareVendor(target: string): Promise<string> {
+    await mkdir(target, {recursive: true});
+    for await (const file of new Bun.Glob("vendor/*/packages/bootstrap/package.json").scan({cwd: target})) {
+        const bootstrap = await Bun.file(path.join(target, file)).json();
+        if (bootstrap.name === "@typesec/bootstrap") return path.resolve(target, file, "../../..");
+    }
+
+    const git = async (...args: string[]) => {
+        const result = await Bun.$`git ${args}`.cwd(target).quiet().nothrow();
+        if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim() || `git ${args[0]} failed`);
+
+        return result;
+    };
+    if (!existsSync(path.join(target, ".git"))) await git("init");
+
+    const location = "vendor/typesec";
+    const entry = await git("ls-files", "--stage", "--", location);
+    if (entry.text().startsWith("160000 ")) {
+        await git("submodule", "update", "--init", "--", location);
+    } else {
+        await git("submodule", "add", "https://github.com/izatop/typesec.git", location);
+    }
+
+    return path.join(target, location);
 }
 
 async function syncFiles(target: string, now: Date, prompt: SyncPrompt | undefined, log: (line: string) => void) {

@@ -48,7 +48,10 @@ async function install(target: string): Promise<void> {
 export function syncCommand(): Command {
     return new Command("sync")
         .description("Add TypeSec's configuration files, catalog, dependencies and scripts to the project")
-        .option("-t, --target <path>", "Project root; the working directory when omitted")
+        .option(
+            "-t, --target <path>",
+            "Set up or update the project at this path (defaults to syncing the working directory)",
+        )
         .option("--no-install", "Skip bun install after updating package.json")
         .action(async (options) => {
             const terminal = process.stdin.isTTY
@@ -58,6 +61,7 @@ export function syncCommand(): Command {
             try {
                 await sync({
                     target: options.target ?? process.cwd(),
+                    initialize: options.target !== undefined,
                     prompt: terminal && terminalPrompt(terminal),
                     install: options.install ? install : undefined,
                     log: write,
