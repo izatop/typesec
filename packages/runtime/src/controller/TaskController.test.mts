@@ -4,7 +4,7 @@ import {runtime} from "../runtime.mts";
 import {TaskController} from "./TaskController.mts";
 
 describe("TaskController", () => {
-    test("main", async () => {
+    test("runs the task with its argument in a child context and returns its result", async () => {
         const payload: {value: number; children: TaskController} = {value: 0, children: runtime};
         const task = (nextValue: number) => {
             payload.value = nextValue;
@@ -23,7 +23,7 @@ describe("TaskController", () => {
         expect(payload.value).toBe(nextValue);
     });
 
-    it("should increment stack.serial", async () => {
+    it("increments sibling serials while a child is active and starts nested children at zero", async () => {
         await using tc10 = runtime.spawn();
 
         {
@@ -40,7 +40,7 @@ describe("TaskController", () => {
         expect(tc20.stack).toEqual({level: 2, serial: 0});
     });
 
-    it("should release children", async () => {
+    it("removes a disposed child from its parent and leaves its signal active", async () => {
         const tc10 = runtime.spawn();
 
         {

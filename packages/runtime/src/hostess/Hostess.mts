@@ -9,6 +9,11 @@ import {createHost} from "./factory.mts";
 import type {HostAbstract} from "./HostAbstract.mts";
 
 @ctor.satisfies<HostessConstructor>()
+/**
+ * Manages the environment host and emits the next event when the runtime generation changes.
+ *
+ * @category runtime
+ */
 export class Hostess extends Dispatcher<{next: [serial: number]}> {
     static #instance: Hostess;
 
@@ -24,22 +29,47 @@ export class Hostess extends Dispatcher<{next: [serial: number]}> {
         this.#host = createHost(this.#env);
     }
 
+    /**
+     * Returns the validated NODE_ENV value used to choose the host.
+     *
+     * @category runtime
+     */
     public get env(): NodeEnv {
         return this.#env;
     }
 
+    /**
+     * Returns the current generation number, starting at zero.
+     *
+     * @category runtime
+     */
     public get serial(): number {
         return this.#serial;
     }
 
+    /**
+     * Returns the main controller for the current generation.
+     *
+     * @category runtime
+     */
     public get controller(): MainController {
         return this.#current.ensure();
     }
 
+    /**
+     * Returns the lifecycle host selected for this environment.
+     *
+     * @category runtime
+     */
     public get host(): HostAbstract {
         return this.#host;
     }
 
+    /**
+     * Returns the shared host manager, creating it on first use.
+     *
+     * @category runtime
+     */
     public static use(): Hostess {
         if (!this.#instance) {
             this.#instance = new this();
@@ -48,6 +78,11 @@ export class Hostess extends Dispatcher<{next: [serial: number]}> {
         return this.#instance;
     }
 
+    /**
+     * Queues the current controller for release and announces the next runtime generation.
+     *
+     * @category runtime
+     */
     public static increment(): void {
         const store = this.use();
         store.#createNextGeneration();

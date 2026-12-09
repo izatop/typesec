@@ -2,10 +2,10 @@ import {afterEach, describe, expect, it} from "bun:test";
 
 import {TestLoader} from "./test/index.mts";
 
-describe("store test", () => {
+describe("Hostess preload", () => {
     afterEach(() => TestLoader.clear());
 
-    it("should initialize store", async () => {
+    it("exports the global Hostess at generation zero on first load", async () => {
         const {default: v1} = await TestLoader.imports(import("./hostess.mjs"));
         expect(v1).toBe(globalThis.Hostess);
 
@@ -14,7 +14,7 @@ describe("store test", () => {
         expect(globalThis.Hostess.use().serial).toBe(0);
     });
 
-    it("should increase generation", async () => {
+    it("advances the global Hostess to generation one on reload", async () => {
         const {default: v2} = await TestLoader.imports(import("./hostess.mjs"));
         expect(v2).toBe(globalThis.Hostess);
 
