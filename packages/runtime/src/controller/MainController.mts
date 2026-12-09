@@ -1,3 +1,4 @@
+import {als} from "../als.mts";
 import {TaskController} from "./TaskController.mts";
 
 export class MainController extends TaskController {
@@ -7,24 +8,17 @@ export class MainController extends TaskController {
         super();
     }
 
-    public static singletone(): MainController {
+    public static useStore(): MainController {
         return this.#instane;
     }
 
-    // #finalize(code: number, reason?: unknown): Promise<void> {
-    //     try {
-    //         this.abort(reason);
-    //         assert(code >= 0, new AssertionException(`Unknown exit code ${code}`));
+    public useStore(): TaskController {
+        return als.getStore() ?? this;
+    }
 
-    //         if (code === 0) {
-    //             logger.info("exit(?, ?)", code, reason);
-    //         } else {
-    //             logger.error("Unexpected exit(?, ?)", code, reason);
-    //         }
-    //     } catch {
-    //         logger.error("Unexpected exit(?, ?)", 1, reason);
-    //     }
+    public release(): Promise<void> {
+        const {host} = Hostess.use();
 
-    //     return Hostess.finalize(code);
-    // }
+        return host.release(this);
+    }
 }

@@ -1,22 +1,27 @@
 import {scheduler} from "node:timers/promises";
 
-import {type Fn, type Promisify, type Task, task, type TaskResult} from "@typesec/the";
-import {ReadonlyRef} from "@typesec/the/classes";
+import {assert, AssertionException, type Fn, type Promisify, type Task, type TaskResult} from "@typesec/the";
 
 import {als} from "../als.mts";
 
-export type TaskStack = [level: number, serial: number];
+export type TaskStack = {level: number; serial: number};
 
 export class TaskController extends AsyncDisposableStack {
     readonly #ac = new AbortController();
     readonly #children = new Set<TaskController>();
-    readonly #parent = new ReadonlyRef<TaskController>();
+    readonly #parent: TaskController;
     readonly #stack: TaskStack;
+    #spawns = 0;
 
     protected constructor(parent?: TaskController) {
         super();
 
-        this.#stack = this.#getStack(parent);
+        this.#parent = parent ?? this;
+        this.#stack = this.#getStack();
+    }
+
+    public get size(): number {
+        return this.#children.size;
     }
 
     public get stack(): TaskStack {
@@ -27,21 +32,24 @@ export class TaskController extends AsyncDisposableStack {
         return this.#ac.signal;
     }
 
-    #getStack(parent?: TaskController): TaskStack {
-        if (parent) {
-            const [level, serial] = parent.stack;
-
-            this.#parent.assign(parent);
-
-            return [level + 1, serial];
+    #getStack(): TaskStack {
+        if (this.#parent === this) {
+            return {level: 0, serial: 0};
         }
 
-        return [0, 0];
+        const {level} = this.#parent.stack;
+
+        return {level: level + 1, serial: this.#parent.#spawns};
     }
 
     public spawn(): TaskController {
+        if (0 === this.#children.size) {
+            this.#spawns = 0;
+        }
+
         const child = new TaskController(this);
         this.#children.add(child);
+        this.#spawns++;
 
         child.defer(() => {
             this.#children.delete(child);
@@ -51,16 +59,16 @@ export class TaskController extends AsyncDisposableStack {
     }
 
     public async run<A extends unknown[], R extends TaskResult, T extends Task<A, R>>(fn: T, ...args: A): Promise<R> {
-        return this.with(async () => {
-            await using stack = new AsyncDisposableStack();
-            const child = stack.use(this.spawn());
+        this.livenessAssertion();
 
-            return await als.run(child, async () => stack.use(await task.run(fn, args)));
-        });
+        await using ads = new AsyncDisposableStack();
+        const child = ads.use(this.spawn());
+
+        return ads.use(await this.with(() => fn(...args), child));
     }
 
-    public with<R>(fn: Fn<[], Promisify<R>>): Promisify<R> {
-        return als.run(this, fn);
+    public with<R>(fn: Fn<[], Promisify<R>>, context?: TaskController): Promisify<R> {
+        return als.run(context ?? this, fn);
     }
 
     public wait(delay: number): Promise<void> {
@@ -69,5 +77,16 @@ export class TaskController extends AsyncDisposableStack {
 
     public abort(reason?: unknown): void {
         this.#ac.abort(reason);
+    }
+
+    public livenessAssertion(): void {
+        assert(
+            this.disposed === false,
+            new AssertionException(
+                `Liveness assertion error at TaskController { level: ${this.stack.level}, serial: ${this.stack.serial} }`,
+            ),
+        );
+
+        this.signal.throwIfAborted();
     }
 }

@@ -1,21 +1,27 @@
+import {Dispatcher} from "@typesec/the";
 import {Ref} from "@typesec/the/async";
 import {ctor} from "@typesec/the/classes";
 
-import {GenerationController} from "../controller/GenerationController.mts";
+import {type MainController} from "../index.mts";
+import {runtime} from "../runtime.mjs";
 import {type NodeEnv, NodeEnvSchema} from "../schema.mts";
+import {createHost} from "./factory.mts";
+import type {HostAbstract} from "./HostAbstract.mts";
 
 @ctor.satisfies<HostessConstructor>()
-export class Hostess {
+export class Hostess extends Dispatcher<{next: [serial: number]}> {
     static #instance: Hostess;
 
     readonly #env: NodeEnv;
-    readonly #disposing: GenerationController[] = [];
 
     #serial: number = 0;
-    #current = new Ref(() => new GenerationController(this));
+    readonly #current = new Ref(() => runtime);
+    readonly #host: HostAbstract;
 
     private constructor() {
+        super();
         this.#env = NodeEnvSchema.parse(process.env.NODE_ENV);
+        this.#host = createHost(this.#env);
     }
 
     public get env(): NodeEnv {
@@ -26,11 +32,15 @@ export class Hostess {
         return this.#serial;
     }
 
-    public get generation(): GenerationController {
+    public get controller(): MainController {
         return this.#current.ensure();
     }
 
-    public static getStore(): Hostess {
+    public get host(): HostAbstract {
+        return this.#host;
+    }
+
+    public static use(): Hostess {
         if (!this.#instance) {
             this.#instance = new this();
         }
@@ -38,19 +48,15 @@ export class Hostess {
         return this.#instance;
     }
 
-    public static finalize(): Promise<void> {
-        return Promise.resolve();
-    }
-
     public static increment(): void {
-        const store = this.getStore();
+        const store = this.use();
         store.#createNextGeneration();
     }
 
     #createNextGeneration(): void {
-        this.#disposing.push(this.#current.ensure());
-
         this.#serial++;
-        this.#current.replace(new GenerationController(this));
+        this.#host.enqueueRuntimeTerminate(this.controller);
+        this.#current.replace(runtime);
+        this.fire("next", this.serial);
     }
 }

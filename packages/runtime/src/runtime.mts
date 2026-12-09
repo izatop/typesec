@@ -1,21 +1,14 @@
-import {als} from "./als.mts";
+import type {Task, TaskResult} from "@typesec/the";
+
 import {MainController} from "./controller/MainController.mts";
-import type {TaskController} from "./controller/TaskController.mts";
-import {Hostess} from "./hostess/Hostess.mts";
-import type {NodeEnv} from "./schema.mts";
 
-export const RuntimeProps = {
-    get env(): NodeEnv {
-        return Hostess.getStore().env;
-    },
-    get main(): MainController {
-        return MainController.singletone();
-    },
-    use(): TaskController {
-        return als.getStore() ?? this.main;
-    },
-} as const;
+export const runtime = MainController.useStore();
 
-export const runtime = Object.assign(() => RuntimeProps.main, RuntimeProps);
+export async function main<A extends unknown[], R extends TaskResult, T extends Task<A, R>>(
+    fn: T,
+    ...args: A
+): Promise<void> {
+    await runtime.run(fn, ...args);
 
-export const main = RuntimeProps.main;
+    return runtime.release();
+}

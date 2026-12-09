@@ -29,6 +29,9 @@
     "./date": {
       "import": "./src/date.mts"
     },
+    "./dispatcher": {
+      "import": "./src/dispatcher.mts"
+    },
     "./disposable": {
       "import": "./src/disposable.mts"
     },

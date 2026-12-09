@@ -10,3 +10,4 @@ export * from "./string.mjs";
 export * from "./task.mjs";
 export * from "./test.mjs";
 export * from "./type.mjs";
+export * from "./dispatcher.mjs";

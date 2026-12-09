@@ -1,6 +1,3 @@
-import {HostAbstract} from "../HostAbstract.mts";
+import {ProductionHost} from "./ProductionHost.mts";
 
-export class StageHost extends HostAbstract {
-    public override watch(): void {}
-    public override async finalize(): Promise<void> {}
-}
+export class StageHost extends ProductionHost {}

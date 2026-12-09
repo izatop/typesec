@@ -1,26 +1,55 @@
-import {describe, expect, it} from "bun:test";
+import {describe, expect, it, test} from "bun:test";
 
 import {runtime} from "../runtime.mts";
 import {TaskController} from "./TaskController.mts";
 
 describe("TaskController", () => {
-    it("should works", async () => {
-        const {main} = runtime;
-        const payload: {value: number; children?: TaskController} = {value: 0};
+    test("main", async () => {
+        const payload: {value: number; children: TaskController} = {value: 0, children: runtime};
         const task = (nextValue: number) => {
             payload.value = nextValue;
-            payload.children = runtime.use();
+            payload.children = runtime.useStore();
 
             return null;
         };
 
         const nextValue = Math.random();
-        const running = main.run(task, nextValue);
+        const running = await runtime.run(task, nextValue);
 
+        expect(running).toBe(null);
         expect(payload.children).toBeInstanceOf(TaskController);
-        expect(payload.children?.stack).toEqual([1, 0]);
-        expect(main.stack).toEqual([0, 0]);
-        expect(running).resolves.toBe(null);
+        expect(payload.children.stack).toEqual({level: 1, serial: 0});
+        expect(runtime.stack).toEqual({level: 0, serial: 0});
         expect(payload.value).toBe(nextValue);
+    });
+
+    it("should increment stack.serial", async () => {
+        await using tc10 = runtime.spawn();
+
+        {
+            await using tc11 = runtime.spawn();
+
+            expect(tc10.stack).toEqual({level: 1, serial: 0});
+            expect(tc11.stack).toEqual({level: 1, serial: 1});
+        }
+
+        await using tc12 = runtime.spawn();
+        expect(tc12.stack).toEqual({level: 1, serial: 2});
+
+        await using tc20 = tc12.spawn();
+        expect(tc20.stack).toEqual({level: 2, serial: 0});
+    });
+
+    it("should release children", async () => {
+        const tc10 = runtime.spawn();
+
+        {
+            await using _tc10 = tc10;
+            expect(runtime.size).toBe(1);
+        }
+
+        expect(runtime.size).toBe(0);
+        expect(tc10.disposed).toBeTrue();
+        expect(tc10.signal.aborted).toBeFalse();
     });
 });

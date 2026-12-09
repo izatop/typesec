@@ -1,6 +1,8 @@
 import {HostAbstract} from "../HostAbstract.mts";
 
 export class TestHost extends HostAbstract {
-    public override watch(): void {}
-    public override async finalize(): Promise<void> {}
+    public override async release(): Promise<void> {}
+
+    protected override watch(): void {}
+    protected override terminate(): void {}
 }

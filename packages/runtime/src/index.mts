@@ -1,5 +1,3 @@
-import "./hostess/store.mjs";
-
 export * from "./runtime.mjs";
 export * from "./schema.mjs";
 export * from "./controller/MainController.mjs";
