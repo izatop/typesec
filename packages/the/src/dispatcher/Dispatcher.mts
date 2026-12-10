@@ -26,8 +26,41 @@ export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStac
         return disposable;
     }
 
+    public off(): this;
+    public off<K extends KeyOf<E, string>>(event: K): this;
+    public off<K extends KeyOf<E, string>>(event: K, listener: DispatcherListener<E, K>): this;
+    public off(...args: any[]): this {
+        const [event, listener] = args;
+        if (listener) {
+            const listeners = this.#ensure(event);
+            listeners.delete(listener);
+
+            return this;
+        }
+
+        if (event) {
+            const listeners = this.#ensure(event);
+            listeners.clear();
+
+            return this;
+        }
+
+        this.#registry.clear();
+
+        return this;
+    }
+
     public on<K extends KeyOf<E, string>>(event: K, listener: DispatcherListener<E, K>): this {
         this.listen(event, listener);
+
+        return this;
+    }
+
+    public once<K extends KeyOf<E, string>>(event: K, listener: DispatcherListener<E, K>): this {
+        const dispose = this.listen(event, (...args) => {
+            listener(...args);
+            dispose();
+        });
 
         return this;
     }

@@ -1,4 +1,3 @@
-import {is} from "./fn.mjs";
 import {isNull} from "./object.mjs";
 
 /**
@@ -7,17 +6,6 @@ import {isNull} from "./object.mjs";
  */
 export type BankTypeList = "string" | "number" | "object";
 
-const validators = {
-    string: (v: unknown) => is(v, "string") && v === "",
-    object: (v: unknown) => {
-        return is(v, "object")
-            ? Array.isArray(v)
-                ? v.every((v) => v === undefined)
-                : isNull(v) || Object.keys(v).length === 0
-            : false;
-    },
-};
-
 /**
  * Whether a value carries no content: `undefined`, an empty string, `null`, an empty object, or an array of holes.
  *
@@ -25,15 +13,17 @@ const validators = {
  * @category guard
  */
 export function isBlank(value: unknown) {
-    const type = typeof value;
-
-    switch (type) {
+    switch (typeof value) {
         case "undefined":
             return true;
 
         case "string":
+            return value === "";
+
         case "object":
-            return validators[type](value);
+            return Array.isArray(value)
+                ? value.every((item) => item === undefined)
+                : isNull(value) || Object.keys(value).length === 0;
     }
 
     return false;

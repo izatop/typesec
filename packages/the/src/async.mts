@@ -44,6 +44,9 @@ function isAsyncFunction<T>(obj: unknown): obj is AsyncGenerator<T> {
     return Object.prototype.toString.call(obj) === "[object AsyncFunction]";
 }
 
+// An async generator object's constructor is the shared AsyncGeneratorFunction.prototype.
+const asyncGeneratorFunctionPrototype = (async function* () {})().constructor;
+
 /**
  * Whether the function is an `async function*`, before it is called.
  * @category async
@@ -51,9 +54,7 @@ function isAsyncFunction<T>(obj: unknown): obj is AsyncGenerator<T> {
 function isAsyncGeneratorFunction<A extends any[], R>(
     fn: Fn<A, R | AsyncGenerator<R>>,
 ): fn is Fn<A, AsyncGenerator<R>> {
-    const AsyncGeneratorFunction = async function* () {}.constructor;
-
-    return fn instanceof AsyncGeneratorFunction;
+    return asyncGeneratorFunctionPrototype.isPrototypeOf(fn);
 }
 
 /**
@@ -70,3 +71,4 @@ export const async = {
 };
 
 export * from "./async/Ref.mjs";
+export * from "./async/Cancellable.mjs";

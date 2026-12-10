@@ -1,4 +1,4 @@
-import {describe, expect, test} from "bun:test";
+import {describe, expect, spyOn, test} from "bun:test";
 
 import {ttl, type TTLString} from "../../ttl.mjs";
 
@@ -42,5 +42,14 @@ describe("ttl", () => {
         expect(() => ttl.parseString("0s" as TTLString)).toThrow("Wrong TTL value");
         expect(() => ttl.parseString("-1s" as TTLString)).toThrow("Wrong TTL value");
         expect(() => ttl.parseString("1.5s" as TTLString)).toThrow("Wrong TTL value");
+    });
+
+    test("toDate adds the TTL to the current time", () => {
+        using clock = spyOn(Date, "now").mockReturnValue(10_000);
+        expect(ttl.toDate("2s")).toEqual(new Date(12_000));
+    });
+
+    test("asSeconds preserves the seconds unit", () => {
+        expect(ttl.asSeconds(12)).toBe("12s");
     });
 });

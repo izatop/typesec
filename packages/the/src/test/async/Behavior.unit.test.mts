@@ -42,6 +42,9 @@ describe("async", () => {
 
     it("isAsyncGeneratorFunction(value)", () => {
         expect(async.isAsyncGeneratorFunction(agf)).toBeTrue();
+        expect(async.isAsyncGeneratorFunction(agf.bind(null))).toBeTrue();
         expect(async.isAsyncGeneratorFunction(it)).toBeFalse();
+        const tagged = Object.assign(() => ag, {[Symbol.toStringTag]: "AsyncGeneratorFunction"});
+        expect(async.isAsyncGeneratorFunction(tagged)).toBeFalse();
     });
 });

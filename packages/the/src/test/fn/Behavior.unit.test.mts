@@ -172,4 +172,16 @@ describe("fn utils", () => {
         expect(fn.isNotThrow(throws)).toBeFalse();
         expect(fn.isNotThrow(returns)).toBeTrue();
     });
+
+    it("truify filters falsy values", () => {
+        expect([0, 1, "", "x", false, null, undefined].filter(fn.truify)).toEqual([1, "x"]);
+    });
+
+    it("combine passes the first result to the second function", () => {
+        const describeLength = fn.combine(
+            (s: string) => s.length,
+            (n) => `length=${n}`,
+        );
+        expect(describeLength("abc")).toBe("length=3");
+    });
 });

@@ -1,6 +1,6 @@
 import {describe, expect, test} from "bun:test";
 
-import {createStrict, detectRuntime, type RuntimeEnv} from "../../env.mjs";
+import {createStrict, detectRuntime} from "../../env.mjs";
 
 describe("env", () => {
     test("createStatic(requires, payload?)", () => {
@@ -30,18 +30,22 @@ describe("env", () => {
     });
 
     test("detectRuntime()", () => {
-        let runtime: RuntimeEnv = "unknown";
-        if (typeof globalThis.Bun !== "undefined") {
-            runtime = "bun";
-        } else if (
-            typeof globalThis.process !== "undefined" &&
-            typeof globalThis.process.versions?.node !== "undefined"
-        ) {
-            runtime = "node";
-        } else if (Reflect.has(globalThis, "window")) {
-            runtime = "browser";
-        }
+        expect(detectRuntime()).toBe("bun");
+    });
 
-        expect(detectRuntime()).toBe(runtime);
+    test.each([
+        ["node", {process: {versions: {node: "test"}}, window: {}}],
+        ["browser", {window: {}}],
+        ["unknown", {}],
+    ] as const)("detectRuntime identifies %s", (expected, globals) => {
+        const host = globalThis;
+        let detected;
+        try {
+            Object.defineProperty(host, "globalThis", {value: globals});
+            detected = detectRuntime();
+        } finally {
+            Object.defineProperty(host, "globalThis", {value: host});
+        }
+        expect(detected).toBe(expected);
     });
 });
