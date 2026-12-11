@@ -7,6 +7,7 @@ describe("cache", () => {
         const key = "key";
         const random = async () => Math.random();
         const v1 = await persist(key, random);
+
         expect(v1).toBeTypeOf("number");
         expect(await persist(key, random)).toBe(v1);
     });
@@ -15,6 +16,7 @@ describe("cache", () => {
         const key = function myFn() {};
         const random = async () => Math.random();
         const v1 = await persist(key, random);
+
         expect(v1).toBeTypeOf("number");
     });
 
@@ -22,6 +24,7 @@ describe("cache", () => {
         const key = class Foo {};
         const random = async () => Math.random();
         const v1 = await persist(key, random);
+
         expect(v1).toBeTypeOf("number");
     });
 
@@ -29,6 +32,7 @@ describe("cache", () => {
         const key = {name: "key"};
         const random = async () => Math.random();
         const v1 = await persist(key, random);
+
         expect(v1).toBeTypeOf("number");
     });
 });

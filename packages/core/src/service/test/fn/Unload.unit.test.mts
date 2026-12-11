@@ -64,9 +64,11 @@ describe("service unload", () => {
         const {gate, started, hook} = gated();
         const settled = mock(() => void 0);
         const ref = define("gated", () => toAsyncDisposable(hook));
+
         await resolve(ref);
 
         const releasing = unload(ref);
+
         void releasing.then(settled);
         await started.promise;
         await tick();
@@ -89,13 +91,15 @@ describe("service unload", () => {
         const ref = define("failing", factory);
         const first = await resolve(ref);
 
-        await expect(unload(ref)).rejects.toBe(reason);
+        expect(unload(ref)).rejects.toBe(reason);
+
         await tick();
 
         expect(hook).toHaveBeenCalledTimes(1);
         expect(state(ref)).toEqual({known: true, resolved: false});
 
-        await expect(unload(ref)).resolves.toBeUndefined();
+        expect(unload(ref)).resolves.toBeUndefined();
+
         const second = await resolve(ref);
 
         expect(second).not.toBe(first);
@@ -108,9 +112,11 @@ describe("service unload", () => {
             throw reason;
         });
         const ref = define("throwing", () => toDisposable(hook));
+
         await resolve(ref);
 
-        await expect(unload(ref)).rejects.toBe(reason);
+        expect(unload(ref)).rejects.toBe(reason);
+
         await tick();
 
         expect(hook).toHaveBeenCalledTimes(1);
@@ -156,10 +162,12 @@ describe("service unload", () => {
         const {gate, hook} = gated();
         const settled = mock(() => void 0);
         const ref = define("shared", () => toAsyncDisposable(hook));
+
         await resolve(ref);
 
         const first = unload(ref);
         const second = unload(ref);
+
         void second.then(settled);
         await tick();
 
@@ -176,10 +184,11 @@ describe("service unload", () => {
         const factory = mock(() => ({}));
         const unbuilt = define("unbuilt", factory);
         const plain = define("plain", factory);
+
         await resolve(plain);
 
-        await expect(unload(unbuilt)).resolves.toBeUndefined();
-        await expect(unload(plain)).resolves.toBeUndefined();
+        expect(unload(unbuilt)).resolves.toBeUndefined();
+        expect(unload(plain)).resolves.toBeUndefined();
 
         expect(factory).toHaveBeenCalledTimes(1);
         expect(state(unbuilt)).toEqual({known: true, resolved: false});

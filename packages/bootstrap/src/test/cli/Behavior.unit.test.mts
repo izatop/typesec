@@ -52,8 +52,10 @@ test("sync -t initializes an empty directory and reuses its submodule on the nex
         GIT_CONFIG_KEY_1: "protocol.file.allow",
         GIT_CONFIG_VALUE_1: "always",
     };
+
     await Bun.$`${args}`.env(env).quiet();
     const manifest = await Bun.file(path.join(outside, "package.json")).json();
+
     expect(manifest.devDependencies["@typesec/bootstrap"]).toBe("workspace:*");
     expect(await Bun.file(path.join(outside, ".vscode/settings.json")).exists()).toBeTrue();
     expect((await Bun.$`git ls-files --stage vendor/typesec`.cwd(outside).text()).startsWith("160000 ")).toBeTrue();

@@ -115,8 +115,9 @@ export function apiCommand(name: string): Command<[], {root?: string}> {
 function invocation(command: Command<any, any>): string {
     const names: string[] = [];
 
-    for (let at: Command<any, any> | null = command; at; at = at.parent as Command<any, any> | null)
+    for (let at: Command<any, any> | null = command; at; at = at.parent as Command<any, any> | null) {
         names.unshift(at.name());
+    }
 
     return names.join(" ");
 }

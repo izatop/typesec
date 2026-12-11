@@ -126,7 +126,9 @@ function reachable(file: string, files: Map<string, FileSurface>, visiting: Set<
 
         const exposed = reachable(target, files, visiting);
         if (reexport.names === "*") {
-            for (const [name, origin] of exposed) names.set(name, origin);
+            for (const [name, origin] of exposed) {
+                names.set(name, origin);
+            }
 
             continue;
         }

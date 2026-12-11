@@ -99,6 +99,7 @@ describe("numbers", () => {
     test("random(min, max) stays within the inclusive range", () => {
         for (let i = 0; i < 100; i++) {
             const value = numbers.random(0, 10);
+
             expect(value).toBeGreaterThanOrEqual(0);
             expect(value).toBeLessThanOrEqual(10);
             expect(Number.isInteger(value)).toBeTrue();

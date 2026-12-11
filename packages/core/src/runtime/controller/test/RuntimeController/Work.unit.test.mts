@@ -184,7 +184,7 @@ describe("RuntimeController tracked work", () => {
 
         expect(await asyncFailure).toEqual({error: undefined});
         expect(cleanup).toHaveBeenCalledTimes(1);
-        await expect(controller.close()).resolves.toBeUndefined();
+        expect(controller.close()).resolves.toBeUndefined();
     });
 
     test("should leave a dropped body failure unhandled instead of swallowing it", () => {

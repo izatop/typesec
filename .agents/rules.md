@@ -75,6 +75,7 @@ one of these is the most common mistake in a TypeSec codebase.
 
 ## Code style
 
+- Enclose every `for`, `for…in`, `for…of` and `for await…of` loop body in braces, even for a single statement.
 - Separate logical blocks with blank lines; keep arrange, act and assert visibly distinct in tests.
   Consecutive single-line statements of one block stay together: a blank line marks a change of
   purpose, not every statement. Measuring `before`, calling the function and measuring `after` is one
@@ -247,6 +248,16 @@ to runtime/API or build configuration require separate agreement from a document
   global mocks require an explicit isolation assessment. Tmpfs makes storage temporary; it does
   not isolate concurrent cases.
 - Use `bun:test`; import the module under test through its `.mjs` specifier.
+- Group test statements by purpose. Use a blank line between fixture setup, installing spies or
+  listeners, exercising the subject, and checking the result. In multi-step scenarios, give each
+  state transition its own group. Keep related assertions together. In fake-timer tests, separate
+  clock setup from the protected test body and group each clock advance with its observations.
+- In Bun 1.4.5, call built-in matchers such as `expect(promise).resolves.toBe(value)` and
+  `expect(promise).rejects.toThrow(message)` without `await`. The matcher runs the event loop
+  until the promise settles and completes the assertion before the next statement runs. With fake
+  timers, advance the clock before the assertion if the promise depends on a timer firing.
+  An already-settled promise can pass the assertion while its queued reaction is still pending.
+  If the next assertion depends on that reaction, await its completion explicitly.
 - Assert types with `isXEqualToY` and `isXExtendsOfY` from `@typesec/the/test`.
 - Cover both the passing and the failing path of a guard.
 - Do not add tests that only enumerate exports or re-exports, check that imported symbols exist,

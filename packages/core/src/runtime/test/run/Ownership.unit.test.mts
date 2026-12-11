@@ -12,6 +12,7 @@ describe("run() ownership", () => {
         const gate = Promise.withResolvers<void>();
         const cleanup = mock(() => gate.promise);
         let settled = false;
+
         owned.defer(cleanup);
 
         const running = run(async () => runtime.use(), owned).then((value) => {
@@ -51,7 +52,7 @@ describe("run() ownership", () => {
             const cleanup = mock(() => void 0);
             owned.defer(cleanup);
 
-            await expect(run(task, owned)).rejects.toBe(reason);
+            expect(run(task, owned)).rejects.toBe(reason);
 
             expect(owned.signal.aborted).toBeTrue();
             expect(cleanup).toHaveBeenCalledTimes(1);
@@ -65,7 +66,7 @@ describe("run() ownership", () => {
             throw failure;
         });
 
-        await expect(run(async () => void 0, owned)).rejects.toBe(failure);
+        expect(run(async () => void 0, owned)).rejects.toBe(failure);
     });
 
     test("should report both failures with the task error suppressed", async () => {
@@ -90,6 +91,7 @@ describe("run() ownership", () => {
         const gate = Promise.withResolvers<void>();
         const task = mock(async () => void 0);
         let settled = false;
+
         owned.defer(() => gate.promise);
 
         owned.close();

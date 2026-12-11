@@ -11,6 +11,7 @@ async function* refresh() {
 test("sync updater returns a synchronous value", () => {
     const cache = new PersistCache(() => 42);
     const result = cache.ensure();
+
     expectTypeOf(result).toEqualTypeOf<number>();
     expect(result).toBe(42);
     expect(cache.isPersisted()).toBe(true);
@@ -23,6 +24,7 @@ test("PromiseLike updater returns a pending Promise and then a synchronous value
         then: (resolve, reject) => Promise.resolve(42).then(resolve, reject),
     }));
     const result = cache.ensure();
+
     expectTypeOf(result).toEqualTypeOf<number | Promise<number>>();
     expect(result).toBeInstanceOf(Promise);
     expect(cache.isPersisted()).toBe(true);
@@ -33,6 +35,7 @@ test("PromiseLike updater returns a pending Promise and then a synchronous value
 test("mixed updater preserves the synchronous or asynchronous return type", async () => {
     const cache = new PersistCache<Promisify<number>>(() => 42);
     const result = cache.ensure();
+
     expectTypeOf(result).toEqualTypeOf<number | Promise<number>>();
     expect(result).toBe(42);
 });
@@ -45,9 +48,12 @@ test("a pending factory is persisted and shared by concurrent ensure calls", asy
 
         return pending.promise;
     });
+
     expect(cache.isPersisted()).toBe(false);
+
     const first = cache.ensure();
     const second = cache.ensure();
+
     expectTypeOf(first).toEqualTypeOf<number | Promise<number>>();
     expect(first).toBe(pending.promise);
     expect(second).toBe(first);
@@ -71,6 +77,7 @@ test("listen captures an async refresh error without an active ensure caller and
 
         return calls;
     });
+
     expect(cache.isPersisted()).toBe(false);
     expect(await cache.ensure()).toBe(1);
     expect(cache.isPersisted()).toBe(true);

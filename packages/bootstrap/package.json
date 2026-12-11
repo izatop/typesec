@@ -12,6 +12,7 @@
     ".": {
       "import": "./src/index.mts"
     },
+    "./oxlint": "./src/oxlint.mjs",
     "./api": {
       "import": "./src/api/index.mts"
     }

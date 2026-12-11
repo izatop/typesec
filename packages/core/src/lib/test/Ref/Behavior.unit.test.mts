@@ -4,6 +4,7 @@ import {Ref, type RefState} from "../../Ref.mjs";
 
 test("ensure()", async () => {
     const ref = new Ref(() => Math.random());
+
     expectTypeOf(ref.ensure()).toEqualTypeOf<number>();
     expect(ref.ensure()).toBeTypeOf("number");
     expect(ref.ensure()).toBe(ref.ensure());
@@ -17,6 +18,7 @@ test("async factory is shared while pending and replaced with its resolved value
 
         return pending.promise;
     });
+
     expect(ref.persisted).toBe(false);
     expect(ref.ensure()).toBe(pending.promise);
     expect(ref.ensure()).toBe(pending.promise);
@@ -28,6 +30,7 @@ test("async factory is shared while pending and replaced with its resolved value
 
     pending.resolve(42);
     await pending.promise;
+
     expect(ref.persisted).toBe(true);
     expect(ref.ref).toEqual<RefState<number>>({state: "persisted", value: 42});
     expect(ref.ensure()).toBe(42);
@@ -41,7 +44,10 @@ test("async factory rejection replaces the pending value with a cached error", a
         calls += 1;
         throw error;
     });
-    await expect(ref.ensure()).rejects.toBe(error);
+
+    expect(ref.ensure()).rejects.toBe(error);
+
+    await Promise.resolve(); // Let Ref apply its rejection handler.
 
     expect(ref.ref).toEqual({state: "error", error});
     expect(ref.persisted).toBe(false);
@@ -59,10 +65,13 @@ test("update replaces a persisted value with an async error and can recover", as
 
         return calls;
     });
+
     expect(await ref.ensure()).toBe(1);
 
     ref.update();
-    await expect(ref.ensure()).rejects.toBe(error);
+    expect(ref.ensure()).rejects.toBe(error);
+
+    await Promise.resolve(); // Let Ref apply its rejection handler.
     expect(ref.persisted).toBe(false);
     expect(() => ref.ensure()).toThrow(error);
 
@@ -76,6 +85,7 @@ test("replace tracks a pending promise and its rejection", async () => {
     const pending = Promise.withResolvers<number>();
     const error = new Error("replacement failed");
     const ref = new Ref<number | Promise<number>>(() => 1);
+
     expect(ref.ensure()).toBe(1);
 
     ref.replace(pending.promise);
@@ -84,7 +94,9 @@ test("replace tracks a pending promise and its rejection", async () => {
     expect(ref.ensure()).toBe(pending.promise);
 
     pending.reject(error);
-    await expect(pending.promise).rejects.toBe(error);
+    expect(pending.promise).rejects.toBe(error);
+
+    await Promise.resolve(); // Let Ref apply its rejection handler.
     expect(ref.persisted).toBe(false);
     expect(ref.ref).toEqual<RefState<number>>({state: "error", error});
     expect(() => ref.ensure()).toThrow(error);
@@ -94,7 +106,9 @@ for (const outcome of ["resolve", "reject"] as const) {
     test(`an outdated pending ${outcome} cannot overwrite a replacement`, async () => {
         const pending = Promise.withResolvers<number>();
         const ref = new Ref(() => pending.promise);
+
         expect(ref.ensure()).toBe(pending.promise);
+
         ref.replace(42);
 
         if (outcome === "resolve") {
@@ -102,8 +116,10 @@ for (const outcome of ["resolve", "reject"] as const) {
             await pending.promise;
         } else {
             const error = new Error("outdated failure");
+
             pending.reject(error);
-            await expect(pending.promise).rejects.toBe(error);
+
+            expect(pending.promise).rejects.toBe(error);
         }
 
         expect(ref.ref).toEqual<RefState<number>>({state: "persisted", value: 42});
@@ -117,6 +133,7 @@ test("PromiseLike factory results become pending native promises", async () => {
         then: (resolve, reject) => Promise.resolve(42).then(resolve, reject),
     }));
     const result = ref.ensure();
+
     expectTypeOf(result).toEqualTypeOf<number | Promise<number>>();
     expect(result).toBeInstanceOf(Promise);
     expect(ref.persisted).toBe(true);
@@ -130,7 +147,8 @@ test("replace clears an error produced by an async factory", async () => {
     const ref = new Ref<number | Promise<number>>(async () => {
         throw error;
     });
-    await expect(ref.ensure()).rejects.toBe(error);
+
+    expect(ref.ensure()).rejects.toBe(error);
 
     ref.replace(42);
     expect(ref.persisted).toBe(true);

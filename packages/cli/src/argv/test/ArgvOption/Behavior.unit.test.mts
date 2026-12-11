@@ -5,6 +5,7 @@ import {ArgvOption} from "../../ArgvOption.mjs";
 describe("ArgvOption", () => {
     test("should create an option", () => {
         const option = ArgvOption.from("-f, --foo <foo>", false);
+
         expect(option.name).toBe("foo");
         expect(option.required).toBeFalse();
         expect(option.match()).toBeFalse();
@@ -16,6 +17,7 @@ describe("ArgvOption", () => {
 
     test("should throw an empty value", () => {
         const option = ArgvOption.from("-f, --foo <foo>", true);
+
         expect(option.required).toBeTrue();
         expect(() => option.validate()).toThrowError();
         expect(() => option.validate("value")).not.toThrowError();

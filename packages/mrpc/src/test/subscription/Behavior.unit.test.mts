@@ -16,6 +16,7 @@ describe("iterator", () => {
         const s = sub.parse(ag());
 
         const values: (string | unknown)[] = [];
+
         try {
             for await (const e of s) {
                 values.push(e);

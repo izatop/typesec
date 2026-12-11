@@ -84,6 +84,7 @@ describe("Main", () => {
 
     test("Response", async () => {
         const resp = response.Json.parse(1);
+
         expect(resp.headers.has("content-type")).toBeTrue();
         expect(resp.headers.get("content-type")).toBe("application/json");
         expect(await resp.json()).toBe(1);

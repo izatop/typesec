@@ -18,17 +18,21 @@ describe("exit(code, reason)", () => {
 
     test("should exit code > 0", async () => {
         const exitSpy = spyOn(process, "exit").mockImplementation(() => undefined as never);
+
         exit(1, "Test reason");
         await scheduler.wait(0);
+
         expect(exitSpy).toHaveBeenCalledWith(1);
     });
 
     test("should cancel exit", async () => {
         const spy2 = spyOn(process, "exit");
+
         clearImmediate(exit(2)); // test exit cancelled
 
         await scheduler.wait(0);
         expect(spy2).toBeCalledTimes(0);
+
         spy2.mockRestore();
     });
 });

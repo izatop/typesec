@@ -42,9 +42,10 @@ describe("runtime", () => {
     test("should refuse a closing controller once its cleanup finishes, without calling the task", async () => {
         const closing = RuntimeController.clone("closing");
         const task = mock(async () => void 0);
+
         closing.close();
 
-        await expect(runtime.run(task, closing)).rejects.toBeInstanceOf(RuntimeClosedException);
+        expect(runtime.run(task, closing)).rejects.toBeInstanceOf(RuntimeClosedException);
         expect(task).not.toHaveBeenCalled();
     });
 });

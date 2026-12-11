@@ -72,12 +72,14 @@ describe("sync", () => {
             if (file === ".vscode/settings-deletions.json") continue;
 
             const own = await Bun.file(path.join(checkout, file)).text();
+
             expect(own, file).toBe(await Bun.file(path.join(template, file)).text());
         }
     });
 
     test("ships the scripts TypeSec itself uses", async () => {
         const logs: string[] = [];
+
         await Bun.write(path.join(target, "package.json"), Bun.file(path.join(checkout, "package.json")));
 
         await sync({target, source, now, log: (line) => logs.push(line)});
@@ -93,6 +95,7 @@ describe("sync", () => {
         await sync({target, source, now, prompt: answers});
 
         const {scripts, devDependencies, workspaces} = await manifest();
+
         expect(answers.asked).toContain("remove check:watch");
         expect(answers.asked).toContain("remove @typescript/native-preview");
         expect(scripts["check:watch"]).toBeUndefined();
@@ -110,6 +113,7 @@ describe("sync", () => {
         await sync({target, source, now, prompt: prompt(false, ["keep"], false)});
 
         const {scripts, devDependencies, workspaces} = await manifest();
+
         expect(scripts["check:watch"]).toBe("bun tsgo -b packages -w");
         expect(devDependencies["@typescript/native-preview"]).toBe("catalog:build");
         expect(workspaces.catalogs.build["@typescript/native-preview"]).toBe("^7.0.0-dev.20260707.2");
@@ -122,6 +126,7 @@ describe("sync", () => {
         await sync({target, source, now, log: (line) => logs.push(line)});
 
         const {scripts, devDependencies} = await manifest();
+
         expect(scripts["check:watch"]).toBe("bun tsgo -b packages -w");
         expect(devDependencies["@typescript/native-preview"]).toBe("catalog:build");
         expect(logs).toContain(
@@ -132,12 +137,14 @@ describe("sync", () => {
 
     test("scaffolds an empty project and installs", async () => {
         const installed: string[] = [];
+
         await writeManifest({name: "app"});
 
         await sync({target, source, now, install: async (dir) => void installed.push(dir)});
 
         const result = await manifest();
         const typesec = await Bun.file(path.join(checkout, "package.json")).json();
+
         expect(await read("bunfig.toml")).toBe(await Bun.file(path.join(template, "bunfig.toml")).text());
         expect(await read(".vscode/settings.json")).toContain("jkillian.custom-local-formatters");
         expect(result.workspaces.packages).toEqual(["vendor/*/packages/**"]);
@@ -188,6 +195,7 @@ describe("sync", () => {
         await sync({target, source, now});
 
         if (current !== expected) expect(await backup.text()).toBe(current!);
+
         expect(await file.exists()).toBe(expected !== null);
     });
 
@@ -197,12 +205,14 @@ describe("sync", () => {
         await sync({target, source, now});
 
         const check = Bun.spawn(["bun", "fmt", "--check", "--no-script", "package.json"], {cwd: target});
+
         expect(await check.exited).toBe(0);
     });
 
     test("leaves symbolic links and their targets untouched during file migrations", async () => {
         await writeManifest({name: "app"});
         const original = "/.pnp.* binary linguist-generated\n";
+
         await Bun.write(path.join(target, "custom-attributes"), original);
         await symlink("custom-attributes", path.join(target, ".gitattributes"));
 
@@ -216,10 +226,11 @@ describe("sync", () => {
     test("refuses to overwrite an existing migration backup before changing the original", async () => {
         await writeManifest({name: "app"});
         const original = "/.pnp.* binary linguist-generated\n";
+
         await Bun.write(path.join(target, ".gitattributes"), original);
         await Bun.write(path.join(target, `.backup/${stamp}/.gitattributes`), "earlier backup\n");
 
-        await expect(sync({target, source, now})).rejects.toThrow("EEXIST");
+        expect(sync({target, source, now})).rejects.toThrow("EEXIST");
 
         expect(await read(".gitattributes")).toBe(original);
         expect(await read(`.backup/${stamp}/.gitattributes`)).toBe("earlier backup\n");
@@ -229,6 +240,7 @@ describe("sync", () => {
         await writeManifest({name: "app"});
         const current =
             '{ // project settings\n "editor.formatOnSave": false, "custom.setting": true, "[sql]": {"editor.tabSize": 4},\n}\n';
+
         await Bun.write(path.join(target, ".vscode/settings.json"), current);
 
         await sync({target, source, now});
@@ -252,7 +264,7 @@ describe("sync", () => {
     test("refuses a TypeSec checkout outside vendor/ before changing anything", async () => {
         await writeManifest({name: "app"});
 
-        await expect(sync({target, source: checkout, now})).rejects.toThrow("has to sit in vendor/");
+        expect(sync({target, source: checkout, now})).rejects.toThrow("has to sit in vendor/");
 
         expect(await Bun.file(path.join(target, "bunfig.toml")).exists()).toBeFalse();
         expect(await manifest()).toEqual({name: "app"});
@@ -267,7 +279,7 @@ describe("sync", () => {
     });
 
     test("fails without a package.json", async () => {
-        await expect(sync({target, source})).rejects.toThrow("No package.json");
+        expect(sync({target, source})).rejects.toThrow("No package.json");
     });
 
     test("keeps a differing file when the prompt declines", async () => {
@@ -312,6 +324,7 @@ describe("sync", () => {
         await sync({target, source, now, prompt: answers});
 
         const {scripts} = await manifest();
+
         expect(answers.asked.filter((name) => !name.includes("."))).toEqual(["check", "test"]);
         expect(scripts.check).toBe("tsc");
         expect(scripts.test).toBe("bun test");
@@ -323,6 +336,7 @@ describe("sync", () => {
         await sync({target, source, now});
         const logs: string[] = [];
         const first = await manifest();
+
         first.workspaces.catalog.zod = "3.0.0";
         await Bun.write(path.join(target, "package.json"), JSON.stringify(first));
         const written = await read("package.json");

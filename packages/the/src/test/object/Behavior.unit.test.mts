@@ -83,6 +83,7 @@ describe("Object", () => {
 
     test("assign", () => {
         const target = {a: 1, b: 2};
+
         assign(target, {b: 3});
 
         expect(target).toEqual({a: 1, b: 3});
@@ -138,8 +139,10 @@ describe("Object", () => {
 
     test("keys", () => {
         expect(keys({a: 1})).toEqual(["a"]);
+
         const sym = Symbol("s");
         const data = {[sym]: 1, a: 2};
+
         expect(keys(data, "string")).toEqual(["a"]);
         expect(keys(data, "symbol")).toEqual([sym]);
     });

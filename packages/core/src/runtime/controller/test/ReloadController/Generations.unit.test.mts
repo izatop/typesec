@@ -49,8 +49,10 @@ describe("ReloadController generations under bun --hot", () => {
         `);
 
         const failing = await app.next("failing");
+
         app.save(entry(1));
         const ready = await app.next("ready");
+
         app.signal("SIGTERM");
 
         expect(await app.exited).toEqual({code: null, signal: "SIGTERM", killed: false});
@@ -63,7 +65,9 @@ describe("ReloadController generations under bun --hot", () => {
         await using app = fixture(entry(), "hot");
 
         await app.next("ready");
-        for (let revision = 1; revision <= 5; revision++) app.save(entry(revision));
+        for (let revision = 1; revision <= 5; revision++) {
+            app.save(entry(revision));
+        }
 
         // Bun may load several saves at once, so only the last revision is awaited.
         while ((await app.next("ready")).split(" ")[2] !== "5");

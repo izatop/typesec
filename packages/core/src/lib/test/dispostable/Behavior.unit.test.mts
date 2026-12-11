@@ -119,7 +119,7 @@ describe("disposal adapters", () => {
 
             const pending = resource[Symbol.asyncDispose]();
 
-            await expect(pending).rejects.toBe(reason);
+            expect(pending).rejects.toBe(reason);
             expect(cleanup.mock.calls).toEqual([[]]);
         });
     }

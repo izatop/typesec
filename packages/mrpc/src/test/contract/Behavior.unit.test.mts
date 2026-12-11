@@ -9,6 +9,7 @@ describe("Contract", () => {
         const input = z.string();
         const output = z.number();
         const charsCount = contract({input, output});
+
         expect(charsCount.config).toEqual({input, output});
     });
 });

@@ -15,6 +15,7 @@ describe("Date Utils", async () => {
     test("shift", () => {
         const d = new Date();
         const next = date.shift(d, "+1s");
+
         expect(d).not.toStrictEqual(next);
         expect(d.getTime() + 1000).toEqual(next.getTime());
     });
@@ -22,20 +23,25 @@ describe("Date Utils", async () => {
     test("apply", () => {
         const d = new Date();
         const next = date.apply(d, "+1s");
+
         expect(d).toStrictEqual(next);
     });
 
     test("format", () => {
         const d = new Date();
         const next = date.shift(d, date.format("+", 1, "m"));
+
         expect(d.getTime() + 60000).toEqual(next.getTime());
     });
 
     test("fromTimestamp/toTimestamp", () => {
         const d = new Date(1700000000000);
         const ts = date.toTimestamp(d);
+
         expect(ts).toBe(Math.floor(1700000000000 / 1000));
+
         const back = date.fromTimestamp(ts);
+
         expect(back.getTime()).toBe(ts * 1000);
     });
 
@@ -49,6 +55,7 @@ describe("Date Utils", async () => {
     test("valid/is Date checks", () => {
         const good = new Date();
         const bad = new Date("invalid");
+
         expect(date.is(good)).toBeTrue();
         expect(date.valid(good)).toBeTrue();
         expect(date.is(bad)).toBeTrue();
@@ -58,6 +65,7 @@ describe("Date Utils", async () => {
 
     test("shift/apply should throw on invalid expr", () => {
         const d = new Date();
+
         expect(() => date.shift(d, "+1X" as any)).toThrow(RangeError);
         expect(() => date.apply(d, "-2Q" as any)).toThrow(RangeError);
     });
@@ -66,6 +74,7 @@ describe("Date Utils", async () => {
         const d = new Date();
         const h = date.shift(d, "+1h");
         const day = date.shift(d, "+1d");
+
         expect(h.getTime() - d.getTime()).toBe(60 * 60 * 1000);
         expect(day.getTime() - d.getTime()).toBe(24 * 60 * 60 * 1000);
     });
@@ -74,6 +83,7 @@ describe("Date Utils", async () => {
         const d = new Date("2020-01-15T00:00:00.000Z");
         const m = date.shift(d, "+1M");
         const y = date.shift(d, "+1Y");
+
         expect(m.toISOString()).toBe("2020-02-15T00:00:00.000Z");
         expect(y.toISOString()).toBe("2021-01-15T00:00:00.000Z");
     });
@@ -82,6 +92,7 @@ describe("Date Utils", async () => {
         const d = new Date("2020-03-15T00:00:00.000Z");
         const m = date.shift(d, "-1M");
         const y = date.shift(d, "-1Y");
+
         expect(m.toISOString()).toBe("2020-02-15T00:00:00.000Z");
         expect(y.toISOString()).toBe("2019-03-15T00:00:00.000Z");
     });

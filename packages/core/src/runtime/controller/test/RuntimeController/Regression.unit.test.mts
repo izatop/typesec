@@ -11,6 +11,7 @@ describe("RuntimeController regressions", () => {
         const parent = RuntimeController.clone();
         const initialListeners = ExitSignals.map((signal) => process.listenerCount(signal));
         const originalClearInterval = globalThis.clearInterval;
+
         const intervals = spyOn(globalThis, "setInterval");
         const clearedIntervals = spyOn(globalThis, "clearInterval");
 
@@ -67,6 +68,7 @@ describe("RuntimeController regressions", () => {
         const parent = RuntimeController.clone();
         const initialListeners = ExitSignals.map((signal) => process.listenerCount(signal));
         const originalClearInterval = globalThis.clearInterval;
+
         const intervals = spyOn(globalThis, "setInterval");
         const clearedIntervals = spyOn(globalThis, "clearInterval");
 
@@ -117,6 +119,7 @@ describe("RuntimeController regressions", () => {
     test("enqueue() should not retain a duplicate listener after detach", () => {
         using parent = RuntimeController.clone();
         const child = new AbortController();
+
         const abort = spyOn(child, "abort");
 
         try {
@@ -137,6 +140,7 @@ describe("RuntimeController regressions", () => {
     test("detach() should reject a running child without removing its abort callback", () => {
         using parent = RuntimeController.clone();
         const child = new AbortController();
+
         const abort = spyOn(child, "abort");
 
         try {
@@ -158,6 +162,7 @@ describe("RuntimeController regressions", () => {
         using first = RuntimeController.clone();
         using second = RuntimeController.clone();
         const child = new AbortController();
+
         const removed = spyOn(first.signal, "removeEventListener");
 
         try {
@@ -177,6 +182,7 @@ describe("RuntimeController regressions", () => {
     test("enqueue() should not link a child that has already aborted", () => {
         using parent = RuntimeController.clone();
         const child = new AbortController();
+
         const listeners = spyOn(parent.signal, "addEventListener");
 
         try {
@@ -210,9 +216,11 @@ describe("RuntimeController regressions", () => {
 
     test("trap() should reject a disposed controller before registering resources", () => {
         const parent = RuntimeController.clone();
+
         parent[Symbol.dispose]();
 
         const initialListeners = ExitSignals.map((signal) => process.listenerCount(signal));
+
         const listeners = spyOn(process, "once");
         const intervals = spyOn(globalThis, "setInterval");
 
@@ -226,7 +234,9 @@ describe("RuntimeController regressions", () => {
             listeners.mockRestore();
             intervals.mockRestore();
 
-            for (const signal of ExitSignals) process.removeListener(signal, parent.terminate);
+            for (const signal of ExitSignals) {
+                process.removeListener(signal, parent.terminate);
+            }
             lifecycle.detach(parent);
         }
     });
@@ -234,6 +244,7 @@ describe("RuntimeController regressions", () => {
     test("enqueue() should immediately abort a child after disposing its parent", () => {
         const parent = RuntimeController.clone();
         const child = new AbortController();
+
         parent[Symbol.dispose]();
 
         const listeners = spyOn(parent.signal, "addEventListener");

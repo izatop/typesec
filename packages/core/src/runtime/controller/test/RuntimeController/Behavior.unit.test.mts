@@ -20,11 +20,13 @@ describe("RuntimeController", () => {
         expect(lifecycle.isLifecycle()).toBeTrue();
 
         using clone = lifecycle.clone();
+
         expect(clone.isLifecycle()).toBeFalse();
     });
 
     test("clone() should create isolated clones", async () => {
         using clone = RuntimeController.clone();
+
         expect(clone).not.toBe(RuntimeController.lifecycle);
         expect(clone.id).not.toBe(RuntimeController.lifecycle.id);
     });
@@ -42,6 +44,7 @@ describe("RuntimeController", () => {
         using child = runtime.clone();
 
         runtime.abort();
+
         expect(child.signal.aborted).toBeTrue();
     });
 
@@ -55,6 +58,7 @@ describe("RuntimeController", () => {
 
     test("isRunning() reflects signal state correctly", async () => {
         using runtime = RuntimeController.clone();
+
         expect(runtime.isRunning()).toBe(true);
 
         runtime.abort();
@@ -66,6 +70,7 @@ describe("RuntimeController", () => {
         using runtime = RuntimeController.clone();
         let resolved = false;
         const pending = runtime.heartbeat().then(() => (resolved = true));
+
         await Promise.resolve();
         expect(resolved).toBeFalse();
 
@@ -104,6 +109,7 @@ describe("RuntimeController", () => {
 
         parent.abort();
         parent.enqueue(child);
+
         expect(child.signal.aborted).toBe(true);
     });
 
@@ -112,6 +118,7 @@ describe("RuntimeController", () => {
         using runtime = RuntimeController.clone();
 
         const started = Date.now();
+
         await runtime.wait(timeout);
 
         expect(Date.now()).toBeGreaterThanOrEqual(started + timeout);
@@ -122,6 +129,7 @@ describe("RuntimeController", () => {
         using runtime = RuntimeController.clone();
 
         const started = Date.now();
+
         await runtime.abort().wait(100);
 
         expect(Date.now()).toBeLessThan(started + timeout);

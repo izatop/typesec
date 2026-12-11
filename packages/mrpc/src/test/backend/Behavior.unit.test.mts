@@ -10,12 +10,14 @@ describe("Backend", () => {
 
         const input = "Hello, World!";
         const result = MyResolvers.strings.count(input);
+
         expect(result).toBe(input.length);
 
         type CountReturnType = ReturnType<typeof MyResolvers.strings.count>;
         expect(isXEqualToY<CountReturnType, number>(true));
 
         const result2 = await MyResolvers.strings.async({});
+
         expect(result2).toBeNumber();
 
         type CountReturnType2 = ReturnType<typeof MyResolvers.strings.async>;

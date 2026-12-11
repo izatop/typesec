@@ -15,24 +15,29 @@ describe("Service", () => {
 
     test("define", async () => {
         const stage1 = state(MyServiceDef);
+
         expect(stage1.resolved).toBeFalse();
 
         const value1 = await resolve(MyServiceDef);
         const stage2 = state(MyServiceDef);
+
         expect(stage2.resolved).toBeTrue();
         expect(stage2.resolved === true ? stage2.instance : null).toBeInstanceOf(TestService);
 
         const value2 = await resolve(MyServiceDef);
+
         expect(value1.randomNumber).toBe(value2.randomNumber);
     });
 
     test("state", async () => {
         const stage1 = state(TestService);
+
         expect(stage1.known).toBeTrue();
         expect(stage1.resolved).toBeFalse();
 
         await resolve(TestService);
         const stage2 = state(TestService);
+
         expect(stage2.known).toBeTrue();
         expect(stage2.resolved).toBeTrue();
         expect(stage2.resolved === true ? stage2.instance : null).toBeInstanceOf(TestService);
@@ -74,6 +79,7 @@ describe("Service", () => {
         expect(state(TestService).resolved).toBeFalse();
 
         const instance = await resolve(TestService);
+
         expect(instance).toBeInstanceOf(TestService);
     });
 
@@ -126,7 +132,7 @@ describe("Service registration", () => {
         const foreign = new ServiceRef(Connection);
 
         expect(state(foreign)).toEqual({known: false, resolved: false});
-        await expect(resolve(foreign)).rejects.toThrow("Unknown service Connection");
+        expect(resolve(foreign)).rejects.toThrow("Unknown service Connection");
         expect(() => state(class Unknown {})).toThrow("Unknown service reference");
     });
 });

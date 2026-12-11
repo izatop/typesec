@@ -46,6 +46,7 @@ describe("ttl", () => {
 
     test("toDate adds the TTL to the current time", () => {
         using clock = spyOn(Date, "now").mockReturnValue(10_000);
+
         expect(ttl.toDate("2s")).toEqual(new Date(12_000));
     });
 

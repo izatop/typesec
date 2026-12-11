@@ -17,6 +17,7 @@ describe("service factory", () => {
         const ref = service(Probe, factory);
 
         const callers = Promise.all([resolve(ref), resolve(ref), resolve(ref)]);
+
         gate.resolve(new Probe());
         const [first, second, third] = await callers;
 
@@ -40,6 +41,7 @@ describe("service factory", () => {
         }
 
         const resolving = resolve(ref);
+
         gate.resolve(new Probe());
 
         expect(pending).toBeInstanceOf(PendingService);
@@ -55,8 +57,10 @@ describe("service factory", () => {
 
         const callers = [resolve(ref), resolve(ref), resolve(ref)];
         const outcomes = Promise.all(callers.map((caller) => caller.catch((error: unknown) => error)));
+
         gate.reject(reason);
         const settled = await outcomes;
+
         await tick();
 
         for (const outcome of settled) {
@@ -78,10 +82,11 @@ describe("service factory", () => {
 
         for (const factory of factories) {
             const ref = service(Probe, factory, false);
+
             await tick();
 
             expect(factory).toHaveBeenCalledTimes(1);
-            await expect(resolve(ref)).rejects.toBe(reason);
+            expect(resolve(ref)).rejects.toBe(reason);
             expect(state(ref)).toEqual({known: true, resolved: false});
 
             // A failed eager build left behind would reject every later top-level run of this process.
@@ -108,9 +113,10 @@ describe("service factory", () => {
 
         // @ts-expect-error a child's registration is held to the same rule
         expect(() => child.service(Pending, Promise.resolve(new Pending()))).toThrow("is registered with a promise");
+
         await child.close();
 
-        await expect(resolve(Pending)).rejects.toThrow("Unknown service reference");
+        expect(resolve(Pending)).rejects.toThrow("Unknown service reference");
     });
 
     test("should memoize a synchronous factory throw like a rejection", async () => {
@@ -120,8 +126,9 @@ describe("service factory", () => {
         });
         const ref = service(Probe, factory);
 
-        await expect(resolve(ref)).rejects.toBe(reason);
-        await expect(resolve(ref)).rejects.toBe(reason);
+        expect(resolve(ref)).rejects.toBe(reason);
+        expect(resolve(ref)).rejects.toBe(reason);
+
         await tick();
 
         expect(factory).toHaveBeenCalledTimes(1);
@@ -133,8 +140,9 @@ describe("service factory", () => {
         const factory = mock(() => Promise.reject<Probe>(reason));
         const ref = service(Probe, factory);
 
-        await expect(resolve(ref)).rejects.toBe(reason);
-        await expect(resolve(ref)).rejects.toBe(reason);
+        expect(resolve(ref)).rejects.toBe(reason);
+        expect(resolve(ref)).rejects.toBe(reason);
+
         await tick();
 
         expect(factory).toHaveBeenCalledTimes(1);

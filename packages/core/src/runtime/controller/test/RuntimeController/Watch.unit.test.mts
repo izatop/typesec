@@ -14,8 +14,10 @@ describe("RuntimeController under bun --watch", () => {
         await using app = fixture(entry, "watch");
 
         const first = await app.next("ready");
+
         app.save();
         const second = await app.next("ready");
+
         app.signal("SIGTERM");
 
         expect(await app.exited).toEqual({code: null, signal: "SIGTERM", killed: false});

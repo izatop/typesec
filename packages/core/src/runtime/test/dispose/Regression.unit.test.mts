@@ -51,7 +51,7 @@ describe("dispose regressions", () => {
 
         const pending = dispose(disposable);
 
-        await expect(pending).rejects.toBe(reason);
+        expect(pending).rejects.toBe(reason);
         expect(asyncCleanup).toHaveBeenCalledTimes(1);
         expect(syncCleanup).not.toHaveBeenCalled();
     });
@@ -65,7 +65,7 @@ describe("dispose regressions", () => {
 
         const pending = dispose(disposable);
 
-        await expect(pending).rejects.toBe(reason);
+        expect(pending).rejects.toBe(reason);
         expect(cleanup).toHaveBeenCalledTimes(1);
     });
 });

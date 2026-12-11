@@ -28,10 +28,12 @@ describe("RuntimeController run()", () => {
         const owner = RuntimeController.clone("owner");
         const cleanup = mock(() => void 0);
         const gate = Promise.withResolvers<void>();
+
         owner.defer(cleanup);
 
         const running = owner.run(() => gate.promise);
         const closing = owner.close();
+
         await new Promise((resolve) => setImmediate(resolve));
 
         expect(cleanup).not.toHaveBeenCalled();

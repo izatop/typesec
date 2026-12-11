@@ -117,7 +117,7 @@ describe("pipeline", () => {
         const positiveLength = pipeline(async (value: string) => value.length).pipe((length) => length > 0);
 
         expect(isXEqualToY<ReturnType<typeof positiveLength.run>, Promise<boolean>>(true)).toBe(true);
-        await expect(positiveLength.run("value")).resolves.toBe(true);
+        expect(positiveLength.run("value")).resolves.toBe(true);
     });
 
     it("accepts typed input through run and unknown input through parse", () => {
@@ -214,7 +214,7 @@ describe("issue", () => {
             (caught, input) => new Error(`Cannot load ${input.paymentId}`, {cause: caught}),
         );
 
-        await expect(load(payload)).rejects.toEqual(new Error("Cannot load payment-1", {cause: reason}));
+        expect(load(payload)).rejects.toEqual(new Error("Cannot load payment-1", {cause: reason}));
     });
 
     it("returns a successful result unchanged", async () => {
@@ -222,7 +222,7 @@ describe("issue", () => {
         const asyncStep = issue(async (value: string) => value.length, "unused");
 
         expect(sync("value")).toBe(5);
-        await expect(asyncStep("value")).resolves.toBe(5);
+        expect(asyncStep("value")).resolves.toBe(5);
     });
 
     it("normalizes custom thenables to a native Promise type", async () => {
@@ -236,7 +236,7 @@ describe("issue", () => {
         expect(isXEqualToY<typeof result, Promise<number>>(true)).toBe(true);
         expect(result).toBeInstanceOf(Promise);
         expect(result).not.toBeInstanceOf(CustomPromise);
-        await expect(result).resolves.toBe(5);
+        expect(result).resolves.toBe(5);
     });
 
     it("preserves schema and pattern step capabilities", () => {
@@ -359,6 +359,7 @@ describe("transitions", () => {
 
         for (const definition of malformed) {
             const error = caught(() => transitions(PaymentStateSchema, definition as any));
+
             expect(error).toBeInstanceOf(TransitionError);
             expect((error as TransitionError).code).toBe("INVALID_DEFINITION");
         }
@@ -372,6 +373,7 @@ describe("transitions", () => {
         const self = transitions(z.object({status: z.literal("active")}), {
             active: {name: "Active", when: {status: "active"}, to: ["active"]},
         });
+
         expect(self.can({status: "active"}, {status: "active"})).toBe(true);
     });
 
@@ -419,6 +421,7 @@ describe("transitions", () => {
 
         for (const action of actions) {
             const error = caught(action);
+
             expect(error).toBeInstanceOf(TransitionError);
             expect((error as TransitionError).code).toBe("STATE_NOT_FOUND");
         }
@@ -497,7 +500,7 @@ describe("match", () => {
                 Promise<"started"> | "processing" | "review" | "completed" | "cancelled"
             >(true),
         ).toBe(true);
-        await expect(asyncSelect({id: "payment-1", status: "created", substatus: null})).resolves.toBe("started");
+        expect(asyncSelect({id: "payment-1", status: "created", substatus: null})).resolves.toBe("started");
 
         const allAsyncSelect = match(paymentTransitions, {
             created: async () => "created",
@@ -506,13 +509,14 @@ describe("match", () => {
             completed: async () => "completed",
             cancelled: async () => "cancelled",
         });
+
         expect(
             isXEqualToY<
                 ReturnType<typeof allAsyncSelect>,
                 Promise<"created" | "processing" | "review" | "completed" | "cancelled">
             >(true),
         ).toBe(true);
-        await expect(allAsyncSelect({id: "payment-1", status: "created", substatus: null})).resolves.toBe("created");
+        expect(allAsyncSelect({id: "payment-1", status: "created", substatus: null})).resolves.toBe("created");
 
         const mixedAsyncSelect = match(paymentTransitions, {
             created: async () => "created",
@@ -521,6 +525,7 @@ describe("match", () => {
             completed: () => "completed",
             cancelled: () => "cancelled",
         });
+
         expect(
             isXEqualToY<
                 ReturnType<typeof mixedAsyncSelect>,
@@ -578,7 +583,7 @@ describe("context", () => {
             throw boom;
         })(schema(z.number())).pipe((value) => value);
 
-        await expect(failingAsync.parse(1)).rejects.toThrow(boom);
+        expect(failingAsync.parse(1)).rejects.toThrow(boom);
     });
 
     it("builds the same pipeline whether it is called or piped", () => {
@@ -635,7 +640,7 @@ describe("context", () => {
         });
 
         expect(isXEqualToY<ReturnType<typeof flow.parse>, Promise<number>>(true)).toBe(true);
-        await expect(flow.parse(2)).resolves.toBe(6);
+        expect(flow.parse(2)).resolves.toBe(6);
     });
 
     it("exposes parse only when a schema starts the pipeline", () => {
@@ -839,7 +844,7 @@ describe("context", () => {
             }),
         );
 
-        await expect(flow.parse({id: "payment-1", status: "created", substatus: null})).resolves.toBe("p-created");
+        expect(flow.parse({id: "payment-1", status: "created", substatus: null})).resolves.toBe("p-created");
     });
 
     it("hands every kind of callback the very same context object within one run", () => {
@@ -951,11 +956,13 @@ describe("type constraints", () => {
         operations.pipe(refine({kind: "bogus"}));
 
         const onlyA = refine({kind: "a"});
+
         // @ts-expect-error a direct pattern step call must validate the input value
         onlyA({kind: "b"} as const);
 
         type Branch = {kind: "a"; a: number} | {kind: "b"; b: string};
         const branches = pipeline<Branch>();
+
         // @ts-expect-error a pattern cannot combine fields from different union branches
         branches.pipe(refine({kind: "a", b: "cross-branch"}));
 
@@ -963,6 +970,7 @@ describe("type constraints", () => {
             z.object({kind: z.literal("a"), a: z.number()}),
             z.object({kind: z.literal("b"), b: z.string()}),
         ]);
+
         transitions(BranchSchema, {
             // @ts-expect-error transition patterns cannot combine fields from different schema branches
             broken: {name: "Broken", when: {kind: "a", b: "cross-branch"}, to: []},
@@ -994,6 +1002,7 @@ describe("type constraints", () => {
         pipeline<string>().pipe((value: string, ctx: {prefix: string}) => ctx.prefix + value);
 
         const withStore = context({prefix: "p-"});
+
         // @ts-expect-error the context type is fixed by the starter, not by the step
         withStore(schema(z.string())).pipe((value: string, ctx: {missing: number}) => ctx.missing + value);
 

@@ -33,7 +33,9 @@ export function mergeVscodeSettings(current: string, template: string, deletions
 
     const result = merge(own, wanted);
 
-    for (const key of removed) delete result[key];
+    for (const key of removed) {
+        delete result[key];
+    }
 
     return isDeepStrictEqual(result, own) ? current : `${JSON.stringify(result, null, 2)}\n`;
 }

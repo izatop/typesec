@@ -5,6 +5,7 @@ import {array} from "../../array.mjs";
 describe("array", () => {
     it("uniq(T[]) should work", () => {
         const list = [1, 1, 2, 3, 3, 3, 4];
+
         expect(array.uniq(list)).toEqual([1, 2, 3, 4]);
     });
 
@@ -26,6 +27,7 @@ describe("array", () => {
             {id: 1, v: "b"},
             {id: 2, v: "c"},
         ];
+
         expect(array.uniq(list, (x) => x.id)).toEqual([1, 2]);
     });
 

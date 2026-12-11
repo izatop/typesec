@@ -75,13 +75,13 @@ describe("DisposalEntry", () => {
 
         const pending = entry.dispose();
 
-        await expect(pending).rejects.toBe(reason);
+        expect(pending).rejects.toBe(reason);
         expect(entry.state).toBe("settled");
 
         const repeated = entry.dispose();
 
         expect(repeated).toBe(pending);
-        await expect(repeated).rejects.toBe(reason);
+        expect(repeated).rejects.toBe(reason);
         expect(cleanup).toHaveBeenCalledTimes(1);
     });
 
@@ -95,13 +95,13 @@ describe("DisposalEntry", () => {
 
         const pending = entry.dispose();
 
-        await expect(pending).rejects.toBe(reason);
+        expect(pending).rejects.toBe(reason);
         expect(entry.state).toBe("settled");
 
         const repeated = entry.dispose();
 
         expect(repeated).toBe(pending);
-        await expect(repeated).rejects.toBe(reason);
+        expect(repeated).rejects.toBe(reason);
         expect(cleanup).toHaveBeenCalledTimes(1);
     });
 
@@ -122,7 +122,8 @@ describe("DisposalEntry", () => {
         expect(settled).toBeFalse();
         expect(cleanup).not.toHaveBeenCalled();
 
-        await expect(entry.dispose()).rejects.toBe(reason);
+        expect(entry.dispose()).rejects.toBe(reason);
+
         await entry.settled;
 
         expect(settled).toBeTrue();

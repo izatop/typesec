@@ -6,6 +6,7 @@ import {main} from "../../main.mjs";
 describe("main", () => {
     test("should run the entrypoint, dispose its result and close the lifecycle before exiting", async () => {
         const order: string[] = [];
+
         const closeSpy = spyOn(lifecycle, "close").mockImplementation(async () => {
             await new Promise((resolve) => setImmediate(resolve));
             order.push("closed");
@@ -17,6 +18,7 @@ describe("main", () => {
             });
 
             const timer = await main(task);
+
             clearImmediate(timer);
 
             expect(task.mock.calls).toEqual([[]]);
@@ -28,13 +30,14 @@ describe("main", () => {
 
     test("should refuse a second call while the entrypoint runs", async () => {
         const closeSpy = spyOn(lifecycle, "close").mockImplementation(async () => void 0);
+
         const gate = Promise.withResolvers<void>();
         const task = mock(async () => void 0);
 
         try {
             const running = main(() => gate.promise);
 
-            await expect(main(task)).rejects.toThrow("already called");
+            expect(main(task)).rejects.toThrow("already called");
             expect(task).not.toHaveBeenCalled();
 
             gate.resolve();

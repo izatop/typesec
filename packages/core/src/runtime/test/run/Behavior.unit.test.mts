@@ -27,10 +27,12 @@ describe("run()", () => {
         const borrowed = RuntimeController.clone("borrowed");
         const cleanup = mock(() => void 0);
         const gate = Promise.withResolvers<void>();
+
         borrowed.defer(cleanup);
 
         const running = borrowed.run(() => run(() => gate.promise));
         const closing = borrowed.close();
+
         await tick();
 
         expect(cleanup).not.toHaveBeenCalled();
@@ -56,7 +58,7 @@ describe("run()", () => {
 
         try {
             for (const task of tasks) {
-                await expect(borrowed.run(() => run(task))).rejects.toBe(reason);
+                expect(borrowed.run(() => run(task))).rejects.toBe(reason);
             }
 
             expect(borrowed.signal.aborted).toBeFalse();
@@ -72,7 +74,7 @@ describe("run()", () => {
         await borrowed.run(async () => {
             borrowed.close();
 
-            await expect(run(task)).rejects.toBeInstanceOf(RuntimeClosedException);
+            expect(run(task)).rejects.toBeInstanceOf(RuntimeClosedException);
         });
 
         await borrowed.close();

@@ -15,6 +15,12 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-10 — Braces for all for loops
+
+Run `typesec sync` and accept the updated `.oxlintrc.json` to enable the
+`typesec/for-braces` rule from `@typesec/bootstrap/oxlint`. Run `bun run lint`
+and wrap each reported loop body in braces.
+
 ## 2026-11-21 — Obsolete file-line migrations
 
 `typesec sync` now applies the separate `packages/bootstrap/src/bootstrap/migrations.json` registry.

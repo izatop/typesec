@@ -74,7 +74,9 @@ export function fixture(entry: string, mode: FixtureMode): Fixture {
     let done = false;
     const wake = new Set<() => void>();
     const notify = () => {
-        for (const check of wake) check();
+        for (const check of wake) {
+            check();
+        }
     };
 
     const read = async (stream: ReadableStream<Uint8Array>, take: (text: string) => void) => {

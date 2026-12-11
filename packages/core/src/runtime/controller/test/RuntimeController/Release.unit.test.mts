@@ -46,6 +46,7 @@ describe("RuntimeController release", () => {
 
         const released = controller.release(resource);
         const closing = controller.close().then(closed);
+
         await tick();
 
         expect(closed).not.toHaveBeenCalled();
@@ -82,6 +83,7 @@ describe("RuntimeController release", () => {
         await started.promise;
 
         const released = controller.release(resource);
+
         void released.then(settled);
         await tick();
 

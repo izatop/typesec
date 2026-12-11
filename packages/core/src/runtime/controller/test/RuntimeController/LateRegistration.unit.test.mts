@@ -77,6 +77,7 @@ describe("RuntimeController late registration", () => {
         controller.defer(() => {
             order.push("older");
         });
+
         controller.signal.addEventListener(
             "abort",
             () => {
@@ -200,6 +201,7 @@ describe("RuntimeController late registration", () => {
         let current: Promise<void> | undefined;
 
         const initial = controller.close();
+
         queueMicrotask(() => {
             try {
                 controller.own(resource);
@@ -242,6 +244,7 @@ describe("RuntimeController late registration", () => {
         let failure: unknown;
 
         const original = controller.close();
+
         await original;
 
         try {
@@ -285,7 +288,7 @@ describe("RuntimeController late registration", () => {
 
         const original = controller.close();
 
-        await expect(original).rejects.toBe(originalReason);
+        expect(original).rejects.toBe(originalReason);
 
         expect(() =>
             controller.own(
@@ -298,7 +301,7 @@ describe("RuntimeController late registration", () => {
         const second = controller.close();
 
         expect(second).not.toBe(original);
-        await expect(second).rejects.toBeUndefined();
+        expect(second).rejects.toBeUndefined();
         expect(controller.close()).toBe(second);
 
         expect(() =>
@@ -310,16 +313,16 @@ describe("RuntimeController late registration", () => {
         const third = controller.close();
 
         expect(third).not.toBe(second);
-        await expect(third).rejects.toBe(laterReason);
+        expect(third).rejects.toBe(laterReason);
 
         expect(() => controller.own(toDisposable(finalCleanup))).toThrow(RuntimeClosedException);
 
         const final = controller.close();
 
         expect(final).not.toBe(third);
-        await expect(final).resolves.toBeUndefined();
+        expect(final).resolves.toBeUndefined();
         expect(finalCleanup).toHaveBeenCalledTimes(1);
         expect(controller.close()).toBe(final);
-        await expect(original).rejects.toBe(originalReason);
+        expect(original).rejects.toBe(originalReason);
     });
 });

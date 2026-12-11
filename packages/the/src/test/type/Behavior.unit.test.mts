@@ -275,6 +275,7 @@ describe("Type", () => {
         type R = Override<A, B>;
         type E = Expand<{a: number} & {b: string}>;
         const value: R = {a: 1, b: true, c: new Date()};
+
         expect(!!value).toBeTrue();
         expect(isXEqualToY<E, {a: number; b: string}>(true)).toBeTrue();
     });
@@ -282,6 +283,7 @@ describe("Type", () => {
     test("StrictRec<T> and Drop<T, V>", () => {
         type T = {a: number; b: string | undefined; c?: number; d: undefined};
         type R = StrictRec<T>;
+
         // drops properties where value type includes undefined
         expect(isXEqualToY<R, {a: number}>(true)).toBeTrue();
     });
@@ -307,13 +309,16 @@ describe("Type", () => {
         type T = {a: number; b: string; c: boolean};
         type R = PartialKeys<T, "a" | "c">;
         const v: R = {b: "x"};
+
         v.a = 1;
+
         expect(!!v).toBeTrue();
     });
 
     test("Guard<T> and GuardUnion<T, U>", () => {
         const isNum: Guard<number> = (v: unknown): v is number => typeof v === "number";
         const isNumFromUnion: GuardUnion<number, string> = (v: number | string): v is number => typeof v === "number";
+
         expect(isNum(1)).toBeTrue();
         expect(isNumFromUnion(2)).toBeTrue();
         expect(isNumFromUnion("x")).toBeFalse();

@@ -26,6 +26,7 @@ describe("global service under a child", () => {
 
         const ref = await child.run(() => service(Probe, () => new Probe()));
         const built = await child.run(() => resolve(ref));
+
         await child.close();
         const again = await resolve(ref);
 
@@ -92,6 +93,7 @@ describe("controller.service", () => {
         const secondRef = child.service(Probe, () => new Probe("second", order));
 
         const root = await resolve(rootRef);
+
         await resolve(firstRef);
         await resolve(secondRef);
         await child.close();
@@ -104,10 +106,12 @@ describe("controller.service", () => {
     test("should own value and eager registrations on the child", async () => {
         const child = RuntimeController.clone("child");
         const value = new Probe("value");
+
         child.service(Probe, value);
         const eagerRef = child.service(Probe, () => new Probe("eager"), false);
 
         const eager = await resolve(eagerRef);
+
         await child.close();
 
         expect(eager.controller).toBe(child);
@@ -157,8 +161,10 @@ describe("controller.service", () => {
 
         const resolving = resolve(ref).catch((reason) => reason);
         const closing = child.close("stopped");
+
         gate.resolve();
         const outcome = await resolving;
+
         await closing;
 
         expect(outcome).toBeInstanceOf(RuntimeClosedException);
@@ -169,6 +175,7 @@ describe("controller.service", () => {
     test("should refuse registration on a closing or closed child", async () => {
         const closing = RuntimeController.clone("closing");
         const closed = RuntimeController.clone("closed");
+
         await closed.close();
 
         const pending = closing.close();
@@ -182,6 +189,7 @@ describe("controller.service", () => {
     test("should keep the class lookup on the root registration when a child registers the class", async () => {
         const rootRef = service(Probe, () => new Probe("root"));
         const child = RuntimeController.clone("child");
+
         child.service(Probe, () => new Probe("child"));
 
         const byClass = await resolve(Probe);
@@ -203,6 +211,7 @@ describe("controller.service", () => {
             () => "built",
             (reason) => String(reason),
         );
+
         await child.close();
 
         expect(outcome).toContain("owned by lifecycle");
@@ -211,6 +220,7 @@ describe("controller.service", () => {
 
     test("should refuse a cross-controller value alias", async () => {
         const value = new Probe("shared");
+
         service(Probe, value);
         const child = RuntimeController.clone("child");
 
@@ -228,6 +238,7 @@ describe("controller.service", () => {
 
         await unload(ref);
         const second = await resolve(ref);
+
         await child.close();
 
         expect(first.disposed).toBe(1);
@@ -252,8 +263,8 @@ describe("controller.service", () => {
 
         expect(built.disposed).toBe(1);
         expect(state(builtRef)).toEqual({known: false, resolved: false});
-        await expect(resolve(builtRef)).rejects.toThrow("Unknown service Probe");
-        await expect(resolve(unbuiltRef)).rejects.toThrow("Unknown service Probe");
+        expect(resolve(builtRef)).rejects.toThrow("Unknown service Probe");
+        expect(resolve(unbuiltRef)).rejects.toThrow("Unknown service Probe");
         expect(calls).toBe(0);
     });
 
@@ -269,10 +280,11 @@ describe("controller.service", () => {
 
         const building = resolve(aliasRef).catch((reason) => String(reason));
         const unloading = unload(aliasRef);
+
         gate.resolve();
 
         expect(await building).toContain("owned by lifecycle");
-        await expect(unloading).resolves.toBeUndefined();
+        expect(unloading).resolves.toBeUndefined();
         expect((await resolve(rootRef)).disposed).toBe(0);
 
         await child.close();
@@ -322,9 +334,11 @@ describe("controller.service", () => {
         });
 
         const closing = child.close();
+
         gate.resolve();
 
         expect(await building).toBeInstanceOf(RuntimeClosedException);
+
         await new Promise((done) => setImmediate(done));
         expect(unloaded).toBeFalse();
 
@@ -350,6 +364,7 @@ describe("controller.service", () => {
         const ref = child.service(Slow, new Slow());
 
         const closing = child.close();
+
         await new Promise((done) => setImmediate(done));
         const known = state(ref).known;
         let unloaded = false;
@@ -374,6 +389,7 @@ describe("controller.service", () => {
         class Alias extends Probe {}
         const child = RuntimeController.clone("child");
         const value = new Probe("child");
+
         child.service(Probe, value);
 
         expect(() => service(Alias, value)).toThrow("owned by child");
@@ -399,6 +415,7 @@ describe("controller.service", () => {
         const ownedRef = child.service(Slow, owned);
 
         const closing = child.close();
+
         await new Promise((done) => setImmediate(done));
         const known = [state(firstRef).known, state(secondRef).known, state(ownedRef).known];
         let unloaded = false;

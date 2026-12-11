@@ -43,10 +43,12 @@ describe("fn utils", () => {
     it("fnify(value)", () => {
         const value = 42;
         const wrapped = fnify(value);
+
         expect(wrapped()).toBe(42);
 
         const original = () => 7;
         const same = fnify(original);
+
         expect(same).toBe(original);
         expect(same()).toBe(7);
     });
@@ -112,15 +114,22 @@ describe("fn utils", () => {
         expect(fn.toStringValue(undefined)).toBe("undefined");
         expect(fn.toStringValue(1n)).toBe('"1n"');
         expect(fn.toStringValue(Symbol.for("x")).includes("Symbol(")).toBeTrue();
+
         const d = new Date("2020-01-01T00:00:00.000Z");
+
         expect(fn.toStringValue(d)).toBe("2020-01-01T00:00:00.000Z");
+
         // invalid date falls back to toString()
         const bad = new Date("invalid");
+
         expect(fn.toStringValue(bad)).toBe(bad.toString());
+
         // JSON.stringify fallback
         const circular: any = {};
+
         circular.self = circular;
         const res = fn.toStringValue(circular);
+
         expect(res).toBe("[object Object]");
     });
 
@@ -182,6 +191,7 @@ describe("fn utils", () => {
             (s: string) => s.length,
             (n) => `length=${n}`,
         );
+
         expect(describeLength("abc")).toBe("length=3");
     });
 });

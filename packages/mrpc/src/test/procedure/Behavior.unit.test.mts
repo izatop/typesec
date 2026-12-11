@@ -9,6 +9,7 @@ describe("Procedure", () => {
 
         const input = "Hello, World!";
         const count = charsCount.encode(undefined, input);
+
         expect(count).toBe(input.length);
     });
 });

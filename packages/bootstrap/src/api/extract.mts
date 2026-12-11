@@ -120,7 +120,9 @@ export function extract(file: string, source: string): FileSurface {
         }
     }
 
-    for (const [local, list] of declared) declared.set(local, collapse(list));
+    for (const [local, list] of declared) {
+        declared.set(local, collapse(list));
+    }
     resolveAliases(declared);
 
     // `export {x}` may name a local declaration or a binding imported from elsewhere. A doc written
@@ -308,7 +310,9 @@ function collect(
                 doc: own,
             });
 
-            for (const member of members(node, local, context)) add(local, member);
+            for (const member of members(node, local, context)) {
+                add(local, member);
+            }
 
             return [local];
         }
@@ -334,7 +338,9 @@ function collect(
                 });
 
                 if (isObject) {
-                    for (const member of properties(init, local, context)) add(local, member);
+                    for (const member of properties(init, local, context)) {
+                        add(local, member);
+                    }
                 }
 
                 locals.push(local);

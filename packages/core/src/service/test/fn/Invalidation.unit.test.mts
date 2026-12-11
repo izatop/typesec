@@ -58,8 +58,10 @@ describe("service invalidation", () => {
 
         const stale = resolve(ref);
         const unloading = unload(ref);
+
         gate.resolve();
         const late = await stale;
+
         await unloading;
 
         expect(state(ref)).toEqual({known: true, resolved: false});
@@ -83,8 +85,10 @@ describe("service invalidation", () => {
 
         const stale = resolve(ref);
         const unloading = unload(ref);
+
         gate.resolve();
         const late = await stale;
+
         await unloading;
 
         expect(state(ref)).toEqual({known: true, resolved: false});
@@ -99,12 +103,14 @@ describe("service invalidation", () => {
         const stale = resolve(ref);
         const unloading = unload(ref);
         const callers = Promise.all([resolve(ref), resolve(ref)]);
+
         await tick();
 
         expect(factory).toHaveBeenCalledTimes(1);
 
         gate.resolve();
         const [first, second] = await callers;
+
         await stale;
         await unloading;
 
@@ -118,8 +124,9 @@ describe("service invalidation", () => {
         const factory = mock(async () => ({})).mockRejectedValueOnce(reason);
         const ref = define("retry", factory);
 
-        await expect(resolve(ref)).rejects.toBe(reason);
-        await expect(resolve(ref)).rejects.toBe(reason);
+        expect(resolve(ref)).rejects.toBe(reason);
+        expect(resolve(ref)).rejects.toBe(reason);
+
         await unload(ref);
 
         expect(await resolve(ref)).toEqual({});
@@ -142,10 +149,11 @@ describe("service invalidation", () => {
 
         const stale = resolve(ref);
         const unloading = unload(ref);
+
         gate.resolve();
 
-        await expect(stale).rejects.toBe(reason);
-        await expect(unloading).resolves.toBeUndefined();
+        expect(stale).rejects.toBe(reason);
+        expect(unloading).resolves.toBeUndefined();
         expect(await resolve(ref)).toEqual({});
         expect(factory).toHaveBeenCalledTimes(2);
     });
@@ -161,13 +169,14 @@ describe("service invalidation", () => {
 
         expect(hook).toHaveBeenCalledTimes(1);
         expect(state(second)).toEqual({known: true, resolved: false});
-        await expect(resolve(second)).rejects.toThrow("Service second was unloaded and has no factory");
+        expect(resolve(second)).rejects.toThrow("Service second was unloaded and has no factory");
     });
 
     test("should let a factory alias reach the rebuilt instance after its source is unloaded", async () => {
         const {gate, hook, factory} = gated();
         const source = define("source", factory);
         const alias = define("alias", () => resolve(source));
+
         gate.resolve();
         const old = await resolve(alias);
 
@@ -186,8 +195,10 @@ describe("service invalidation", () => {
 
         const built = resolve(alias);
         const unloading = unload(alias);
+
         gate.resolve();
         const late = await built;
+
         await unloading;
 
         expect(await resolve(source)).not.toBe(late);

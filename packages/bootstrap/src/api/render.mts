@@ -59,7 +59,9 @@ export function renderSymbol(symbol: SymbolEntry, format: Format): string {
     if (symbol.deprecated) field("deprecated", reason(symbol.deprecated));
 
     lines.push("", "  signature");
-    for (const line of symbol.signature.split("\n")) lines.push(`    ${line}`);
+    for (const line of symbol.signature.split("\n")) {
+        lines.push(`    ${line}`);
+    }
 
     if (symbol.description) lines.push("", indent(symbol.description));
     if (symbol.example) lines.push("", "  example", indent(symbol.example, 4));

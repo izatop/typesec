@@ -32,6 +32,7 @@ describe("RuntimeController resource ownership", () => {
 
         try {
             const owned = controller.own(first);
+
             controller.defer(() => {
                 order.push("deferred");
             });
@@ -130,14 +131,15 @@ describe("RuntimeController resource ownership", () => {
 
         const pending = controller.close();
 
-        await expect(pending).rejects.toBe(reason);
+        expect(pending).rejects.toBe(reason);
 
         const repeated = controller.close();
+
         controller.abort();
         controller[Symbol.dispose]();
 
         expect(repeated).toBe(pending);
-        await expect(repeated).rejects.toBe(reason);
+        expect(repeated).rejects.toBe(reason);
         expect(failing).toHaveBeenCalledTimes(1);
         expect(olderCleanup).toHaveBeenCalledTimes(1);
     });
@@ -159,7 +161,7 @@ describe("RuntimeController resource ownership", () => {
             const pending = controller.close();
 
             expect(result).toBeUndefined();
-            await expect(pending).rejects.toBe(reason);
+            expect(pending).rejects.toBe(reason);
             expect(cleanup).toHaveBeenCalledTimes(1);
         } finally {
             await controller.close().catch(() => undefined);
@@ -208,7 +210,7 @@ describe("RuntimeController resource ownership", () => {
         const repeated = controller.close();
 
         expect(repeated).toBe(pending);
-        await expect(repeated).rejects.toBe(failure);
+        expect(repeated).rejects.toBe(failure);
     });
 
     test("should finish abort dispatch before releasing traps during reentrant close calls", async () => {
@@ -217,8 +219,10 @@ describe("RuntimeController resource ownership", () => {
         const cleanup = mock(() => void 0);
         const initialListeners = ExitSignals.map((signal) => process.listenerCount(signal));
         const originalClearInterval = globalThis.clearInterval;
+
         const intervals = spyOn(globalThis, "setInterval");
         const clearedIntervals = spyOn(globalThis, "clearInterval");
+
         let reentrant: Promise<void> | undefined;
         let disposed: unknown;
         let aborted: RuntimeController | undefined;
@@ -227,6 +231,7 @@ describe("RuntimeController resource ownership", () => {
 
         try {
             controller.trap();
+
             controller.signal.addEventListener(
                 "abort",
                 () => {
@@ -236,6 +241,7 @@ describe("RuntimeController resource ownership", () => {
                 },
                 {once: true},
             );
+
             using child = controller.clone();
 
             const pending = controller.close(reason);
@@ -294,14 +300,16 @@ describe("RuntimeController resource ownership", () => {
         try {
             const pending = controller.close();
 
-            await expect(pending).rejects.toBe(reason);
+            expect(pending).rejects.toBe(reason);
             expect(cleanup).toHaveBeenCalledTimes(1);
         } finally {
             removals.mockRestore();
 
             await controller.close().catch(() => undefined);
 
-            for (const signal of ExitSignals) originalRemoveListener.call(process, signal, controller.terminate);
+            for (const signal of ExitSignals) {
+                originalRemoveListener.call(process, signal, controller.terminate);
+            }
         }
     });
 
@@ -325,6 +333,7 @@ describe("RuntimeController resource ownership", () => {
             try {
                 expect(result).toBe(initiation === "abort" ? controller : undefined);
                 expect(controller.signal.aborted).toBeTrue();
+
                 if (initiation === "abort") expect(controller.signal.reason).toBe(reason);
 
                 await started;

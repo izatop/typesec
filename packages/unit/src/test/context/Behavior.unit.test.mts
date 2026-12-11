@@ -22,6 +22,7 @@ describe("Unit", () => {
         });
 
         const queue: unknown[] = [Math.random()];
+
         await main(queue);
 
         expect(queue).toEqual([queue[0], createContext().version, TestProto.disposed]);

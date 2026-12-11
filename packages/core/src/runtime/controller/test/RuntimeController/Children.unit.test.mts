@@ -52,6 +52,7 @@ describe("RuntimeController descendant cleanup", () => {
         });
 
         const childClosing = child.close();
+
         parent.detach(child);
 
         const closing = parent.close();
@@ -158,13 +159,14 @@ describe("RuntimeController descendant cleanup", () => {
 
         const childClosing = child.close();
 
-        await expect(childClosing).rejects.toBe(reason);
+        expect(childClosing).rejects.toBe(reason);
+
         await new Promise<void>((resolve) => setImmediate(resolve));
 
         await parent.close();
 
         expect(parentCleanup).toHaveBeenCalledTimes(1);
-        await expect(childClosing).rejects.toBe(reason);
+        expect(childClosing).rejects.toBe(reason);
     });
 
     test("should join new child cleanup after the parent has closed without replaying earlier errors", async () => {
@@ -185,6 +187,7 @@ describe("RuntimeController descendant cleanup", () => {
         let settled = false;
 
         const initial = parent.close();
+
         await initial;
 
         expect(() => child.defer(cleanup)).toThrow(RuntimeClosedException);
@@ -213,18 +216,20 @@ describe("RuntimeController descendant cleanup", () => {
             await observed;
         }
 
-        await expect(late).rejects.toBe(reason);
+        expect(late).rejects.toBe(reason);
+
         await initial;
 
         expect(() => child.defer(nextCleanup)).toThrow(RuntimeClosedException);
 
         const next = parent.close();
+
         await next;
 
         expect(next).not.toBe(late);
         expect(cleanup).toHaveBeenCalledTimes(1);
         expect(nextCleanup).toHaveBeenCalledTimes(1);
-        await expect(late).rejects.toBe(reason);
+        expect(late).rejects.toBe(reason);
     });
 
     test("should recheck child drains before starting the next parent disposer", async () => {
@@ -330,6 +335,7 @@ describe("RuntimeController descendant cleanup", () => {
         let registrationError: unknown;
 
         parent.defer(parentCleanup);
+
         parent.signal.addEventListener(
             "abort",
             () => {

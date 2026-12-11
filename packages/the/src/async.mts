@@ -72,3 +72,5 @@ export const async = {
 
 export * from "./async/Ref.mjs";
 export * from "./async/Cancellable.mjs";
+export * from "./async/DeadlineTimeout.mjs";
+export * from "./async/DeferredBatch.mjs";

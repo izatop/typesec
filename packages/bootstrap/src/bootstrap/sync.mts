@@ -361,7 +361,9 @@ async function removeDependencies(manifest: Manifest, prompt: SyncPrompt | undef
         }
 
         delete manifest.devDependencies?.[name];
-        for (const catalog of catalogs) delete catalog[name];
+        for (const catalog of catalogs) {
+            delete catalog[name];
+        }
         log(`devDependencies: removed ${name}, replaced by ${replacement}`);
     }
 }

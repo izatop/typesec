@@ -35,8 +35,10 @@ describe("service owner", () => {
 
         const resolving = child.run(() => resolve(ref));
         const closing = child.close("stopped");
+
         gate.resolve();
         const probe = await resolving;
+
         await closing;
 
         expect(child.signal.aborted).toBeTrue();
