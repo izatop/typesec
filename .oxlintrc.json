@@ -5,6 +5,7 @@
   "categories": {},
   "rules": {
     "typesec/for-braces": "error",
+    "typesec/no-await-bun-expect": "error",
     "for-direction": "error",
     "no-async-promise-executor": "error",
     "no-caller": "error",

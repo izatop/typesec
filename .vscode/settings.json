@@ -50,5 +50,8 @@
   },
   "npm.packageManager": "bun",
   "npm.scriptRunner": "bun",
-  "js/ts.tsdk.path": "node_modules/typescript"
+  "evenBetterToml.schema.enabled": true,
+  "evenBetterToml.schema.associations": {
+    "^.*(/|\\\\)\\.?bunfig\\.toml$": "https://json.schemastore.org/bunfig.json"
+  }
 }
