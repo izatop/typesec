@@ -3,7 +3,7 @@ import {describe, expect, it} from "bun:test";
 import {string} from "../../string.mjs";
 
 describe("string", () => {
-    it("cmp(a, b) should work", () => {
+    it("cmp ignores case and matches identical nullish values", () => {
         expect(string.cmp("a", "a")).toBeTrue();
         expect(string.cmp("A", "a")).toBeTrue();
         expect(string.cmp("a", "b")).toBeFalse();
@@ -12,11 +12,11 @@ describe("string", () => {
         expect(string.cmp("a", null)).toBeFalse();
     });
 
-    it("lower(str) should work", () => {
+    it("lower converts uppercase letters to lowercase", () => {
         expect(string.lower("AAA")).toBe("aaa");
     });
 
-    it("upper(str) should work", () => {
+    it("upper converts lowercase letters to uppercase", () => {
         expect(string.upper("aaa")).toBe("AAA");
     });
 });

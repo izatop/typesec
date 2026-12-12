@@ -66,7 +66,7 @@ describe("Type", () => {
         expect(isXEqualToY<T3, (...args: [Date]) => string>(true)).toBeTrue();
     });
 
-    test("Fnfy<T>", () => {
+    test("Fnify<T>", () => {
         type T1 = Fnify<number>;
         expect(isXEqualToY<T1, {(): number} | number>(true)).toBeTrue();
     });
@@ -98,7 +98,7 @@ describe("Type", () => {
         expect(isXEqualToY<ReMap<T1, string>, {foo: string}>(true)).toBeTrue();
     });
 
-    test("ToEntries", () => {
+    test("Entries<T>", () => {
         type T1 = {foo: number};
         expect(isXEqualToY<Entries<T1>[], [keyof T1, number][]>(true)).toBeTrue();
     });
@@ -152,7 +152,7 @@ describe("Type", () => {
         expect(isXEqualToY<KeyOf<D1, any>, string | number | symbol>(true)).toBeTrue();
     });
 
-    test("KeyOf<{....}, I>", () => {
+    test("KeyOf<T, string> preserves literal keys alongside number and symbol index signatures", () => {
         type D1 = {a: 1; b: 2; [k: symbol]: true; [k: number]: false};
         expect(isXEqualToY<KeyOf<D1, string>, "a" | "b">(true)).toBeTrue();
         expect(isXEqualToY<KeyOf<D1, string>, string>(false)).toBeFalse();
@@ -198,7 +198,7 @@ describe("Type", () => {
         expect(isXEqualToY<T1, number | null>(false)).toBeFalse();
     });
 
-    test("ToAny<T>", () => {
+    test("ToAny<T, E>", () => {
         expect(isXEqualToY<ToAny<number, 1>, 1>(true)).toBeTrue();
         expect(isXEqualToY<ToAny<number | any, 1>, any>(true)).toBeTrue();
     });
@@ -220,13 +220,13 @@ describe("Type", () => {
         expect(isXEqualToY<HasUndefined<number | null | undefined>, true>(true)).toBeTrue();
     });
 
-    test("HasNullOrUndefined<T>", () => {
+    test("IsNullable<T>", () => {
         expect(isXEqualToY<IsNullable<number>, false>(true)).toBeTrue();
         expect(isXEqualToY<IsNullable<number | null>, true>(true)).toBeTrue();
         expect(isXEqualToY<IsNullable<number | null | undefined>, true>(true)).toBeTrue();
     });
 
-    test("IfTrue<T>", () => {
+    test("IfTrue<TCond, TThen, TElse>", () => {
         expect(isXEqualToY<IfTrue<true, 1, 0>, 1>(true)).toBeTrue();
         expect(isXEqualToY<IfTrue<false, 1, 0>, 0>(true)).toBeTrue();
         expect(isXEqualToY<IfTrue<false, 1>, never>(true)).toBeTrue();
@@ -280,11 +280,10 @@ describe("Type", () => {
         expect(isXEqualToY<E, {a: number; b: string}>(true)).toBeTrue();
     });
 
-    test("StrictRec<T> and Drop<T, V>", () => {
+    test("StrictRec<T> drops properties whose types include undefined", () => {
         type T = {a: number; b: string | undefined; c?: number; d: undefined};
         type R = StrictRec<T>;
 
-        // drops properties where value type includes undefined
         expect(isXEqualToY<R, {a: number}>(true)).toBeTrue();
     });
 

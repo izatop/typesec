@@ -1,7 +1,5 @@
 import {describe, expect, it} from "bun:test";
 
-import {deepEquals} from "bun";
-
 import {defnify, fn, fnify, invoke, is, isInstance, isNullable, isNullish, when} from "../../fn.mjs";
 
 describe("fn utils", () => {
@@ -58,8 +56,8 @@ describe("fn utils", () => {
         expect(defnify(() => 5)).toBe(5);
     });
 
-    it("when<T, R1, R2>(value, then, ?fallback)", () => {
-        const tests = [
+    it("when selects the callback based on the truthiness of the value", () => {
+        const tests: Array<[unknown, boolean]> = [
             ["", false],
             [false, false],
             [1, true],
@@ -69,7 +67,7 @@ describe("fn utils", () => {
             [[], true],
         ];
 
-        const expected = tests.map(([value]) =>
+        const actual = tests.map(([value]) =>
             when(
                 value,
                 () => true,
@@ -77,10 +75,7 @@ describe("fn utils", () => {
             ),
         );
 
-        deepEquals(
-            expected,
-            tests.map(([, res]) => res),
-        );
+        expect(actual).toEqual(tests.map(([, result]) => result));
     });
 
     it("when(value, then, fallback) should accept plain values", () => {
@@ -95,7 +90,7 @@ describe("fn utils", () => {
         expect(invoke((a: number, b: number) => String(a + b), 1, 2)).toEqual("3");
     });
 
-    it("fn.once memoizes result and call", () => {
+    it("fn.once calls the function once and reuses its result", () => {
         let called = 0;
         const source = () => {
             called += 1;
@@ -157,7 +152,7 @@ describe("fn utils", () => {
         expect(new NamedClass()).toBeInstanceOf(Base);
     });
 
-    it("construct(target, args) should instantiate constructors and object constructors", () => {
+    it("construct creates an instance from a class or an existing instance", () => {
         class Box {
             constructor(readonly value: number) {}
         }

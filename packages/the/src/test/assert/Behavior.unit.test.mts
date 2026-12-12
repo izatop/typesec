@@ -5,7 +5,7 @@ import {ApplicationException, ValidationException} from "../../errors.mjs";
 import {isXEqualToY} from "../../test.mjs";
 
 describe("assert", () => {
-    test("passes through truthy values", () => {
+    test("accepts truthy values without throwing", () => {
         expect(() => assert(true, "ok")).not.toThrow();
         expect(() => assert(1, "ok")).not.toThrow();
         expect(() => assert.validate(true, "ok")).not.toThrow();

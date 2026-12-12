@@ -3,18 +3,18 @@ import {describe, expect, test} from "bun:test";
 import {isBlank} from "../../blank.mjs";
 
 describe("isBlank", async () => {
-    test("should work with strings", () => {
+    test("treats the empty string as blank", () => {
         expect(isBlank("")).toBeTrue();
         expect(isBlank("hello")).toBeFalse();
     });
 
-    test("should work with arrays", () => {
+    test("treats empty arrays and arrays containing only undefined as blank", () => {
         expect(isBlank([])).toBeTrue();
         expect(isBlank(Array.from({length: 1}))).toBeTrue();
         expect(isBlank([1])).toBeFalse();
     });
 
-    test("should work with undefined", () => {
+    test("treats undefined as blank", () => {
         expect(isBlank(undefined)).toBeTrue();
     });
 
@@ -24,7 +24,7 @@ describe("isBlank", async () => {
         expect(isBlank(1n)).toBeFalse();
     });
 
-    test("should work with object", () => {
+    test("treats null and empty objects as blank", () => {
         expect(isBlank({})).toBeTrue();
         expect(isBlank(null)).toBeTrue();
         expect(isBlank({v: 1})).toBeFalse();

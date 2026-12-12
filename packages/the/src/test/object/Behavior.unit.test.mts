@@ -132,7 +132,7 @@ describe("Object", () => {
         expect(hasKeyOf({a: 1}, "b")).toBeFalse();
     });
 
-    test("hasKeyOfList", () => {
+    test("hasKeyListOf", () => {
         expect(hasKeyListOf({a: 1, b: 1}, ["a", "b"])).toBeTrue();
         expect(hasKeyListOf({a: 1}, ["b"])).toBeFalse();
     });

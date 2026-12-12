@@ -22,6 +22,10 @@ export class ReadonlyRef<T, TActual extends T | undefined = undefined> implement
         return this as ReadonlyRef<T, T>;
     }
 
+    public use(value: T): T {
+        return this.assign(value).value;
+    }
+
     public get value(): TActual {
         return this.#container.value as TActual;
     }

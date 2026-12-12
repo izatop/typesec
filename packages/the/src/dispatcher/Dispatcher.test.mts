@@ -5,7 +5,7 @@ import {Dispatcher} from "../dispatcher.mts";
 type Events = {value: [number]; done: []};
 
 describe("Dispatcher", () => {
-    test("listen and once deliver event arguments until unsubscribed", () => {
+    test("listen receives values until unsubscribed and once receives only the first value", () => {
         using events = new Dispatcher<Events>();
         const listener = mock();
         const once = mock();

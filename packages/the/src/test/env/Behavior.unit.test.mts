@@ -3,7 +3,7 @@ import {describe, expect, test} from "bun:test";
 import {createStrict, detectRuntime} from "../../env.mjs";
 
 describe("env", () => {
-    test("createStatic(requires, payload?)", () => {
+    test("createStrict uses defaults and rejects missing required variables", () => {
         type StrictEnv = {
             required: string;
             optional?: string;
@@ -22,7 +22,7 @@ describe("env", () => {
         expect(env2.pick(["required"])).toEqual({required: "required"});
     });
 
-    test("createStatic(requires, payload?) rejects blank required values", () => {
+    test("createStrict rejects blank required values", () => {
         type StrictEnv = {
             required: string;
         };
@@ -32,7 +32,7 @@ describe("env", () => {
         );
     });
 
-    test("detectRuntime()", () => {
+    test("detectRuntime identifies Bun", () => {
         expect(detectRuntime()).toBe("bun");
     });
 

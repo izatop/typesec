@@ -3,25 +3,25 @@ import {describe, expect, it} from "bun:test";
 import {array} from "../../array.mjs";
 
 describe("array", () => {
-    it("uniq(T[]) should work", () => {
+    it("uniq removes duplicate values", () => {
         const list = [1, 1, 2, 3, 3, 3, 4];
 
         expect(array.uniq(list)).toEqual([1, 2, 3, 4]);
     });
 
-    it("arraify(value) should wrap non-array and passthrough arrays", () => {
+    it("arraify(value) wraps scalars and preserves arrays", () => {
         expect(array.arraify(1)).toEqual([1]);
         expect(array.arraify([1, 2])).toEqual([1, 2]);
         expect(array.arraify("x")).toEqual(["x"]);
     });
 
-    it("dearraify(value) should unwrap the first item and passthrough scalars", () => {
+    it("dearraify(value) returns the first array item or the scalar itself", () => {
         expect(array.dearraify([1, 2])).toBe(1);
         expect(array.dearraify([])).toBeUndefined();
         expect(array.dearraify("x")).toBe("x");
     });
 
-    it("uniq(values, map) should dedupe by mapped value", () => {
+    it("uniq(values, map) returns unique mapped values", () => {
         const list = [
             {id: 1, v: "a"},
             {id: 1, v: "b"},

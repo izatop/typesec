@@ -3,8 +3,8 @@ import {describe, expect, it} from "bun:test";
 import {isXEqualToY} from "../test.mts";
 import {ReadonlyRef} from "./ReadonlyRef.mts";
 
-describe("SingletoneRef", () => {
-    it("should works", () => {
+describe("ReadonlyRef", () => {
+    it("assign returns a ref with the assigned value type", () => {
         const ref = new ReadonlyRef<number>();
 
         expect(ref.has()).toBeFalse();
@@ -17,7 +17,15 @@ describe("SingletoneRef", () => {
         expect(isXEqualToY<typeof settled.value, number>(true)).toBeTruthy();
     });
 
-    it("should dispose", () => {
+    it("use stores and returns the supplied value", () => {
+        using ref = new ReadonlyRef<number>();
+
+        expect(ref.use(42)).toBe(42);
+        expect(ref.has()).toBeTrue();
+        expect(ref).toHaveProperty("value", 42);
+    });
+
+    it("leaving the using scope disposes the ref and clears its value", () => {
         const ref = new ReadonlyRef<number>();
         {
             using _ = ref;
