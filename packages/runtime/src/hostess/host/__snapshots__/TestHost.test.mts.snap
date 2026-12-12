@@ -1,0 +1,5 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`TestHost provides empty watch and release hooks 1`] = `"watch() {}"`;
+
+exports[`TestHost provides empty watch and release hooks 2`] = `"async release() {}"`;

@@ -1,45 +1,46 @@
-import {Dispatcher} from "@typesec/the";
-import {Ref} from "@typesec/the/async";
+import {ApplicationException, assert, Dispatcher} from "@typesec/the";
+import {DeadlineTimeout, DeferredBatch, Ref} from "@typesec/the/async";
 import {ctor} from "@typesec/the/classes";
 
-import {type MainController} from "../index.mts";
-import {runtime} from "../runtime.mjs";
-import {type NodeEnv, NodeEnvSchema} from "../schema.mts";
-import {createHost} from "./factory.mts";
+import {RuntimeController} from "../controller/RuntimeController.mts";
+import {logger} from "../logger.mts";
 import type {HostAbstract} from "./HostAbstract.mts";
 
-@ctor.satisfies<HostessConstructor>()
 /**
- * Manages the environment host and emits the next event when the runtime generation changes.
+ * Maps generation and shutdown events to the argument types for their listeners.
  *
  * @category runtime
  */
-export class Hostess extends Dispatcher<{next: [serial: number]}> {
+export type HostessEventMap = {
+    "serial.next": [serial: number];
+    "termination.enqueue": [runtime: HostAbstract];
+    "termination.terminate": [queueSize: number];
+    "termination.release": [errors: unknown[]];
+};
+
+@ctor.satisfies<HostessConstructor>()
+/**
+ * Tracks runtime generations and releases previous hosts in batches.
+ *
+ * @category runtime
+ */
+export class Hostess extends Dispatcher<HostessEventMap> {
     static #instance: Hostess;
 
-    readonly #env: NodeEnv;
-
     #serial: number = 0;
-    readonly #current = new Ref(() => runtime);
-    readonly #host: HostAbstract;
+
+    readonly #runtime = new Ref(() => RuntimeController.use());
+    readonly #terminations: DeferredBatch<HostAbstract>;
+    readonly #terminationTimeout = 5000;
 
     private constructor() {
         super();
-        this.#env = NodeEnvSchema.parse(process.env.NODE_ENV);
-        this.#host = createHost(this.#env);
+        this.#terminations = new DeferredBatch(this.#release);
     }
 
     /**
-     * Returns the validated NODE_ENV value used to choose the host.
-     *
-     * @category runtime
-     */
-    public get env(): NodeEnv {
-        return this.#env;
-    }
-
-    /**
-     * Returns the current generation number, starting at zero.
+     * Returns the current generation number.
+     * The first generation has number zero.
      *
      * @category runtime
      */
@@ -52,21 +53,13 @@ export class Hostess extends Dispatcher<{next: [serial: number]}> {
      *
      * @category runtime
      */
-    public get controller(): MainController {
-        return this.#current.ensure();
+    public get runtime(): RuntimeController {
+        return this.#runtime.ensure();
     }
 
     /**
-     * Returns the lifecycle host selected for this environment.
-     *
-     * @category runtime
-     */
-    public get host(): HostAbstract {
-        return this.#host;
-    }
-
-    /**
-     * Returns the shared host manager, creating it on first use.
+     * Returns the shared host manager.
+     * The first call creates the manager.
      *
      * @category runtime
      */
@@ -79,7 +72,7 @@ export class Hostess extends Dispatcher<{next: [serial: number]}> {
     }
 
     /**
-     * Queues the current controller for release and announces the next runtime generation.
+     * Adds the current host to the release queue and announces the next generation.
      *
      * @category runtime
      */
@@ -89,9 +82,48 @@ export class Hostess extends Dispatcher<{next: [serial: number]}> {
     }
 
     #createNextGeneration(): void {
+        const prev = this.runtime.getHost();
+        this.#terminations.enqueue(prev);
+        this.fire("termination.enqueue", prev);
+
         this.#serial++;
-        this.#host.enqueueRuntimeTerminate(this.controller);
-        this.#current.replace(runtime);
-        this.fire("next", this.serial);
+        this.#runtime.replace(RuntimeController.use());
+        this.fire("serial.next", this.serial);
     }
+
+    #release = async (queue: readonly HostAbstract[]): Promise<void> => {
+        this.fire("termination.terminate", queue.length);
+
+        try {
+            const ops: Promise<void>[] = [];
+            const tc = new DeadlineTimeout(this.#terminationTimeout);
+            for (const host of queue) {
+                ops.push(host.release());
+            }
+
+            const errors: unknown[] = [];
+            const allSettled = await tc.allSettled(ops);
+            for (const row of allSettled) {
+                if (row.status === "rejected") {
+                    errors.push(row.reason);
+                    logger.error(row.reason);
+                }
+            }
+
+            this.fire("termination.release", errors);
+
+            assert(
+                errors.length === 0,
+                new ApplicationException(`Failed to release ${errors.length} of ${allSettled.length} queued runtimes`, {
+                    cause: errors[0],
+                }),
+            );
+
+            logger.info("Released %d generations", allSettled.length);
+        } catch (reason) {
+            const host = this.runtime.getHost();
+
+            return host.close(1, reason);
+        }
+    };
 }

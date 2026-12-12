@@ -1,24 +1,36 @@
+import "./hostess.mjs";
+
 import type {Task, TaskResult} from "@typesec/the";
 
-import {MainController} from "./controller/MainController.mts";
+import {als} from "./als.mts";
+import {RuntimeController} from "./controller/RuntimeController.mts";
+import type {TaskController} from "./index.mts";
 
 /**
- * The shared root controller for running tasks and accessing the current task context.
+ * Runs the entry task without arguments.
+ * The runtime asks the host to close after success or failure.
  *
  * @category runtime
  */
-export const runtime = MainController.useStore();
+export async function main<R extends TaskResult, T extends Task<[], R>>(fn: T): Promise<void> {
+    await RuntimeController.start(fn);
+}
 
 /**
- * Runs the entry task with the supplied arguments and releases the runtime through its host once the task succeeds.
+ * Returns the active task controller.
+ * Outside a task context, the function returns the shared runtime controller.
  *
  * @category runtime
  */
-export async function main<A extends unknown[], R extends TaskResult, T extends Task<A, R>>(
-    fn: T,
-    ...args: A
-): Promise<void> {
-    await runtime.run(fn, ...args);
+export function use(): TaskController {
+    return als.getStore() ?? RuntimeController.use();
+}
 
-    return runtime.release();
+/**
+ * Returns the shared runtime controller even inside a child task.
+ *
+ * @category runtime
+ */
+export function runtime(): RuntimeController {
+    return RuntimeController.use();
 }

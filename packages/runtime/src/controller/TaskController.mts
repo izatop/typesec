@@ -1,37 +1,67 @@
 import {scheduler} from "node:timers/promises";
 
-import {assert, AssertionException, type Fn, type Promisify, type Task, type TaskResult} from "@typesec/the";
+import {assert, AssertionException, type Fn, isWeakKey, type Promisify, type Task, type TaskResult} from "@typesec/the";
+import {async} from "@typesec/the/async";
 
 import {als} from "../als.mts";
 
 /**
- * Identifies a task by its depth in the controller tree and its zero-based serial among siblings.
+ * The depth of a task in the controller tree and its serial number among siblings.
+ * Both numbers start at zero. The optional label names the task in task paths.
  *
  * @category runtime
  */
-export type TaskStack = {level: number; serial: number};
+export type TaskStack = Readonly<{level: number; serial: number; label?: string}>;
+
+type TaskFrame = {readonly stack: TaskStack; readonly parent?: TaskFrame};
+
+const origins = new WeakMap<WeakKey, TaskFrame>();
 
 /**
- * Tracks a task’s child controllers and owns its cancellation signal and disposable resources.
+ * Tracks child tasks and manages the cancellation signal and resources for a task.
  *
  * @category runtime
  */
 export class TaskController extends AsyncDisposableStack {
     readonly #ac = new AbortController();
     readonly #children = new Set<TaskController>();
-    readonly #parent: TaskController;
-    readonly #stack: TaskStack;
+    readonly #frame: TaskFrame;
     #spawns = 0;
 
-    protected constructor(parent?: TaskController) {
+    protected constructor(parent?: TaskController, label?: string) {
         super();
 
-        this.#parent = parent ?? this;
-        this.#stack = this.#getStack();
+        const level = parent ? parent.stack.level + 1 : 0;
+        const serial = parent ? parent.#spawns : 0;
+        const stack = Object.freeze(label === undefined ? {level, serial} : {level, serial, label});
+        this.#frame = {stack, parent: parent ? parent.#frame : undefined};
     }
 
     /**
-     * Counts direct child controllers that have yet to be disposed.
+     * Formats the path of the first task that threw or rejected with this reason.
+     * Returns `undefined` for unknown reasons and values that cannot be weak keys.
+     *
+     * @category runtime
+     */
+    public static getPath(reason: unknown): string | undefined {
+        let frame = isWeakKey(reason) ? origins.get(reason) : undefined;
+        if (!frame) {
+            return undefined;
+        }
+
+        const path: string[] = [];
+        while (frame) {
+            const {level, serial, label} = frame.stack;
+            const position = `[${level}, ${serial}]`;
+            path.push(label ? `${label} ${position}` : position);
+            frame = frame.parent;
+        }
+
+        return path.reverse().join(" -> ");
+    }
+
+    /**
+     * Returns the number of direct child controllers that are still active.
      *
      * @category runtime
      */
@@ -40,16 +70,16 @@ export class TaskController extends AsyncDisposableStack {
     }
 
     /**
-     * Returns the nesting level and sibling serial assigned when this controller was created.
+     * Returns the depth and sibling number of this controller at creation.
      *
      * @category runtime
      */
     public get stack(): TaskStack {
-        return this.#stack;
+        return this.#frame.stack;
     }
 
     /**
-     * Exposes the abort signal used to cancel waits on this controller.
+     * Returns the signal that cancels waits on this controller.
      *
      * @category runtime
      */
@@ -57,39 +87,41 @@ export class TaskController extends AsyncDisposableStack {
         return this.#ac.signal;
     }
 
-    #getStack(): TaskStack {
-        if (this.#parent === this) {
-            return {level: 0, serial: 0};
-        }
-
-        const {level} = this.#parent.stack;
-
-        return {level: level + 1, serial: this.#parent.#spawns};
-    }
-
     /**
-     * Creates a child controller and tracks it until the child is disposed.
+     * Returns `true` if this controller is its own parent.
+     * A child controller returns `false`.
      *
      * @category runtime
      */
-    public spawn(): TaskController {
-        if (0 === this.#children.size) {
-            this.#spawns = 0;
-        }
+    public hasParent(): boolean {
+        return this.#frame.parent === undefined;
+    }
 
-        const child = new TaskController(this);
+    /**
+     * Creates a child controller with an optional label for task paths.
+     * The parent tracks the child until disposal.
+     *
+     * @category runtime
+     */
+    public spawn(label?: string): TaskController {
+        const child = new TaskController(this, label);
         this.#children.add(child);
         this.#spawns++;
 
         child.defer(() => {
             this.#children.delete(child);
+
+            if (0 === this.#children.size) {
+                this.#spawns = 0;
+            }
         });
 
         return child;
     }
 
     /**
-     * Runs a task in a fresh child context and disposes the child and any registered task result before returning.
+     * Runs a task in a new child context.
+     * The method disposes of the task result and the child before it returns.
      *
      * @category runtime
      */
@@ -103,16 +135,32 @@ export class TaskController extends AsyncDisposableStack {
     }
 
     /**
-     * Calls a function with the given controller as its async context, defaulting to this controller.
+     * Calls a function in the specified asynchronous context.
+     * The default context is this controller.
      *
      * @category runtime
      */
     public with<R>(fn: Fn<[], Promisify<R>>, context?: TaskController): Promisify<R> {
-        return als.run(context ?? this, fn);
+        const active = context ?? this;
+        try {
+            const result = als.run(active, fn);
+            if (async.isThenable(result)) {
+                return Promise.resolve(result).catch((reason) => {
+                    active.#track(reason);
+                    throw reason;
+                });
+            }
+
+            return result;
+        } catch (reason) {
+            active.#track(reason);
+            throw reason;
+        }
     }
 
     /**
-     * Waits for the given number of milliseconds or rejects if this controller is aborted.
+     * Waits for the specified number of milliseconds.
+     * If the controller receives an abort signal, the promise rejects.
      *
      * @category runtime
      */
@@ -121,7 +169,7 @@ export class TaskController extends AsyncDisposableStack {
     }
 
     /**
-     * Aborts this controller’s signal with the supplied reason.
+     * Sends an abort signal with the specified reason.
      *
      * @category runtime
      */
@@ -130,7 +178,7 @@ export class TaskController extends AsyncDisposableStack {
     }
 
     /**
-     * Throws if this controller has been disposed or its signal has been aborted.
+     * Throws an exception after disposal or cancellation of the controller.
      *
      * @category runtime
      */
@@ -143,5 +191,11 @@ export class TaskController extends AsyncDisposableStack {
         );
 
         this.signal.throwIfAborted();
+    }
+
+    #track(reason: unknown): void {
+        if (isWeakKey(reason) && !origins.has(reason)) {
+            origins.set(reason, this.#frame);
+        }
     }
 }

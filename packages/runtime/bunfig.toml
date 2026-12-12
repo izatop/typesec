@@ -1,4 +1,0 @@
-preload = ["./src/hostess.mts"]
-
-[test]
-preload = ["./src/hostess.mts"]

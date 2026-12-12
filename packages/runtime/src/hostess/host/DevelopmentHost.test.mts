@@ -1,0 +1,18 @@
+import {describe, expect, it, spyOn} from "bun:test";
+
+import {fn} from "@typesec/the";
+
+import {use} from "../../runtime.mts";
+import {createHost} from "../factory.mts";
+
+describe("DevelopmentHost", () => {
+    it("keeps the process and controller running after watch and close", async () => {
+        using exit = spyOn(process, "exit").mockImplementation(fn.stub());
+        const controller = use();
+        const host = createHost(controller, "development");
+
+        expect(host.close(0)).resolves.toBeUndefined();
+        expect(controller.disposed).toBeTrue();
+        expect(exit).toHaveBeenCalledWith(0);
+    });
+});

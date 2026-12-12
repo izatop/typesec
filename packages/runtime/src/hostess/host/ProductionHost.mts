@@ -1,5 +1,5 @@
 import {ExitSignals} from "../../const.mts";
-import {runtime} from "../../runtime.mts";
+import {logger} from "../../logger.mts";
 import {HostAbstract} from "../HostAbstract.mts";
 
 /**
@@ -8,17 +8,23 @@ import {HostAbstract} from "../HostAbstract.mts";
  * @category runtime
  */
 export class ProductionHost extends HostAbstract {
-    protected override terminate(code: number): void {
-        if (code > 0) {
-            runtime.abort(code);
-        }
+    /**
+     * Installs process signal handlers that cancel the runtime.
+     * Runtime cleanup removes the handlers.
+     *
+     * @category runtime
+     */
+    public override watch(): void {
+        const onSignalReceived = (signal: NodeJS.Signals) => {
+            logger.info("Signal received %s", signal);
+            if (!this.runtime.signal.aborted) {
+                this.runtime.abort(`Runtime shutdown requested by ${signal}`);
+            }
+        };
 
-        runtime.defer(() => process.exit(code));
-    }
-
-    protected override watch(): void {
         for (const signal of ExitSignals) {
-            process.on(signal, this.#onSignalReceived);
+            process.on(signal, onSignalReceived);
+            this.runtime.defer(() => void process.removeListener(signal, onSignalReceived));
         }
     }
 
@@ -28,10 +34,10 @@ export class ProductionHost extends HostAbstract {
      * @category runtime
      */
     public override async release(): Promise<void> {
-        await runtime.disposeAsync();
+        return this.runtime.disposeAsync();
     }
 
-    #onSignalReceived = (signal: NodeJS.Signals) => {
-        runtime.abort(`Runtime shutdown requested by ${signal}`);
-    };
+    protected override terminate(code: number): void {
+        process.exit(code);
+    }
 }

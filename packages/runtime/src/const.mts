@@ -1,5 +1,5 @@
 /**
- * The signals the lifecycle controller traps to start a graceful shutdown.
+ * The process signals that start runtime shutdown.
  *
  * @category runtime
  */

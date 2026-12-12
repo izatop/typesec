@@ -1,6 +1,7 @@
 import type {Constructor, Rec} from "@typesec/the";
 
-import type {NodeEnv} from "../schema.mts";
+import type {TaskController} from "../controller/TaskController.mjs";
+import {getNodeEnv, type NodeEnv} from "../schema.mts";
 import {DevelopmentHost} from "./host/DevelopmentHost.mts";
 import {ProductionHost} from "./host/ProductionHost.mts";
 import {StageHost} from "./host/StageHost.mts";
@@ -12,14 +13,16 @@ import type {HostAbstract} from "./HostAbstract.mts";
  *
  * @category runtime
  */
-export type HostMap = Rec<NodeEnv, Constructor<HostAbstract>>;
+export type HostMap = Rec<NodeEnv, Constructor<HostAbstract, [TaskController]>>;
 
 /**
  * Creates the lifecycle host for the given environment.
  *
  * @category runtime
  */
-export function createHost(env: NodeEnv): HostAbstract {
+export function createHost(runtime: TaskController, env?: NodeEnv): HostAbstract {
+    env ??= getNodeEnv();
+
     const map: HostMap = {
         development: DevelopmentHost,
         production: ProductionHost,
@@ -27,5 +30,5 @@ export function createHost(env: NodeEnv): HostAbstract {
         test: TestHost,
     };
 
-    return new map[env]();
+    return new map[env](runtime);
 }

@@ -1,25 +1,30 @@
-import {afterEach, describe, expect, it} from "bun:test";
+import {expect, spyOn, test} from "bun:test";
 
-import {TestLoader} from "./test/index.mts";
+import {Hostess} from "./hostess/Hostess.mjs";
+import {TestLoader} from "./test/TestLoader.mts";
 
-describe("Hostess preload", () => {
-    afterEach(() => TestLoader.clear());
+test("preload installs Hostess once and increments the existing manager on reload", async () => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "Hostess");
+    Reflect.deleteProperty(globalThis, "Hostess");
 
-    it("exports the global Hostess at generation zero on first load", async () => {
-        const {default: v1} = await TestLoader.imports(import("./hostess.mjs"));
-        expect(v1).toBe(globalThis.Hostess);
+    using increment = spyOn(Hostess, "increment").mockImplementation(() => {});
 
-        const store = v1.use();
-        expect(store.serial).toBe(0);
-        expect(globalThis.Hostess.use().serial).toBe(0);
-    });
+    try {
+        const load = () => TestLoader.imports(import(`./hostess.mts?preload-test=${crypto.randomUUID()}`));
 
-    it("advances the global Hostess to generation one on reload", async () => {
-        const {default: v2} = await TestLoader.imports(import("./hostess.mjs"));
-        expect(v2).toBe(globalThis.Hostess);
+        const first = await load();
 
-        const store = v2.use();
-        expect(store.serial).toBe(1);
-        expect(globalThis.Hostess.use().serial).toBe(1);
-    });
+        expect(first.default).toBe(Hostess);
+        expect(globalThis.Hostess).toBe(Hostess);
+        expect(increment).not.toHaveBeenCalled();
+
+        const second = await load();
+
+        expect(second.default).toBe(first.default);
+        expect(increment).toHaveBeenCalledTimes(1);
+    } finally {
+        TestLoader.clear();
+        if (previous) Object.defineProperty(globalThis, "Hostess", previous);
+        else Reflect.deleteProperty(globalThis, "Hostess");
+    }
 });

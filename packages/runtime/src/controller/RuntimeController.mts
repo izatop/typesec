@@ -1,0 +1,66 @@
+import {ApplicationException, assert, type Task, type TaskResult} from "@typesec/the";
+import {Ref} from "@typesec/the/async";
+
+import {als} from "../als.mts";
+import {createHost} from "../hostess/factory.mts";
+import type {HostAbstract} from "../hostess/HostAbstract.mts";
+import type {NodeEnv} from "../schema.mts";
+import {TaskController} from "./TaskController.mts";
+
+/**
+ * Runs the entry task and manages the host for the selected environment.
+ *
+ * @category runtime
+ */
+export class RuntimeController extends TaskController {
+    static #instance = new Ref<RuntimeController>(() => new this());
+
+    readonly #host: HostAbstract;
+
+    protected constructor(env?: NodeEnv) {
+        super(undefined, "Runtime");
+        this.#host = createHost(this, env);
+    }
+
+    /**
+     * Returns the shared runtime controller.
+     * The first call creates the controller.
+     *
+     * @category runtime
+     */
+    public static use(): RuntimeController {
+        return this.#instance.ensure();
+    }
+
+    /**
+     * Starts the host and runs the entry task in the runtime context.
+     * The host receives exit code zero on success or one on failure.
+     *
+     * @category runtime
+     */
+    public static async start<R extends TaskResult>(main: Task<[], R>): Promise<void> {
+        assert(!als.getStore(), new ApplicationException("Runtime has been already started"));
+        const runtime = this.#instance.ensure();
+
+        await runtime.with(async () => {
+            const host = runtime.getHost();
+
+            try {
+                host.watch();
+                await runtime.run(main);
+                await host.close(0, "Finish working");
+            } catch (cause) {
+                await host.close(1, new ApplicationException("Unexpected error", {cause}));
+            }
+        });
+    }
+
+    /**
+     * Returns the host that controls shutdown for this runtime.
+     *
+     * @category runtime
+     */
+    public getHost(): HostAbstract {
+        return this.#host;
+    }
+}
