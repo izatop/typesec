@@ -49,9 +49,5 @@
     "**/.pnp.*": true
   },
   "npm.packageManager": "bun",
-  "npm.scriptRunner": "bun",
-  "evenBetterToml.schema.enabled": true,
-  "evenBetterToml.schema.associations": {
-    "^.*(/|\\\\)\\.?bunfig\\.toml$": "https://json.schemastore.org/bunfig.json"
-  }
+  "npm.scriptRunner": "bun"
 }
