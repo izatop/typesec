@@ -22,17 +22,25 @@ import {store} from "./hmr.mjs";
 import {relayed, ReloadController} from "./ReloadController.mjs";
 import {RuntimeClosedException} from "./RuntimeClosedException.mjs";
 
-/** Cleanup batches, by their error list, whose failure has already terminated a later generation. */
+/**
+ * Tracks cleanup batches that already caused a later generation to terminate. The error list identifies each
+ * batch.
+ */
 const routed = new WeakSet<unknown[]>();
 
 /**
- * An `AbortController` arranged in a tree, so shutdown cascades.
+ * An `AbortController` that propagates cancellation to its children.
+ * The root controller handles `SIGINT` and `SIGTERM` to start an orderly shutdown.
  *
- * Aborting a parent aborts every child it holds. The root instance traps `SIGINT` and `SIGTERM`, which is how a signal turns into an orderly shutdown of everything the process started.
  * @category runtime
  */
 export class RuntimeController extends AbortController implements Disposable {
-    /** Identifier used in traces; `lifecycle` for the root, a sequence number otherwise. */
+    /**
+     * The trace identifier.
+     * The default is `lifecycle` for the root or a sequence number for a child.
+     *
+     * @category runtime
+     */
     public readonly id: string;
 
     readonly #trace: Tracer;
@@ -59,17 +67,30 @@ export class RuntimeController extends AbortController implements Disposable {
         this.#parent?.enqueue(this);
     }
 
-    /** The process-wide root controller, created on first access. */
+    /**
+     * The shared root controller.
+     * The first access creates the controller.
+     *
+     * @category runtime
+     */
     public static get lifecycle(): RuntimeController {
         return this.#ref.ensure();
     }
 
-    /** The root controller's abort signal. */
+    /**
+     * The abort signal for the root controller.
+     *
+     * @category runtime
+     */
     public static get signal(): AbortSignal {
         return this.lifecycle.signal;
     }
 
-    /** Arms the root controller's signal traps and returns it. */
+    /**
+     * Installs the signal handlers for the root controller and returns the controller.
+     *
+     * @category runtime
+     */
     public static start = (): RuntimeController => {
         if (this.#ref.persisted) {
             return this.#ref.ensure();
@@ -84,78 +105,136 @@ export class RuntimeController extends AbortController implements Disposable {
         return this.lifecycle.trap();
     };
 
-    /** A fresh child owned by the root controller, whose closure waits for the child's work and cleanup. */
+    /**
+     * Creates a child of the root controller.
+     * The root waits for the child to finish its work and cleanup.
+     *
+     * @category runtime
+     */
     public static clone = (id?: string): RuntimeController => {
         this.lifecycle.#trace.log("clone(%s)", id);
 
         return this.lifecycle.clone(id);
     };
 
-    /** Creates an owned child; abort cascades to it, and closure waits for its work and cleanup. */
+    /**
+     * Creates a child that receives the parent abort signal. The parent waits for the child to finish work and
+     * cleanup.
+     */
     public clone = (id?: string): RuntimeController => {
         return new RuntimeController(this, id);
     };
 
-    /** Whether this is the process-wide root controller. */
+    /**
+     * Checks if this controller is the root controller.
+     *
+     * @category runtime
+     */
     public isLifecycle = (): boolean => {
         return this === RuntimeController.lifecycle;
     };
 
-    /** Whether the controller has not aborted yet. */
+    /**
+     * Checks if the controller is still active.
+     *
+     * @category runtime
+     */
     public isRunning = (): boolean => {
         return !this.signal.aborted;
     };
 
-    /** The run mode from `NODE_ENV`, defaulting to `development`. */
+    /**
+     * The runtime mode from `NODE_ENV`.
+     * The default is `development`.
+     *
+     * @category runtime
+     */
     public get mode(): EnvModeType | string {
         return process.env["NODE_ENV"] ?? "development";
     }
 
-    /** Whether hot module replacement is requested through `NODE_HMR`. */
+    /**
+     * Checks if `NODE_HMR` is `Y` for hot module replacement.
+     *
+     * @category runtime
+     */
     public get hmr(): boolean {
         return process.env["NODE_HMR"] === "Y";
     }
 
-    /** Waits for this controller to abort, then runs the given cleanup. */
+    /**
+     * Waits for the abort signal from this controller.
+     * Then the method calls the cleanup function.
+     *
+     * @category runtime
+     */
     public heartbeat = <R extends any = void>(dispose?: Fn<[], R>): Promise<R> => {
         return heartbeat(this).then(dispose);
     };
 
-    /** Whether the run mode is `production`. */
+    /**
+     * Checks if the mode is `production`.
+     *
+     * @category runtime
+     */
     public isProduction = (): boolean => {
         return this.mode === "production";
     };
 
-    /** Whether the run mode is anything but `production`. */
+    /**
+     * Checks if the mode differs from `production`.
+     *
+     * @category runtime
+     */
     public isNotProduction = (): boolean => {
         return !this.isProduction();
     };
 
-    /** Whether the run mode is `development`. */
+    /**
+     * Checks if the mode is `development`.
+     *
+     * @category runtime
+     */
     public isDevelopment = (): boolean => {
         return this.mode === "development";
     };
 
-    /** Whether the run mode is `test`. */
+    /**
+     * Checks if the mode is `test`.
+     *
+     * @category runtime
+     */
     public isTest = (): boolean => {
         return this.mode === "test";
     };
 
-    /** Whether the run mode is `stage`. */
+    /**
+     * Checks if the mode is `stage`.
+     *
+     * @category runtime
+     */
     public isStage = (): boolean => {
         return this.mode === "stage";
     };
 
-    /** Asserts the process runs in the given mode, for work that must not happen elsewhere. */
+    /**
+     * Checks that the process uses the specified mode.
+     * A different mode causes an exception.
+     *
+     * @category runtime
+     */
     public only = (mode?: EnvModeType, message?: string): void => {
         assert(!mode || mode === this.mode, message ?? `Only available in the ${mode} mode only`);
     };
 
     /**
-     * Runs a task in this controller's async context as its tracked work, leaving the controller open for more.
+     * Runs a task in the asynchronous context of this controller.
+     * Nested calls to `runtime.use()` return this controller.
+     * The controller stays open after the task.
+     * Shutdown waits for the task to finish.
+     * If shutdown has started, the method throws `RuntimeClosedException` synchronously.
+     * The task does not start.
      *
-     * Nested code sees this controller through `runtime.use()`, and closure waits for the task. A controller that has
-     * begun closing throws `RuntimeClosedException` synchronously, without calling the task.
      * @category runtime
      */
     public run = <R,>(task: Fn<[], Promisify<R>>): Promise<R> => {
@@ -163,8 +242,11 @@ export class RuntimeController extends AbortController implements Disposable {
     };
 
     /**
-     * Runs a task with a timer held open, so an idle event loop does not end the process early.
-     * @deprecated Bun clamps the timer to 1 ms, so it holds nothing; the lifecycle trap keeps the loop alive.
+     * Runs a task with a temporary timer.
+     * The timer does not keep the process active for the full task.
+     *
+     * @category runtime
+     * @deprecated Bun limits this timer to 1 ms. The lifecycle signal handlers keep the process active.
      */
     public runWithLock = async <R,>(task: Fn<[], R>): Promise<R> => {
         const lock = setTimeout(() => void 0, Infinity);
@@ -177,10 +259,17 @@ export class RuntimeController extends AbortController implements Disposable {
     };
 
     /**
-     * Starts work synchronously and keeps this controller's resources alive until it settles.
-     * Task failures reject the returned promise without failing cleanup, and stay unhandled when the caller drops it.
-     * A controller that has begun closing throws RuntimeClosedException synchronously, without calling the task.
-     * Do not await this controller's or an ancestor's close() from the task, since closure waits for its work.
+     * Starts the task synchronously and keeps the resources available until the task finishes.
+     * If shutdown has started, the method throws `RuntimeClosedException` synchronously.
+     * The task does not start.
+     *
+     * A task failure rejects the returned promise.
+     * It does not cause cleanup to fail.
+     * Handle the rejection in the caller.
+     *
+     * Do not wait for this controller or an ancestor to close inside the task.
+     * Shutdown waits for the task to finish.
+     *
      * @category runtime
      */
     public track = <R,>(task: Fn<[], Promisify<R>>): Promise<R> => {
@@ -195,7 +284,11 @@ export class RuntimeController extends AbortController implements Disposable {
         return promise.then();
     };
 
-    /** Registers the exit-signal handlers, once per controller. */
+    /**
+     * Registers the exit-signal handlers, once per controller.
+     *
+     * @category runtime
+     */
     public trap = (): this => {
         assert(!this.#disposer.disposed, "trap(): controller already disposed");
         this.signal.throwIfAborted();
@@ -216,7 +309,12 @@ export class RuntimeController extends AbortController implements Disposable {
         return this;
     };
 
-    /** Starts closure, synchronously aborting the controller and releasing its signal traps. */
+    /**
+     * Starts shutdown.
+     * The controller sends the abort signal and removes its signal handlers synchronously.
+     *
+     * @category runtime
+     */
     public override abort = (reason?: unknown): this => {
         this.#trace.log("abort(%s)", reason);
         this.close(reason);
@@ -225,8 +323,11 @@ export class RuntimeController extends AbortController implements Disposable {
     };
 
     /**
-     * Registers a resource once by identity and returns it unchanged; a resource another controller owns is refused.
-     * After closure begins, queues new resources for cleanup and throws RuntimeClosedException instead.
+     * Registers a resource once and returns it unchanged.
+     * The controller refuses a resource that another controller owns.
+     * After shutdown starts, the controller adds new resources to the cleanup queue and throws
+     * `RuntimeClosedException`.
+     *
      * @category runtime
      */
     public own = <T extends Disposable | AsyncDisposable>(resource: T): T => {
@@ -242,10 +343,14 @@ export class RuntimeController extends AbortController implements Disposable {
     };
 
     /**
-     * Disposes one owned resource ahead of closure and returns its single cleanup attempt, which close() and a
-     * repeated release share; during closure it returns the attempt in flight. The resource leaves the LIFO queue,
-     * so a later close() does not dispose it again, but close() still waits for the attempt. The resource stays
-     * known: owning it again here is a no-op that never disposes it twice, and no other controller may adopt it.
+     * Releases one resource before shutdown.
+     * The method removes the resource from the stack.
+     * Repeated calls and `close()` wait for the same cleanup attempt.
+     *
+     * The controller keeps the resource identity after release.
+     * A second registration with the same controller has no effect.
+     * Other controllers cannot take ownership of the resource.
+     *
      * @category runtime
      */
     public release = (resource: Disposable | AsyncDisposable): Promise<void> => {
@@ -253,7 +358,11 @@ export class RuntimeController extends AbortController implements Disposable {
     };
 
     /**
-     * Resolves once an owned resource's single cleanup attempt settles, without starting it; undefined when not owned.
+     * Returns a promise that resolves after cleanup succeeds or fails.
+     * This method does not start cleanup.
+     * If this controller does not own the resource, the method returns `undefined`.
+     *
+     * @category runtime
      * @internal
      */
     public settled = (resource: Disposable | AsyncDisposable): Promise<void> | undefined => {
@@ -261,12 +370,15 @@ export class RuntimeController extends AbortController implements Disposable {
     };
 
     /**
-     * Registers a service owned by this controller, like `service()` registers one owned by the generation root.
+     * Registers a service with this controller.
+     * Use the returned reference to access the service.
+     * A lookup by class still selects the root registration.
      *
-     * Its factory runs as this controller's work, a disposable instance is disposed once when the controller closes,
-     * and the registration is forgotten after that. It is reached only through the returned ref: class lookup keeps
-     * answering with the root's registration. An instance another controller owns is refused. Once closing begins,
-     * registration throws RuntimeClosedException.
+     * The factory runs in the context of this controller.
+     * The controller refuses an instance that another controller owns.
+     * At shutdown, the controller releases the disposable instance once and removes the registration.
+     * After shutdown starts, registration throws `RuntimeClosedException`.
+     *
      * @category runtime
      * @example const db = scope.service(Database, () => Database.connect(url))
      */
@@ -281,8 +393,10 @@ export class RuntimeController extends AbortController implements Disposable {
     };
 
     /**
-     * Registers a cleanup callback in the resource disposal order.
-     * After closure begins, queues the callback and throws RuntimeClosedException.
+     * Registers a callback in the resource stack.
+     * After shutdown starts, the controller adds the callback to the cleanup queue and throws
+     * `RuntimeClosedException`.
+     *
      * @category runtime
      */
     public defer = (cleanup: Fn<[], Promisify<void>>): void => {
@@ -290,18 +404,30 @@ export class RuntimeController extends AbortController implements Disposable {
     };
 
     /**
-     * Aborts synchronously, waits for tracked work and clone descendants, then disposes owned resources in reverse order.
-     * Returns the current batch's promise; new post-close registrations start a fresh batch.
-     * Await it outside this controller's work and cleanup callbacks to observe completion and errors.
-     * A cleanup failure of a root a hot reload has replaced is traced, and the batch's first one also terminates the
-     * generation current at that moment, which without a running `main` ends the process with 1.
+     * Sends the abort signal synchronously.
+     * The controller waits for tracked work and child controllers from `clone`.
+     * It then releases resources in reverse order.
+     * The method returns the promise for the current batch.
+     * Registrations after shutdown start a new batch.
+     *
+     * To observe completion and errors, await `close()` outside the tasks and cleanup callbacks of this
+     * controller.
+     *
+     * After a hot reload, the runtime records cleanup failures from the previous root.
+     * The first failure in each batch also terminates the current generation.
+     * If `main` is not active, the process exits with code 1.
+     *
      * @category runtime
      */
     public close = (reason?: unknown): Promise<void> => {
         return this.#state.status === "open" ? this.#startClose(reason) : this.#state.promise;
     };
 
-    /** Whether the controller holds this child. */
+    /**
+     * Checks if the specified child has a link to this controller.
+     *
+     * @category runtime
+     */
     public has = (child: AbortController): boolean => {
         this.#trace.log("has(%s)", identify(child));
 
@@ -309,8 +435,11 @@ export class RuntimeController extends AbortController implements Disposable {
     };
 
     /**
-     * Adds only an abort link, without ownership; aborts the child at once when this controller already has.
-     * The link is dropped as soon as the child aborts, whichever side aborts first.
+     * Links the child to the abort signal without a transfer of ownership.
+     * If this controller has already sent the signal, the child receives it immediately.
+     * The link ends when the child aborts.
+     *
+     * @category runtime
      */
     public enqueue = (child: AbortController, throwIfAborted = false): this => {
         this.#trace.log("enqueue(%s)", identify(child));
@@ -338,7 +467,12 @@ export class RuntimeController extends AbortController implements Disposable {
         return this;
     };
 
-    /** Removes an aborted child's cascade link; clone ownership and pending cleanup remain unchanged. */
+    /**
+     * Removes the abort link for a child after cancellation.
+     * Ownership and pending cleanup stay unchanged.
+     *
+     * @category runtime
+     */
     public detach = (child: AbortController) => {
         this.#trace.log("detach(%s)", identify(child));
         assert(child.signal.aborted, this.#trace.format("detach(%s): child is still running", identify(child)));
@@ -351,15 +485,26 @@ export class RuntimeController extends AbortController implements Disposable {
         }
     };
 
-    /** Waits, returning early and without throwing when the controller aborts. */
+    /**
+     * Waits for the specified time.
+     * An abort signal ends the wait without an exception.
+     *
+     * @category runtime
+     */
     public wait = (ms: number): Promise<void> => {
         return task.tolerant(scheduler.wait(ms, {signal: this.signal}));
     };
 
     /**
-     * Ends the application: closes this root and, unless a running `main` owns the exit, ends the process once cleanup
-     * finishes. An exit signal then takes its default effect, unless another listener handles it. A non-signal reason,
-     * such as a routed cleanup failure, or a failed cleanup exits with 1. A root already closing or closed is left alone.
+     * Closes the root controller.
+     * If shutdown has already started, this call has no effect.
+     * If `main` is active, it controls process exit.
+     *
+     * Otherwise, the process exits after cleanup.
+     * An exit signal has its default effect unless another listener handles it.
+     * A different reason or a cleanup failure causes exit code 1.
+     *
+     * @category runtime
      * @internal
      */
     public terminate = (reason: unknown): void => {
@@ -389,7 +534,7 @@ export class RuntimeController extends AbortController implements Disposable {
         );
     };
 
-    /** Starts closure synchronously; await close() to observe completion and errors. */
+    /** Starts shutdown synchronously. To observe completion and errors, await `close()`. */
     public [Symbol.dispose](): void {
         this.close();
     }
@@ -441,9 +586,10 @@ export class RuntimeController extends AbortController implements Disposable {
     }
 
     /**
-     * Records a cleanup failure in the batch's errors. A started root a reload has replaced also traces it, and the
-     * batch's first failure routed this way terminates the generation current at that moment. A child's failure reaches
-     * its closer, and its parent while the parent is closing; the current root's reaches whoever awaits its close().
+     * Adds the cleanup failure to the batch. After a reload, the previous root also records the error in the
+     * trace. The first such failure in each batch terminates the current generation. A child reports failures
+     * to its caller and to its parent during parent shutdown. The current root reports failures to callers
+     * that wait for `close()`.
      */
     #fail(errors: unknown[], error: unknown): void {
         errors.push(error);

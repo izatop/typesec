@@ -4,9 +4,10 @@ import {ArgvOption} from "./ArgvOption.mjs";
 import type {OptionPattern, ParseOptions} from "./interfaces.mjs";
 
 /**
- * A parser built one option at a time, where the result type grows with it.
+ * Parses command line arguments into a typed record.
+ * Each call to `option` or `require` returns a new parser.
+ * TypeScript tracks the keys and the required options.
  *
- * Each `option` or `require` call returns a new parser, so `parse` returns a record whose keys and optionality are known at compile time.
  * @category cli
  * @example new ArgvParser({}).option("-f, --foo <foo>").parse(["-f", "value"]) // {foo: "value"}
  */
@@ -20,12 +21,21 @@ export class ArgvParser<O extends Rec<string, ArgvOption<string, boolean>>> {
         this.#defaultArgv = argv ?? process.argv;
     }
 
-    /** Adds a required option, typed as `string` in the result. */
+    /**
+     * Adds a required option of type `string`.
+     *
+     * @category cli
+     */
     public require<T extends string>(pattern: OptionPattern<T>): ArgvParser<O & Rec<T, ArgvOption<T, true>>> {
         return this.option(pattern, true);
     }
 
-    /** Adds an option, typed as `string | undefined` unless marked required. */
+    /**
+     * Adds an option.
+     * An optional value has type `string | undefined`.
+     *
+     * @category cli
+     */
     public option<T extends string>(pattern: OptionPattern<T>): ArgvParser<O & Rec<T, ArgvOption<T, false>>>;
     public option<T extends string>(
         pattern: OptionPattern<T>,
@@ -47,7 +57,12 @@ export class ArgvParser<O extends Rec<string, ArgvOption<string, boolean>>> {
         });
     }
 
-    /** Parses argv into the typed record, throwing when a required option is missing. */
+    /**
+     * Returns a record of the option values.
+     * If a required option is absent, the parser throws an exception.
+     *
+     * @category cli
+     */
     public parse(argv?: string[]): Expand<ParseOptions<O>> {
         argv = argv ?? this.#defaultArgv;
         const args = argv.slice();

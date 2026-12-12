@@ -3,9 +3,9 @@ import type {BunRequest} from "bun";
 const cache = new WeakMap<Request, ReuseRequest>();
 
 /**
- * Wraps a request so its body can be read more than once.
+ * Stores the request body as text on the first read.
+ * Other transforms can read the same body again.
  *
- * A `Request` body is a one-shot stream, and several transforms may need it; this caches the text and serves every later read from that.
  * @category http
  */
 export class ReuseRequest {
@@ -17,37 +17,65 @@ export class ReuseRequest {
         this.#request = request;
     }
 
-    /** The wrapper for a request, one per request. */
+    /**
+     * Returns the same wrapper for each call with the same request.
+     *
+     * @category http
+     */
     public static factory(req: BunRequest): ReuseRequest {
         return cache.getOrInsertComputed(req, () => new this(req));
     }
 
-    /** The wrapped request. */
+    /**
+     * The wrapped request.
+     *
+     * @category http
+     */
     public get request(): BunRequest {
         return this.#request;
     }
 
-    /** Request headers. */
+    /**
+     * Request headers.
+     *
+     * @category http
+     */
     public get headers(): Headers {
         return this.#request.headers;
     }
 
-    /** Request URL. */
+    /**
+     * Request URL.
+     *
+     * @category http
+     */
     public get url(): string {
         return this.#request.url;
     }
 
-    /** Request method. */
+    /**
+     * Request method.
+     *
+     * @category http
+     */
     public get method(): string {
         return this.#request.method;
     }
 
-    /** The body as text, read once and cached. */
+    /**
+     * Reads the request body once and stores the text for subsequent calls.
+     *
+     * @category http
+     */
     public text(): Promise<string> {
         return this.#text === null ? this.#reuseText() : this.#text;
     }
 
-    /** The body parsed as JSON, over the cached text. */
+    /**
+     * Parses the stored text as JSON.
+     *
+     * @category http
+     */
     public json(): Promise<unknown> {
         return this.text().then((res) => JSON.parse(res));
     }

@@ -2,21 +2,23 @@ import type {Constructor, Fn, Fnify, Nullable, Nullish, Rec} from "./type.mjs";
 
 /**
  * The `typeof` results `is` accepts.
+ *
  * @category guard
  */
 export type TypeCheckList = "function" | "string" | "boolean" | "number" | "bigint" | "object" | "symbol";
 
 /**
  * The `typeof` results `is` accepts.
+ *
  * @category guard
  * @deprecated misspelled, use `TypeCheckList`
  */
 export type TypeCheckcList = TypeCheckList;
 
 /**
- * A typed `typeof` check that narrows the value.
+ * Compares `typeof` with the specified type.
+ * For example, `is(v, "string")` narrows the type of `v` to `string`.
  *
- * Each overload maps one `typeof` result to the type it proves, so `is(v, "string")` narrows to `string` rather than to `boolean`.
  * @category guard
  * @example if (is(value, "function")) value();
  */
@@ -33,7 +35,9 @@ export function is<T extends TypeCheckList>(value: unknown, type: T): boolean {
 }
 
 /**
- * Whether the value is truthy, narrowing away `null` and `undefined`.
+ * Checks if the value converts to `true`.
+ * This check excludes `null` and `undefined` from the result type.
+ *
  * @category guard
  */
 export function truify<T>(value: T): value is NonNullable<T> {
@@ -41,7 +45,9 @@ export function truify<T>(value: T): value is NonNullable<T> {
 }
 
 /**
- * Whether the value is a non-null object.
+ * Checks if the value is a non-null object.
+ * Arrays pass this check.
+ *
  * @category guard
  */
 export function isInstance<T extends Rec>(value: unknown): value is T {
@@ -49,9 +55,10 @@ export function isInstance<T extends Rec>(value: unknown): value is T {
 }
 
 /**
- * Applies `then` when the value is truthy, otherwise falls back.
+ * Selects `then` if the value converts to `true`.
+ * Otherwise, the function selects the alternative.
+ * Each option can be a value or a function.
  *
- * Both branches accept a value or a function producing one.
  * @category control
  * @example when(user, (u) => u.name, "anonymous")
  */
@@ -66,7 +73,9 @@ export function when<T, R1, R2>(
 }
 
 /**
- * Wraps a value in a thunk, and leaves a function as it is.
+ * Converts a value to a function that returns the value.
+ * An input function stays unchanged.
+ *
  * @category control
  */
 export function fnify<T>(value: Fnify<T>): Fn<[], T> {
@@ -74,7 +83,9 @@ export function fnify<T>(value: Fnify<T>): Fn<[], T> {
 }
 
 /**
- * Calls a thunk, and returns a plain value unchanged.
+ * Calls a function without arguments.
+ * Other values stay unchanged.
+ *
  * @category control
  */
 export function defnify<R>(value: Fnify<R>): R {
@@ -82,7 +93,8 @@ export function defnify<R>(value: Fnify<R>): R {
 }
 
 /**
- * Whether the value is exactly `null`.
+ * Checks if the value is `null`.
+ *
  * @category guard
  */
 export function isNullable<T>(value: Nullable<T>): value is null {
@@ -90,7 +102,8 @@ export function isNullable<T>(value: Nullable<T>): value is null {
 }
 
 /**
- * Whether the value is `null` or `undefined`.
+ * Checks if the value is `null` or `undefined`.
+ *
  * @category guard
  */
 export function isNullish<T>(value: Nullish<T>): value is null | undefined {
@@ -98,7 +111,9 @@ export function isNullish<T>(value: Nullish<T>): value is null | undefined {
 }
 
 /**
- * Calls the target when it is a function, and returns it unchanged otherwise.
+ * Calls the function with the specified arguments.
+ * If the input is not a function, the result is the input.
+ *
  * @category control
  */
 export function invoke<T, A extends any[]>(target: Fn<A, T>, ...args: A): T;
@@ -110,7 +125,9 @@ export function invoke(target: any, ...args: any[]): any {
 const onceRef = new WeakMap<Fn<[], any>, any>();
 
 /**
- * Memoises a thunk, so the wrapped function runs at most once per input function.
+ * Stores the first result for each source function.
+ * If this result is `null` or `undefined`, subsequent calls run the function again.
+ *
  * @category control
  */
 function once<R>(fn: Fn<[], R>): Fn<[], R> {
@@ -125,9 +142,10 @@ function once<R>(fn: Fn<[], R>): Fn<[], R> {
 }
 
 /**
- * Renders any value as a string for logs and messages.
+ * Formats a value for logs and messages.
+ * The function handles `null`, `undefined`, `bigint`, `symbol` and `Date`.
+ * If JSON conversion fails, it uses `Object.prototype.toString`.
  *
- * Handles `null`, `undefined`, `bigint`, `symbol` and `Date`, and falls back to `Object.prototype.toString` when JSON serialisation fails.
  * @category string
  */
 function toStringValue(value: unknown): string {
@@ -158,7 +176,9 @@ function toStringValue(value: unknown): string {
 }
 
 /**
- * Wraps a function so that `fn.name` reads as the given name, which is what tracing reports.
+ * Creates a function with the specified name for traces.
+ * The new function passes its arguments to the original function.
+ *
  * @category control
  * @example main(fn.arrow("cli", () => runApplication(path)))
  */
@@ -167,13 +187,15 @@ function arrow<F extends Fn<any[], any>>(name: string, fn: F): F {
 }
 
 /**
- * Anything `named` can rename: a function or a class.
+ * A function or class that `named` can rename.
+ *
  * @category type
  */
 export type NamedObject = Fn<any[], any> | {new (): unknown};
 
 /**
- * Gives a function or a class a new `name`, keeping its behaviour.
+ * Creates a named function or a named subclass from the specified target.
+ *
  * @category control
  */
 function named<T extends NamedObject>(name: string, target: T): T {
@@ -185,7 +207,8 @@ function named<T extends NamedObject>(name: string, target: T): T {
 }
 
 /**
- * Instantiates a class, or the class behind an instance.
+ * Creates an instance from a class or from the constructor of an existing instance.
+ *
  * @category control
  */
 function construct<T extends {constructor: Function} | Function, A extends any[]>(target: T, ...args: A): T {
@@ -195,7 +218,8 @@ function construct<T extends {constructor: Function} | Function, A extends any[]
 }
 
 /**
- * Composes two unary functions left to right.
+ * Creates a function that passes the result of the first function to the second function.
+ *
  * @category control
  */
 function combine<V1, V2, R>(fn1: Fn<[V1], V2>, fn2: Fn<[V2], R>): Fn<[V1], R> {
@@ -203,7 +227,8 @@ function combine<V1, V2, R>(fn1: Fn<[V1], V2>, fn2: Fn<[V2], R>): Fn<[V1], R> {
 }
 
 /**
- * Whether calling the thunk throws.
+ * Checks if the callback throws an exception during the call.
+ *
  * @category guard
  */
 function isThrow(fn: Fn<[], unknown>): boolean {
@@ -217,7 +242,8 @@ function isThrow(fn: Fn<[], unknown>): boolean {
 }
 
 /**
- * Whether calling the thunk returns without throwing.
+ * Checks if the callback returns without a synchronous exception.
+ *
  * @category guard
  */
 function isNotThrow(fn: Fn<[], unknown>): boolean {
@@ -225,11 +251,25 @@ function isNotThrow(fn: Fn<[], unknown>): boolean {
 }
 
 /**
- * Function and value helpers: type checks, thunks, naming, composition.
+ * Creates a stub function that ignores its arguments.
+ * It returns the specified value or `undefined` if the value is absent or `null`.
+ *
+ * @category control
+ */
+function stub<A extends unknown[]>(): Fn<A, never>;
+function stub<A extends unknown[], R>(returns: R): Fn<A, R>;
+function stub<A extends unknown[], R>(returns?: R): Fn<A, R> {
+    return () => (returns ?? void 0) as R;
+}
+
+/**
+ * Provides type checks and functions to create, name and combine callbacks.
+ *
  * @category control
  */
 export const fn = {
     is,
+    stub,
     once,
     when,
     fnify,

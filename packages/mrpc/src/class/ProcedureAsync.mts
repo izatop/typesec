@@ -4,6 +4,7 @@ import {ProcedureAbstract} from "./ProcedureAbstract.mjs";
 
 /**
  * A procedure whose handler returns a promise.
+ *
  * @category rpc
  */
 export class ProcedureAsync<TContext, TIn extends z.ZodType, TOut extends z.ZodType> extends ProcedureAbstract<
@@ -13,7 +14,11 @@ export class ProcedureAsync<TContext, TIn extends z.ZodType, TOut extends z.ZodT
     Promise<z.output<TOut>>,
     Promise<z.input<TOut>>
 > {
-    /** Validates the input, awaits the handler, and encodes the result. */
+    /**
+     * Validates the input, awaits the handler, and encodes the result.
+     *
+     * @category rpc
+     */
     public async encode(context: TContext, raw: unknown): Promise<z.input<TOut>> {
         const {
             config: {input, output},
@@ -27,7 +32,11 @@ export class ProcedureAsync<TContext, TIn extends z.ZodType, TOut extends z.ZodT
         return output.encode(result);
     }
 
-    /** Awaits the handler over validated input. */
+    /**
+     * Waits for the handler to process the validated input.
+     *
+     * @category rpc
+     */
     public async run(context: TContext, input: z.output<TIn>): Promise<z.output<TOut>> {
         return await this.handler({context, input});
     }

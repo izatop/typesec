@@ -4,6 +4,8 @@ import type {ServiceRef} from "./ServiceRef.mjs";
 
 /**
  * Registers a service owned by a controller.
+ *
+ * @category service
  * @internal
  */
 export type Register = <T extends Service>(
@@ -14,9 +16,12 @@ export type Register = <T extends Service>(
 ) => ServiceRef<T>;
 
 /**
- * The hooks the service registry installs when it loads: registration, and the warmup that waits for eager builds.
- * The runtime reads them here instead of importing the registry, whose `lifecycle` import would start the root before
- * the controller class is initialized.
+ * Provides hooks to register services and wait for eager builds.
+ * The service registry installs these hooks when it loads.
+ * The runtime uses the hooks to avoid a circular import that would start the root before controller
+ * initialization.
+ *
+ * @category service
  * @internal
  */
 export const registration: {register?: Register; warmup?: () => Promise<void>} = {};

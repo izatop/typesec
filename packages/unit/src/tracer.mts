@@ -1,7 +1,9 @@
 import {wrap} from "@typesec/tracer";
 
 /**
- * Tracer used by the protocol layer, tagged `unit`.
+ * The tracer for the protocol layer.
+ * It uses the tag `unit`.
+ *
  * @category tracing
  */
 export const tracer = wrap("unit");

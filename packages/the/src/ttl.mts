@@ -3,18 +3,23 @@ import {fn} from "./fn.mjs";
 import {numbers} from "./numbers.mjs";
 
 /**
- * A TTL unit. Case matters: `m` is minutes, `M` is months.
+ * A time to live (TTL) unit.
+ * The units are case-sensitive.
+ * For example, `m` means minutes and `M` means months.
+ *
  * @category time
  */
 export type TTLUnit = "ms" | "s" | "m" | "h" | "D" | "W" | "M" | "Y";
 
 /**
  * A TTL written as a number and a unit, such as `30m`.
+ *
  * @category time
  */
 export type TTLString = `${number}${TTLUnit}`;
 /**
  * A TTL expression, or a plain count of milliseconds.
+ *
  * @category time
  */
 export type TTLValue = TTLString | number;
@@ -29,7 +34,9 @@ const MONTH = DAY * 30;
 const YEAR = MONTH * 12;
 
 /**
- * Converts a TTL expression to milliseconds, rejecting a value that is not a positive integer.
+ * Converts a TTL string to milliseconds.
+ * The number before the unit must be a positive safe integer.
+ *
  * @category time
  */
 function parseString(ttl: TTLString): number {
@@ -60,7 +67,9 @@ function parseString(ttl: TTLString): number {
 }
 
 /**
- * Converts a TTL to milliseconds, accepting either an expression such as `30m` or a raw count.
+ * Converts a TTL expression such as `30m` to milliseconds.
+ * A number of milliseconds stays unchanged.
+ *
  * @category time
  * @example ttl.parse("2h") // 7200000
  */
@@ -74,6 +83,7 @@ function parse(ttl: TTLValue): number {
 
 /**
  * A TTL in whole seconds, rounded down.
+ *
  * @category time
  */
 function toSeconds(ttl: TTLValue): number {
@@ -86,6 +96,7 @@ function toSeconds(ttl: TTLValue): number {
 
 /**
  * A TTL in whole minutes, rounded down.
+ *
  * @category time
  */
 function toMinutes(ttl: TTLValue): number {
@@ -97,7 +108,8 @@ function toMinutes(ttl: TTLValue): number {
 }
 
 /**
- * The moment a TTL starting now would expire.
+ * Adds the TTL to the current time and returns the expiration date.
+ *
  * @category time
  * @example ttl.toDate("15m")
  */
@@ -107,6 +119,7 @@ function toDate(ttl: TTLValue) {
 
 /**
  * Writes a count of seconds as a TTL expression.
+ *
  * @category time
  */
 function asSeconds(value: number): TTLValue {
@@ -114,7 +127,8 @@ function asSeconds(value: number): TTLValue {
 }
 
 /**
- * TTL parsing and conversion, over expressions such as `30m` or `7D`.
+ * Converts time to live (TTL) expressions such as `30m` or `7D` to other time units.
+ *
  * @category time
  */
 export const ttl = {parse, toSeconds, toMinutes, parseString, toDate, asSeconds};

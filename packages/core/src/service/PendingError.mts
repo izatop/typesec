@@ -1,7 +1,8 @@
 /**
- * Thrown to say a service is still being built, and awaitable to wait for it.
+ * An error that indicates a pending service.
+ * The caller can use `await` on the error.
+ * This lets `locator` wait for the service and repeat the call to `sync`.
  *
- * Being both an error and a thenable is what lets `sync` stay synchronous: a caller that cannot wait throws, and `locator` catches the throw, awaits it, and retries.
  * @category service
  */
 export abstract class PendingError<T> implements PromiseLike<T> {

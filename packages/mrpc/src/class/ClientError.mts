@@ -1,7 +1,8 @@
 import type {ProtocolErrorIssue, ProtocolErrorReason} from "../interfaces.mjs";
 
 /**
- * A failure reported by the server, carrying its status code and validation issues.
+ * A server error with a status code and validation issues.
+ *
  * @category rpc
  */
 export class ClientError extends Error {
@@ -15,12 +16,20 @@ export class ClientError extends Error {
         this.#reason = reason;
     }
 
-    /** The status code the server answered with. */
+    /**
+     * The status code from the server.
+     *
+     * @category rpc
+     */
     public get code(): number {
         return this.#code;
     }
 
-    /** The validation issues behind the failure. */
+    /**
+     * The validation issues behind the failure.
+     *
+     * @category rpc
+     */
     public get issues(): ProtocolErrorIssue[] {
         return this.#reason.issues;
     }

@@ -4,11 +4,14 @@ import type {Tracer} from "@typesec/tracer";
 
 import {DisposalEntry} from "./DisposalEntry.mjs";
 
-/** The id of the stack that holds each resource, so no resource is adopted by two stacks. */
+/** The stack identifier for each resource. Only one stack can own a resource. */
 const holders = new WeakMap<Disposable | AsyncDisposable, string>();
 
 /**
- * Owned resources disposed in reverse order, plus the pending work that disposal waits for.
+ * Releases resources in reverse order.
+ * Cleanup waits for pending work.
+ *
+ * @category resource
  * @internal
  */
 export class ResourceStack {
@@ -18,13 +21,18 @@ export class ResourceStack {
     readonly #entries = new WeakMap<Disposable | AsyncDisposable, DisposalEntry>();
     readonly #pending = new Set<Promise<void>>();
 
-    /** Names the stack in traces and in the refusal of a resource another stack holds. */
+    /** The stack name for traces and ownership errors. */
     constructor(id: string, trace: Tracer) {
         this.#id = id;
         this.#trace = trace;
     }
 
-    /** Adds a resource once by identity and reports whether it is new; a resource another stack holds is refused. */
+    /**
+     * Adds the resource once and reports if it is new.
+     * The stack refuses resources that another stack owns.
+     *
+     * @category resource
+     */
     public push(resource: Disposable | AsyncDisposable): boolean {
         if (this.#entries.has(resource)) {
             return false;
@@ -44,7 +52,12 @@ export class ResourceStack {
         return true;
     }
 
-    /** Disposes one resource ahead of the drain, taking it out of the stack; a drain still waits for the attempt. */
+    /**
+     * Starts cleanup for one resource and removes it from the stack.
+     * Stack cleanup still waits for this attempt.
+     *
+     * @category resource
+     */
     public release(resource: Disposable | AsyncDisposable): Promise<void> {
         const entry = this.#entries.get(resource);
         assert(entry, () => new AssertionException(this.#trace.format("release(%s): not owned", identify(resource))));
@@ -61,12 +74,24 @@ export class ResourceStack {
         return attempt;
     }
 
-    /** Resolves once the resource's cleanup attempt settles, without starting it; undefined for a resource never held. */
+    /**
+     * Returns a promise that resolves after cleanup.
+     * This method does not start cleanup.
+     * For an unknown resource, it returns `undefined`.
+     *
+     * @category resource
+     */
     public settled(resource: Disposable | AsyncDisposable): Promise<void> | undefined {
         return this.#entries.get(resource)?.settled;
     }
 
-    /** Makes a drain wait for the work; its failure goes to `onError` when given, and otherwise stays with the work's holder. */
+    /**
+     * Makes stack cleanup wait for the operation.
+     * If you supply `onError`, it receives failures.
+     * Otherwise, the caller handles failures.
+     *
+     * @category resource
+     */
     public join(work: Promise<unknown>, onError?: (error: unknown) => void): void {
         const settle = () => void this.#pending.delete(pending);
         const pending = work.then(settle, (error) => {
@@ -77,12 +102,22 @@ export class ResourceStack {
         this.#pending.add(pending);
     }
 
-    /** Pending work plus resources still in the stack; a drain is complete when this reaches zero. */
+    /**
+     * The total number of pending operations and resources in the stack.
+     * Cleanup is complete when the count is zero.
+     *
+     * @category resource
+     */
     public get size(): number {
         return this.#pending.size + this.#resources.length;
     }
 
-    /** What a drain waits for next: all pending work first, then the cleanup of the most recent resource. */
+    /**
+     * Returns the next operation for stack cleanup.
+     * Pending work has priority over the most recent resource.
+     *
+     * @category resource
+     */
     public next(): Promise<unknown> {
         return this.#pending.size ? Promise.all(this.#pending) : this.#resources.pop()!.dispose();
     }

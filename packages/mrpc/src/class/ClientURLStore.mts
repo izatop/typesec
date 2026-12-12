@@ -1,5 +1,7 @@
 /**
- * Holds the endpoint a fetch protocol posts to, so it can change without rebuilding the client.
+ * Stores the destination URL for `fetch`.
+ * You can change the URL without a new client.
+ *
  * @category rpc
  */
 export class ClientURLStore {
@@ -9,7 +11,11 @@ export class ClientURLStore {
         this.#url = url;
     }
 
-    /** The current endpoint. */
+    /**
+     * The current endpoint.
+     *
+     * @category rpc
+     */
     public get(): string {
         return this.#url;
     }

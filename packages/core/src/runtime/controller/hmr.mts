@@ -4,11 +4,18 @@ import type {Promisify} from "@typesec/the";
 
 import type {RuntimeController} from "./RuntimeController.mts";
 
+/**
+ * The global symbol that identifies the hot reload store.
+ *
+ * @category runtime
+ */
 export const ReloaderStoreKey = Symbol.for("@typesec/core?reload-store-key");
 
 /**
- * Process-wide data that survives a hot reload: the current generation's lifecycle, the number of reloads and the
- * shared async-context host. It holds no code, so no generation's module graph is kept alive through it.
+ * The data that the process keeps across hot reloads.
+ * It includes the root controller, reload count and asynchronous context.
+ *
+ * @category runtime
  */
 export type ReloadData = {
     lifecycle?: RuntimeController;
@@ -16,15 +23,35 @@ export type ReloadData = {
     context: AsyncLocalStorage<RuntimeController>;
 };
 
+/**
+ * The optional property that holds the hot reload data on the global object.
+ *
+ * @category runtime
+ */
 export type RuntimeStore = {
     [ReloaderStoreKey]?: ReloadData;
 };
 
+/**
+ * The global object type with the optional hot reload store.
+ *
+ * @category runtime
+ */
 export type RuntimeGlobals = typeof globalThis & RuntimeStore;
+/**
+ * A reload callback that can return a value or a promise.
+ *
+ * @category runtime
+ */
 export type ReloadFunction = {
     (): Promisify<unknown>;
 };
 
+/**
+ * Provides the reload count and access to the runtime controllers for hot reload.
+ *
+ * @category runtime
+ */
 export interface IReloadController {
     readonly reloadCount: number;
     readonly lifecycle: RuntimeController;
@@ -36,10 +63,11 @@ declare global {
 }
 
 /**
- * The one store of this process.
+ * Stores the runtime state for the process.
+ * Each generation uses the same store.
+ * This module initializes the store before other runtime modules read it.
  *
- * This module imports nothing from the runtime graph, so it evaluates before every module that reads the store,
- * whichever entry starts the import cycle; a graph re-evaluated by hot reload adopts what the first generation created.
+ * @category runtime
  */
 export const store: ReloadData = ((globalThis as RuntimeGlobals)[ReloaderStoreKey] ??= {
     reloadCount: 0,

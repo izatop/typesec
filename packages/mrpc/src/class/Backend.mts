@@ -10,9 +10,10 @@ import {ProcedureAbstract} from "./ProcedureAbstract.mjs";
 import {ProcedureAsync} from "./ProcedureAsync.mjs";
 
 /**
- * The server side of a domain: every contract paired with the procedure that answers it.
+ * Pairs each contract in a domain with a procedure.
+ * Use `query` to get values in the same process.
+ * Use `execute` to encode the result for transport.
  *
- * `query` runs procedures in process and returns their values; `execute` also encodes the result for a transport.
  * @category rpc
  */
 export class Backend<
@@ -30,22 +31,38 @@ export class Backend<
         this.#procedures = crush(this.#impl) as Rec<string, ProcedureAsync<TContext, any, any>>;
     }
 
-    /** The procedures backing this domain. */
+    /**
+     * The procedures that implement the contracts in this domain.
+     *
+     * @category rpc
+     */
     public get implementation(): TImpl {
         return this.#impl;
     }
 
-    /** The domain this backend implements. */
+    /**
+     * The domain this backend implements.
+     *
+     * @category rpc
+     */
     public get domain(): TDomain {
         return this.#domain;
     }
 
-    /** Runs a wire query and encodes the result for transport. */
+    /**
+     * Runs an encoded query and encodes the result for transport.
+     *
+     * @category rpc
+     */
     public async execute(context: TContext, query: unknown): Promise<Rec<string, unknown>> {
         return construct(await this.#deepExecuteAndEncode(context, query)) as Rec<string, unknown>;
     }
 
-    /** Runs a typed query in process, returning decoded values. */
+    /**
+     * Runs a typed query in the same process and returns the decoded values.
+     *
+     * @category rpc
+     */
     public async query<Q extends ClientQuery<Domain.Infer<TDomain>>>(
         context: TContext,
         query: Q,
@@ -100,7 +117,10 @@ export class Backend<
     }
 
     /**
-     * Binds a context to every procedure, so they can be called as plain functions without a transport.
+     * Sets a common context for all procedures.
+     * You can then call them directly without a transport.
+     *
+     * @category rpc
      * @example const api = MyBackend.createStatic(Math); api.strings.count("hello")
      */
     public createStatic(context: TContext): StaticResolvers<TImpl>;

@@ -1,14 +1,20 @@
 /**
- * Raised when a value fails a `refine` pattern or predicate.
+ * An error that indicates a failed pattern or predicate check in `refine`.
+ *
  * @category pipeline
  */
 export class RefinementError extends Error {
-    /** Stable error name, so a handler can recognise the failure. */
+    /**
+     * The error name that identifies a failed refinement.
+     *
+     * @category pipeline
+     */
     public override readonly name = "RefinementError";
 }
 
 /**
- * Why a transition failed, as a stable code.
+ * A code that identifies the cause of a transition failure.
+ *
  * @category state
  */
 export type TransitionErrorCode =
@@ -18,15 +24,25 @@ export type TransitionErrorCode =
     | "TRANSITION_NOT_ALLOWED";
 
 /**
- * Raised on an invalid definition, an unresolvable state, or a move the graph forbids.
+ * An error for an invalid state or transition.
+ * The cause can be an invalid definition, an unknown or ambiguous state, or a transition that the graph forbids.
+ *
  * @category state
  */
 export class TransitionError extends Error {
-    /** Stable error name, so a handler can recognise the failure. */
+    /**
+     * The error name that identifies a transition failure.
+     *
+     * @category state
+     */
     public override readonly name = "TransitionError";
 
     constructor(
-        /** Why the transition failed, as a stable code a handler can branch on. */
+        /**
+         * The code that identifies the cause of the transition failure.
+         *
+         * @category state
+         */
         public readonly code: TransitionErrorCode,
         message: string,
         options?: ErrorOptions,

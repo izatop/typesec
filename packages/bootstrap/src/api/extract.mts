@@ -4,7 +4,8 @@ import type {SymbolDoc, SymbolKind} from "./interfaces.mjs";
 import {isDocComment, parseDoc} from "./jsdoc.mjs";
 
 /**
- * A declaration as read from one module, before it is tied to an import path.
+ * A declaration from a source module before the index assigns an import path.
+ *
  * @category tooling
  */
 export type RawSymbol = {
@@ -14,14 +15,15 @@ export type RawSymbol = {
     line: number;
     signature: string;
     doc: SymbolDoc;
-    /** Local declaration a namespace member points at, for `{uniq}` and `{key: uniq}`. */
+    /** The local declaration for a namespace member such as `{uniq}` or `{key: uniq}`. */
     alias?: string;
-    /** An overload signature: a declaration without a body. */
+    /** An overload signature has no function body. */
     overload?: boolean;
 };
 
 /**
  * One `export * from` or `export {a} from` statement.
+ *
  * @category tooling
  */
 export type ReExport = {
@@ -32,7 +34,8 @@ export type ReExport = {
 };
 
 /**
- * A re-exported name and the name it is exported under.
+ * The local name and the public name of a re-export.
+ *
  * @category tooling
  */
 export type ExportedName = {
@@ -41,13 +44,14 @@ export type ExportedName = {
 };
 
 /**
- * What one module declares and what it passes on from others.
+ * The declarations, exports and re-exports of one module.
+ *
  * @category tooling
  */
 export type FileSurface = {
-    /** Every declaration in the file, exported or not, keyed by its local name. */
+    /** All declarations in the file by local name. The list includes declarations without an export. */
     declared: Map<string, RawSymbol[]>;
-    /** Local name to the name the file exports it under. */
+    /** The export name for each local name. */
     exported: Map<string, string>;
     reexports: ReExport[];
 };
@@ -61,10 +65,10 @@ type Context = {
 };
 
 /**
- * Reads one module into the declarations it holds and the names it re-exports.
+ * Reads the declarations and re-exports of a module.
+ * The index lists each namespace member and each class member as a separate symbol.
  *
- * Namespace objects (`export const array = {uniq}`) and classes contribute their members
- * as separate symbols, because that is the shape callers actually reach for.
+ * @category tooling
  */
 export function extract(file: string, source: string): FileSurface {
     // No explicit lang: oxc reads the dialect from the extension, so .tsx parses its JSX.
@@ -144,11 +148,8 @@ export function extract(file: string, source: string): FileSurface {
 }
 
 /**
- * Merges overload runs into a single symbol.
- *
- * An overload signature has no body while the implementation does, and only the overloads are
- * callable from outside — so a run that has them keeps those and drops the implementation. A run
- * without any, such as a getter and its setter, keeps every signature it holds.
+ * Combines the signatures of a symbol. If overloads exist, the index keeps only the overload signatures that
+ * callers can use. Otherwise, it keeps all signatures, including both accessors of a property.
  */
 function collapse(list: RawSymbol[]): RawSymbol[] {
     const merged: RawSymbol[] = [];
@@ -182,7 +183,7 @@ function collapse(list: RawSymbol[]): RawSymbol[] {
     return merged;
 }
 
-/** Copies signature and docs from a local declaration onto the namespace member that points at it. */
+/** Copies the signature and documentation from a local declaration to the corresponding namespace member. */
 function resolveAliases(declared: Map<string, RawSymbol[]>): void {
     const first = new Map<string, RawSymbol>();
     for (const [local, list] of declared) {
@@ -216,7 +217,7 @@ function specifiers(node: Node): ExportedName[] {
     }));
 }
 
-/** Records a declaration and its members, returning the local names it introduces. */
+/** Records a declaration and its members. Returns the new local names. */
 function collect(
     node: Node,
     context: Context,
@@ -405,10 +406,8 @@ function members(node: Node, owner: string, context: Context): RawSymbol[] {
 }
 
 /**
- * Members a constructor declares through its parameters.
- *
- * `constructor(public readonly code: X)` defines a public property, so it belongs in the index
- * next to the members written in the class body.
+ * Finds properties that a constructor declares in its parameters. For example, `constructor(public readonly
+ * code: X)` adds the public property `code` to the index.
  */
 function parameters(member: Node, owner: string, context: Context): RawSymbol[] {
     const {source, line, doc} = context;
@@ -438,7 +437,7 @@ function parameters(member: Node, owner: string, context: Context): RawSymbol[] 
     return list;
 }
 
-/** Members of a namespace object, recursing into nested objects such as `array.async.shift`. */
+/** Finds namespace members, including nested members such as `array.async.shift`. */
 function properties(node: Node, owner: string, context: Context): RawSymbol[] {
     const {source, line, doc} = context;
     const list: RawSymbol[] = [];
@@ -487,10 +486,8 @@ function properties(node: Node, owner: string, context: Context): RawSymbol[] {
 }
 
 /**
- * Slices the part of a callable that follows its name: type parameters, params, return type.
- *
- * A declaration carries its own name, so the slice starts after the identifier; a function or
- * arrow expression is already anonymous and starts at the parameter list.
+ * Extracts the type parameters, parameters and return type. For a declaration, extraction starts after the
+ * function name. For an anonymous function, it starts at the parameter list.
  */
 function callable(node: Node, source: string): string {
     const from = node["id"]?.end ?? node["start"];

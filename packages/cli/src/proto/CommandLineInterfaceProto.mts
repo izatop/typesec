@@ -11,7 +11,8 @@ import {crush} from "radash";
 import {type ArgvOption, ArgvParser, type OptionPattern} from "../index.mjs";
 
 /**
- * What a CLI entrypoint receives: the raw argv and the route that matched.
+ * The command line arguments and the route that matches them.
+ *
  * @category cli
  */
 export type CLIInput = {
@@ -20,26 +21,40 @@ export type CLIInput = {
 };
 
 /**
- * The CLI protocol: file-system routing over argv, with option parsing and table output.
+ * Selects a command from the directory structure under `app`.
+ * The default export of the command module handles the request.
+ * The protocol also supports option parsing and table output.
  *
- * Directories under the application's `app` folder become the command tree, and a command's default export is its handler.
  * @category cli
  * @category protocol
  */
 export class CommandLineInterfaceProto extends ProtoAbstract<CLIInput> {
     readonly #argv = new ArgvParser({});
 
-    /** A CLI command returns nothing; anything else is a protocol error. */
+    /**
+     * Checks that the command returns no value.
+     * A return value causes a protocol error.
+     *
+     * @category protocol
+     */
     public static validate(value: unknown): value is void {
         return typeof value === "undefined";
     }
 
-    /** The process arguments, without the interpreter path. */
+    /**
+     * The process arguments, without the interpreter path.
+     *
+     * @category protocol
+     */
     public get argv(): string[] {
         return process.argv.slice(1);
     }
 
-    /** Starts an option parser for this command. */
+    /**
+     * Starts an option parser for this command.
+     *
+     * @category protocol
+     */
     public option<T extends string>(pattern: OptionPattern<T>): ArgvParser<Rec<T, ArgvOption<T, false>>>;
     public option<T extends string>(
         pattern: OptionPattern<T>,
@@ -56,7 +71,11 @@ export class CommandLineInterfaceProto extends ProtoAbstract<CLIInput> {
         return this.#argv.option(pattern, required);
     }
 
-    /** Routes the given arguments to a command and runs it. */
+    /**
+     * Routes the given arguments to a command and runs it.
+     *
+     * @category protocol
+     */
     public static async runWith(args: MainArgs, argv: string[]): Promise<void> {
         const logger = wrap("cli");
         logger.log("run( <%s> )", args.path);
@@ -83,13 +102,19 @@ export class CommandLineInterfaceProto extends ProtoAbstract<CLIInput> {
         await dispose(res);
     }
 
-    /** Routes `process.argv` to a command and runs it. */
+    /**
+     * Routes `process.argv` to a command and runs it.
+     *
+     * @category protocol
+     */
     public static async run(args: MainArgs): Promise<void> {
         return this.runWith(args, process.argv.slice(2));
     }
 
     /**
      * Prints rows as a table, one row per record.
+     *
+     * @category protocol
      * @example proto.table("Users", users, ["id", "email"])
      */
     public table<T extends Rec>(name: string, table: T[], pick?: StringKeyOf<T>[]) {
@@ -105,7 +130,12 @@ export class CommandLineInterfaceProto extends ProtoAbstract<CLIInput> {
         );
     }
 
-    /** Prints rows as key-value blocks, for records too wide for columns. */
+    /**
+     * Prints each record as a list of keys and values.
+     * Use this format for wide records.
+     *
+     * @category protocol
+     */
     public verticalTable<T extends Rec, K extends keyof T>(name: string, data: T[], id?: K) {
         const table = [];
         for (const row of data) {

@@ -14,8 +14,8 @@ async function run(cwd: string, ...args: string[]): Promise<string> {
 }
 
 /**
- * A project that consumes TypeSec as a submodule runs this bin from outside any checkout, so it has
- * to find the checkout it belongs to rather than expecting one around the working directory.
+ * A project can run the CLI from outside the TypeSec submodule.
+ * In this case, the CLI must find the checkout that contains the executable.
  */
 test("resolves the checkout when run from outside one", async () => {
     const outside = await mkdtemp(path.join(tmpdir(), "typesec-api-cli-"));

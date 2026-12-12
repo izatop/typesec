@@ -3,6 +3,7 @@ import {type ContextualBackend, type Domain, type Implementation} from "./interf
 
 /**
  * Implements a domain by pairing each contract with a procedure.
+ *
  * @category rpc
  * @example backend(TestDomain, {strings: {count: procedure(StringCountContract, ({input}) => input.length)}})
  */
@@ -15,7 +16,8 @@ export function backend<
 }
 
 /**
- * Fixes the context type once, so every backend built through it shares it.
+ * Sets a common context type for all backends that this function creates.
+ *
  * @category rpc
  * @example const backend = contextual<Math>();
  */

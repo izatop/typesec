@@ -6,9 +6,12 @@ import type {ProtoAbstract} from "./ProtoAbstract.mjs";
 import {tracer} from "./tracer.mjs";
 
 /**
- * Declares an application: a protocol, a context, and metadata.
+ * Defines an application from a protocol, a context and metadata.
+ * The function returns a factory that registers a handler for each entry point.
+ * The service container supplies the shared context.
+ * Each request uses a new protocol instance.
+ * After validation, the factory releases the response and the protocol instance.
  *
- * Returns the factory each entrypoint file calls to register its handler. The factory resolves the context once through the service container, builds a protocol instance per request, validates the response, and disposes both.
  * @category protocol
  * @example export const app = context({name: "Test", proto: ServeProto, context: {version: 1}})
  */

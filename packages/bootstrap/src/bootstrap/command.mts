@@ -6,7 +6,10 @@ import {type ScriptChoice, sync, type SyncPrompt} from "./sync.mjs";
 
 const write = (value: string): void => void process.stdout.write(`${value}\n`);
 
-/** Asks on the terminal; without one there is nobody to ask, and `sync` keeps what differs. */
+/**
+ * Requests approval in the terminal. Without a terminal, `sync` keeps local files that differ from the
+ * template.
+ */
 function terminalPrompt(terminal: Interface): SyncPrompt {
     return {
         async replaceFile(file, diff) {
@@ -43,7 +46,9 @@ async function install(target: string): Promise<void> {
 }
 
 /**
- * `sync`: scaffolds and updates the TypeSec configuration of a project.
+ * Creates or updates the TypeSec configuration for a project.
+ *
+ * @category tooling
  */
 export function syncCommand(): Command {
     return new Command("sync")
@@ -75,7 +80,11 @@ export function syncCommand(): Command {
         });
 }
 
-/** Keeps the original `bootstrap sync` command available to existing project scripts. */
+/**
+ * Provides the original `bootstrap sync` command for existing scripts.
+ *
+ * @category tooling
+ */
 export function bootstrapCommand(): Command {
     return new Command("bootstrap").description("Set up a project that consumes TypeSec").addCommand(syncCommand());
 }

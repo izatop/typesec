@@ -3,7 +3,9 @@ import type {Fn, Rec} from "@typesec/the";
 import * as fn from "./fn.mjs";
 
 /**
- * A unit in a date expression: seconds, minutes, hours, days, months, years.
+ * The unit of a date expression.
+ * Valid units are seconds, minutes, hours, days, months and years.
+ *
  * @category date
  */
 export type DatePart =
@@ -16,6 +18,7 @@ export type DatePart =
 
 /**
  * A signed shift such as `+30m` or `-1Y`.
+ *
  * @category date
  */
 export type DateExpr = `+${number}${DatePart}` | `-${number}${DatePart}`;
@@ -43,7 +46,9 @@ function exprToTime(date: Date, expr: DateExpr): number {
 }
 
 /**
- * Returns a new date moved by the expression, leaving the original untouched.
+ * Applies the date expression to a copy.
+ * The original date stays unchanged.
+ *
  * @category date
  * @example date.shift(createdAt, "+30d")
  */
@@ -56,7 +61,8 @@ function shift(date: Date, expr: DateExpr): Date {
 }
 
 /**
- * Moves a date in place by the expression and returns it.
+ * Applies the expression to the original date and returns that date.
+ *
  * @category date
  */
 function apply(date: Date, expr: DateExpr): Date {
@@ -67,7 +73,8 @@ function apply(date: Date, expr: DateExpr): Date {
 }
 
 /**
- * The current time moved by the expression.
+ * Applies the date expression to the current date and time.
+ *
  * @category date
  * @example date.now("+15m")
  */
@@ -77,6 +84,7 @@ function now(expr: DateExpr) {
 
 /**
  * Builds a date expression from its parts.
+ *
  * @category date
  */
 function format(sign: "+" | "-", value: number, part: DatePart): DateExpr {
@@ -84,7 +92,8 @@ function format(sign: "+" | "-", value: number, part: DatePart): DateExpr {
 }
 
 /**
- * A `Date` from a Unix timestamp in seconds.
+ * Converts a Unix timestamp in seconds to a `Date`.
+ *
  * @category date
  */
 function fromTimestamp(timestamp: number): Date {
@@ -92,7 +101,8 @@ function fromTimestamp(timestamp: number): Date {
 }
 
 /**
- * A Unix timestamp in seconds, from a date or from milliseconds.
+ * Converts a date or a time in milliseconds to a Unix timestamp in whole seconds.
+ *
  * @category date
  */
 function toTimestamp(date: Date | number = new Date()): number {
@@ -104,7 +114,8 @@ function toTimestamp(date: Date | number = new Date()): number {
 }
 
 /**
- * Whether the string is a well-formed date expression.
+ * Checks the syntax of a date expression.
+ *
  * @category date
  */
 function isWith(expr = ""): expr is DateExpr {
@@ -112,7 +123,8 @@ function isWith(expr = ""): expr is DateExpr {
 }
 
 /**
- * Throws unless the value is a well-formed date expression.
+ * Throws an exception if the date expression has incorrect syntax.
+ *
  * @category date
  */
 function assertWith(expr: unknown): asserts expr {
@@ -124,7 +136,8 @@ function assertWith(expr: unknown): asserts expr {
 }
 
 /**
- * Whether the value is a `Date` that holds a real point in time.
+ * Checks if the value is a `Date` instance with a valid time.
+ *
  * @category date
  */
 function valid(date: Date | unknown): date is Date {
@@ -132,7 +145,9 @@ function valid(date: Date | unknown): date is Date {
 }
 
 /**
- * Whether the value is a `Date`, valid or not.
+ * Checks if the value is a `Date` instance.
+ * The time can be invalid.
+ *
  * @category date
  */
 function is(value: unknown): value is Date {
@@ -140,7 +155,9 @@ function is(value: unknown): value is Date {
 }
 
 /**
- * Date arithmetic driven by signed expressions such as `+30m`.
+ * Adds time to a date or subtracts time from a date.
+ * Use a signed expression such as `+30m`.
+ *
  * @category date
  */
 export const date = {
@@ -158,6 +175,7 @@ export const date = {
 
 /**
  * Former name of `date`.
+ *
  * @category date
  * @deprecated use `date`
  */

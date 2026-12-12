@@ -3,7 +3,9 @@ import {is} from "./fn.mjs";
 import type {Drop, Entries, KeyOf, Override, Rec, RecKey} from "./type.mjs";
 
 /**
- * Returns the key after asserting the record actually carries it.
+ * Returns the specified key.
+ * If the key does not exist, the function throws an exception.
+ *
  * @category object
  */
 export function key<T extends Rec, K extends KeyOf<T, string>>(value: T, key: K): K {
@@ -13,7 +15,9 @@ export function key<T extends Rec, K extends KeyOf<T, string>>(value: T, key: K)
 }
 
 /**
- * Reads one property, typed by the key.
+ * Reads a property.
+ * The key determines the result type.
+ *
  * @category object
  */
 export function prop<T extends Rec, K extends keyof T>(value: T, key: K): T[K] {
@@ -21,7 +25,9 @@ export function prop<T extends Rec, K extends keyof T>(value: T, key: K): T[K] {
 }
 
 /**
- * `Object.entries` that keeps the key and value types paired.
+ * Converts a record to entries.
+ * Each key keeps its associated value type.
+ *
  * @category object
  */
 export function toEntries<T extends Rec>(value: T): Entries<T>[] {
@@ -29,7 +35,8 @@ export function toEntries<T extends Rec>(value: T): Entries<T>[] {
 }
 
 /**
- * `Object.fromEntries` that keeps the key and value types.
+ * Builds a record from entries and keeps the key and value types.
+ *
  * @category object
  */
 export function fromEntries<K extends PropertyKey, V>(value: [K, V][]): Rec<K, V> {
@@ -38,6 +45,7 @@ export function fromEntries<K extends PropertyKey, V>(value: [K, V][]): Rec<K, V
 
 /**
  * Rebuilds the original record from entries produced by `toEntries`.
+ *
  * @category object
  */
 export function reverseEntries<T>(value: Entries<T>[]): T {
@@ -45,7 +53,8 @@ export function reverseEntries<T>(value: Entries<T>[]): T {
 }
 
 /**
- * Awaits the values of `[key, promise]` pairs and assembles the record.
+ * Waits for the promises in the `[key, promise]` pairs and returns a record of the results.
+ *
  * @category object
  * @category async
  */
@@ -56,7 +65,9 @@ export async function fromAsyncEntries<K extends PropertyKey, V>(value: [K, Prom
 }
 
 /**
- * Merges two records into a new one, with `b` winning on shared keys.
+ * Combines two records into a new record.
+ * For duplicate keys, the value from `b` has priority.
+ *
  * @category object
  */
 export function override<A extends Rec, B extends Rec>(a: A, b: B): Override<A, B> {
@@ -64,7 +75,9 @@ export function override<A extends Rec, B extends Rec>(a: A, b: B): Override<A, 
 }
 
 /**
- * Mutates `a` with the properties of `b`, which may only narrow existing keys.
+ * Copies the properties of `b` into `a`.
+ * This operation changes `a`.
+ *
  * @category object
  */
 export function assign<A extends Rec, B extends Partial<A>>(a: A, b: B): void {
@@ -72,7 +85,9 @@ export function assign<A extends Rec, B extends Partial<A>>(a: A, b: B): void {
 }
 
 /**
- * Removes every property equal to the given value, in the type as well as at runtime.
+ * Copies the properties whose values differ from the specified value.
+ * The result type excludes properties that permit this value type.
+ *
  * @category object
  * @example drop(config, undefined)
  */
@@ -81,7 +96,8 @@ export function drop<A extends Rec, V>(a: A, dropValue: V): Drop<A, V> {
 }
 
 /**
- * A copy without the listed keys.
+ * Returns a copy without the specified keys.
+ *
  * @category object
  */
 export function omit<T extends Rec, K extends keyof T>(target: T, ...keys: K[]): Omit<T, K> {
@@ -89,7 +105,8 @@ export function omit<T extends Rec, K extends keyof T>(target: T, ...keys: K[]):
 }
 
 /**
- * A copy with only the listed keys.
+ * Returns a copy with only the specified keys.
+ *
  * @category object
  */
 export function pick<T extends Rec, K extends keyof T>(target: T, ...keys: K[]): Pick<T, K> {
@@ -97,7 +114,8 @@ export function pick<T extends Rec, K extends keyof T>(target: T, ...keys: K[]):
 }
 
 /**
- * Whether the value is exactly `null`.
+ * Checks if the value is `null`.
+ *
  * @category guard
  */
 export function isNull(value: unknown): value is null {
@@ -105,7 +123,9 @@ export function isNull(value: unknown): value is null {
 }
 
 /**
- * Whether the value is an object that is neither `null` nor an array.
+ * Checks if the value is an object.
+ * The check excludes arrays and `null`.
+ *
  * @category guard
  */
 export function isObject<T extends Rec>(value: unknown): value is T {
@@ -113,7 +133,9 @@ export function isObject<T extends Rec>(value: unknown): value is T {
 }
 
 /**
- * Whether the record carries every listed key, narrowing it to include them.
+ * Checks for all specified keys, including inherited keys.
+ * This check narrows the record type.
+ *
  * @category guard
  */
 export function has<T extends Rec, K extends string>(value: T, ...keys: K[]): value is T & Rec<K, unknown> {
@@ -121,7 +143,8 @@ export function has<T extends Rec, K extends string>(value: T, ...keys: K[]): va
 }
 
 /**
- * Whether the key belongs to the record, narrowing the key.
+ * Checks if the record has the key and narrows the key type.
+ *
  * @category guard
  */
 export function hasKeyOf<T extends Rec>(value: T, key: RecKey): key is KeyOf<T> {
@@ -129,7 +152,8 @@ export function hasKeyOf<T extends Rec>(value: T, key: RecKey): key is KeyOf<T> 
 }
 
 /**
- * Whether every key belongs to the record, narrowing the list.
+ * Checks if the record has all keys in the list and narrows the list type.
+ *
  * @category guard
  */
 export function hasKeyListOf<T extends Rec>(value: T, keys: RecKey[]): keys is KeyOf<T>[] {
@@ -137,7 +161,9 @@ export function hasKeyListOf<T extends Rec>(value: T, keys: RecKey[]): keys is K
 }
 
 /**
- * Own keys of a record, optionally filtered to one key kind.
+ * Returns the own keys of the record.
+ * You can select string keys or symbol keys.
+ *
  * @category object
  * @example keys(config, "string")
  */
@@ -154,9 +180,10 @@ export function keys<T extends Rec, K extends RecKey>(value: T, type?: K): KeyOf
 const identifyKeys = ["id", "name"];
 
 /**
- * Derives a readable name for a value, for logs and traces.
+ * Gets a name for logs and traces.
+ * The function accepts a string or looks for an `id`, a `name` or a constructor name.
+ * If necessary, it returns `defaultValue`.
  *
- * Prefers an `id` or `name` property, falls back to the constructor name, and finally to `defaultValue`.
  * @category string
  */
 export function identify(target: unknown, defaultValue = "anonymous"): string {
@@ -170,7 +197,9 @@ export function identify(target: unknown, defaultValue = "anonymous"): string {
 }
 
 /**
- * `Object.values` typed as the union of the record's value types.
+ * Returns the enumerable own values for string keys.
+ * The element type is the union of the record value types.
+ *
  * @category object
  */
 export function values<T extends Rec>(value: T): T[KeyOf<T>][] {
@@ -178,7 +207,9 @@ export function values<T extends Rec>(value: T): T[KeyOf<T>][] {
 }
 
 /**
- * Whether the value is a plain object rather than a class instance.
+ * Checks if the value is a plain object.
+ * The check excludes class instances.
+ *
  * @category guard
  */
 function isPlain<T extends Rec>(value: unknown): value is T {
@@ -195,7 +226,8 @@ function isPlain<T extends Rec>(value: unknown): value is T {
 }
 
 /**
- * Record helpers: typed entries, key guards, merging and naming.
+ * Provides functions to check keys, convert entries, combine records and identify objects.
+ *
  * @category object
  */
 export const object = {

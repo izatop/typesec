@@ -7,9 +7,11 @@ import type {RestOnError, RestTransforms, RouteArgs} from "./interfaces.mjs";
 import {RestProto} from "./RestProto.mjs";
 
 /**
- * Builds one route, accumulating its transforms and response type in the type as it goes.
+ * Defines a route and tracks its types.
+ * Use `use` to add request transforms for `proto.parse`.
+ * Use `as` to specify the response type.
+ * To register the handler, call the method for the HTTP operation.
  *
- * `use` widens what `proto.parse` accepts, `as` fixes the value a handler must return, and a method call registers the handler as the file's entrypoint.
  * @category http
  */
 export class Router<TContext, TTransforms extends RestTransforms = {}, TRet = Response> {
@@ -27,17 +29,30 @@ export class Router<TContext, TTransforms extends RestTransforms = {}, TRet = Re
         this.#as = as;
     }
 
-    /** Metadata this route was declared with. */
+    /**
+     * The metadata for this route.
+     *
+     * @category http
+     */
     public get meta(): Meta {
         return this.#meta;
     }
 
-    /** The transforms declared so far. */
+    /**
+     * The current set of request transforms for this route.
+     *
+     * @category http
+     */
     public get map(): Partial<TTransforms> {
         return this.#map;
     }
 
-    /** Adds named request transforms, which the handler then reaches through `proto.parse`. */
+    /**
+     * Adds named request transforms.
+     * The handler can select a transform with `proto.parse`.
+     *
+     * @category http
+     */
     public use<S extends RestTransforms>(rest: S): Router<TContext, Override<TTransforms, S>, TRet> {
         return new Router<TContext, Override<TTransforms, S>, TRet>(
             {app: this.#app, error: this.#error, ...this.#meta},
@@ -46,7 +61,11 @@ export class Router<TContext, TTransforms extends RestTransforms = {}, TRet = Re
         );
     }
 
-    /** Sets the schema the handler's return value is validated and converted by. */
+    /**
+     * Sets the schema that validates and converts the handler result.
+     *
+     * @category http
+     */
     public as<S extends z.ZodType>(as: S): Router<TContext, TTransforms, z.input<S>> {
         return new Router<TContext, TTransforms, z.input<S>>(
             {app: this.#app, error: this.#error, ...this.#meta},
@@ -55,7 +74,11 @@ export class Router<TContext, TTransforms extends RestTransforms = {}, TRet = Re
         );
     }
 
-    /** Registers the handler for GET. */
+    /**
+     * Registers the handler for GET.
+     *
+     * @category http
+     */
     public get<TProto extends RestProto<TTransforms>>(
         handle: Handle<TContext, TProto, ServeInput, TRet>,
     ): HandleEntry<ServeProto, ServeInput, Response> {
@@ -75,7 +98,11 @@ export class Router<TContext, TTransforms extends RestTransforms = {}, TRet = Re
         });
     }
 
-    /** Registers the handler for POST. */
+    /**
+     * Registers the handler for POST.
+     *
+     * @category http
+     */
     public post<TProto extends RestProto<TTransforms>>(
         handle: Handle<TContext, TProto, ServeInput, TRet>,
     ): HandleEntry<ServeProto, ServeInput, Response> {
@@ -95,21 +122,33 @@ export class Router<TContext, TTransforms extends RestTransforms = {}, TRet = Re
         });
     }
 
-    /** Registers the handler for PUT. */
+    /**
+     * Registers the handler for PUT.
+     *
+     * @category http
+     */
     public put<TProto extends RestProto<TTransforms>>(
         handle: Handle<TContext, TProto, ServeInput, TRet>,
     ): HandleEntry<ServeProto, ServeInput, Response> {
         return this.post(handle);
     }
 
-    /** Registers the handler for PATCH. */
+    /**
+     * Registers the handler for PATCH.
+     *
+     * @category http
+     */
     public patch<TProto extends RestProto<TTransforms>>(
         handle: Handle<TContext, TProto, ServeInput, TRet>,
     ): HandleEntry<ServeProto, ServeInput, Response> {
         return this.post(handle);
     }
 
-    /** Registers the handler for DELETE. */
+    /**
+     * Registers the handler for DELETE.
+     *
+     * @category http
+     */
     public delete<TProto extends RestProto<TTransforms>>(
         handle: Handle<TContext, TProto, ServeInput, TRet>,
     ): HandleEntry<ServeProto, ServeInput, Response> {

@@ -7,6 +7,7 @@ import type {ProcedureAbstract} from "./class/ProcedureAbstract.mjs";
 
 /**
  * The input and output schemas a contract holds.
+ *
  * @category rpc
  */
 export type ContractDomain<TIn extends z.ZodType, TOut extends z.ZodType> = {
@@ -15,7 +16,8 @@ export type ContractDomain<TIn extends z.ZodType, TOut extends z.ZodType> = {
 };
 
 /**
- * What a procedure handler receives: the caller's context and the validated input.
+ * The caller context and the validated input for a procedure handler.
+ *
  * @category rpc
  */
 export type ProcedureHandlerArgs<TContext, TIn> = {
@@ -25,6 +27,7 @@ export type ProcedureHandlerArgs<TContext, TIn> = {
 
 /**
  * The body of one procedure.
+ *
  * @category rpc
  */
 export type ProcedureHandler<TContext, TIn extends z.ZodType, TRet> = (
@@ -33,6 +36,7 @@ export type ProcedureHandler<TContext, TIn extends z.ZodType, TRet> = (
 
 /**
  * A named tree of contracts, shared by the backend and the client.
+ *
  * @category rpc
  */
 export type Domain<N extends string, T extends Rec<string, unknown>> = {
@@ -42,6 +46,7 @@ export type Domain<N extends string, T extends Rec<string, unknown>> = {
 
 /**
  * Type helpers over a domain.
+ *
  * @category rpc
  */
 export namespace Domain {
@@ -50,7 +55,9 @@ export namespace Domain {
 }
 
 /**
- * A procedure for every contract in a domain, mirroring its shape.
+ * The procedures for a domain.
+ * Each procedure corresponds to a contract at the same position in the tree.
+ *
  * @category rpc
  */
 export type Implementation<TContext, T extends Rec<string, unknown>> = {
@@ -63,12 +70,15 @@ export type Implementation<TContext, T extends Rec<string, unknown>> = {
 
 /**
  * A procedure bound to a context, callable as a plain function.
+ *
  * @category rpc
  */
 export type StaticHandler<TIn, TOut> = (input: TIn) => TOut;
 
 /**
- * An implementation with the context already bound, so procedures are called in process.
+ * A set of procedures with a shared context.
+ * You can call the procedures directly in the same process.
+ *
  * @category rpc
  */
 export type StaticResolvers<T extends Rec<string, unknown>> = {
@@ -81,6 +91,7 @@ export type StaticResolvers<T extends Rec<string, unknown>> = {
 
 /**
  * Builds backends that all share one context type.
+ *
  * @category rpc
  */
 export type ContextualBackend<TContext> = {
@@ -91,7 +102,8 @@ export type ContextualBackend<TContext> = {
 };
 
 /**
- * What a transport sends: one encoded query.
+ * The encoded query that the transport sends.
+ *
  * @category rpc
  */
 export type ProtocolRequest = {
@@ -100,6 +112,7 @@ export type ProtocolRequest = {
 
 /**
  * One validation issue, with the path it applies to.
+ *
  * @category rpc
  */
 export type ProtocolErrorIssue = {
@@ -108,7 +121,8 @@ export type ProtocolErrorIssue = {
 };
 
 /**
- * Why a call failed: a message and the issues behind it.
+ * The error message and the issues that caused the failure.
+ *
  * @category rpc
  */
 export type ProtocolErrorReason = {
@@ -117,7 +131,9 @@ export type ProtocolErrorReason = {
 };
 
 /**
- * What a transport returns: encoded data, a status code, and a reason when it failed.
+ * The encoded data and status code from the transport.
+ * If the call fails, the response includes the reason.
+ *
  * @category rpc
  */
 export type ProtocolResponse = {
@@ -128,9 +144,9 @@ export type ProtocolResponse = {
 };
 
 /**
- * The transport a client speaks over.
+ * Defines how the client sends queries and receives responses.
+ * Implement this interface to use a different transport.
  *
- * Implement it to move queries by something other than fetch; `subscribe` is optional and only needed for streaming procedures.
  * @category rpc
  */
 export interface IClientProtocol {

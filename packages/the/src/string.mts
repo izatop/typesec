@@ -1,7 +1,9 @@
 import type {Nullable} from "@typesec/the";
 
 /**
- * Case-insensitive comparison that tolerates `null` on either side.
+ * Compares two strings without regard to letter case.
+ * Either value can be `null`.
+ *
  * @category string
  */
 function cmp(a: Nullable<string>, b: Nullable<string>): boolean {
@@ -10,6 +12,7 @@ function cmp(a: Nullable<string>, b: Nullable<string>): boolean {
 
 /**
  * Lowercases a string.
+ *
  * @category string
  */
 function lower(value: string): string {
@@ -18,6 +21,7 @@ function lower(value: string): string {
 
 /**
  * Uppercases a string.
+ *
  * @category string
  */
 function upper(value: string): string {
@@ -25,7 +29,8 @@ function upper(value: string): string {
 }
 
 /**
- * String helpers.
+ * Compares strings case-insensitively and converts text to lowercase or uppercase.
+ *
  * @category string
  */
 export const string = {

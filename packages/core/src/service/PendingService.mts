@@ -6,21 +6,35 @@ import {PendingError} from "./PendingError.mjs";
 import type {ServiceRef} from "./ServiceRef.mjs";
 
 /**
- * Raised by `sync` for a service whose construction is still in flight.
+ * An error that `sync` throws while a service factory is active.
+ *
  * @category service
  */
 export class PendingService<T extends Service> extends PendingError<T> {
     constructor(
-        /** The service being built. */
+        /**
+         * The reference to the pending service.
+         *
+         * @category service
+         */
         readonly ref: ServiceRef<T>,
-        /** Its construction in flight, awaitable through this error. */
+        /**
+         * The promise for the pending service.
+         * You can also wait for the error itself.
+         *
+         * @category service
+         */
         readonly pending: Promisify<T>,
     ) {
         super();
     }
 
     /* oxlint-disable unicorn/no-thenable expected behavior */
-    /** Awaits the service being built, so a caller can `await` the thrown pending value. */
+    /**
+     * Waits for the service when the caller uses `await` on this error.
+     *
+     * @category service
+     */
     public then<TResult1 = T, TResult2 = never>(
         onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | null | undefined,
         onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null | undefined,

@@ -6,7 +6,12 @@ import migrations from "./migrations.json";
 
 const normalize = (line: string) => line.trim().replace(/[\t ]+/g, " ");
 
-/** Removes known obsolete lines, preserving unrelated bytes and backing up every changed file. */
+/**
+ * Removes obsolete lines and makes a backup of each changed file.
+ * Other content stays unchanged.
+ *
+ * @category tooling
+ */
 export async function migrateFiles(target: string, backup: string, log: (line: string) => void): Promise<boolean> {
     let changed = false;
 

@@ -4,7 +4,8 @@ import {type ServeInput, ServeProto} from "../index.mjs";
 import type {RestTransforms} from "./interfaces.mjs";
 
 /**
- * The protocol a route handler receives: an HTTP request plus the transforms the route declared.
+ * Gives the route handler access to the HTTP request and the transforms for the route.
+ *
  * @category http
  */
 export class RestProto<TTransform extends RestTransforms> extends ServeProto {
@@ -17,6 +18,8 @@ export class RestProto<TTransform extends RestTransforms> extends ServeProto {
 
     /**
      * Runs one declared transform over the request and returns its parsed value.
+     *
+     * @category http
      * @example proto.parse("args") // the key declared through Router.use
      */
     public parse<K extends KeyOf<TTransform, string>>(key: K): ReturnType<TTransform[K]> {

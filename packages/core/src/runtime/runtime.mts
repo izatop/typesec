@@ -10,13 +10,15 @@ import {lifecycle} from "./controller/index.mts";
 import type {Task} from "./interfaces.mjs";
 
 /**
- * One member of `RuntimeController`, as re-exposed on `runtime`.
+ * A member of `RuntimeController` that `runtime` also provides.
+ *
  * @category runtime
  */
 export type RuntimePick<K extends keyof RuntimeController> = Prop<RuntimeController, K>;
 
 /**
- * The ambient runtime facade: mode checks, controller access, task execution.
+ * The runtime interface for mode checks, controller access and task execution.
+ *
  * @category runtime
  */
 export type Runtime = {
@@ -47,100 +49,185 @@ function use(): RuntimeController {
 }
 
 /**
- * The ambient runtime, resolved per async context.
+ * Provides runtime operations for the current asynchronous context.
+ * Inside `runtime.run`, `AsyncLocalStorage` supplies the controller.
+ * Outside that context, the runtime uses the root controller.
  *
- * Reads the controller from `AsyncLocalStorage`, so code inside `runtime.run` sees its own context and everything else falls back to the process lifecycle.
  * @category runtime
  * @example if (runtime.isProduction()) ...
  */
 export const runtime: Runtime = {
-    /** The controller for the current async context, or the process lifecycle outside one. */
+    /**
+     * Returns the controller for the current asynchronous context.
+     * Outside a task, the function returns the root controller.
+     *
+     * @category runtime
+     */
     use,
-    /** A name derived from the working directory, used to tag traces. */
+    /**
+     * The trace name from the working directory.
+     *
+     * @category runtime
+     */
     get name() {
         return process.cwd().split("/").slice(3).join("_");
     },
-    /** Abort signal of the current controller. */
+    /**
+     * Abort signal of the current controller.
+     *
+     * @category runtime
+     */
     get signal() {
         return this.use().signal;
     },
-    /** The process-wide root controller. */
+    /**
+     * The process-wide root controller.
+     *
+     * @category runtime
+     */
     get lifecycle() {
         return lifecycle;
     },
-    /** The controller for the current async context. */
+    /**
+     * The controller for the current async context.
+     *
+     * @category runtime
+     */
     get controller() {
         return this.use();
     },
-    /** The run mode from `NODE_ENV`. */
+    /**
+     * The run mode from `NODE_ENV`.
+     *
+     * @category runtime
+     */
     get mode() {
         return this.controller.mode;
     },
-    /** Whether hot module replacement is requested. */
+    /**
+     * Checks if the runtime has a request for hot module replacement.
+     *
+     * @category runtime
+     */
     get hmr() {
         return this.controller.hmr;
     },
-    /** Whether the current controller has not aborted. */
+    /**
+     * Checks if the current controller is still active.
+     *
+     * @category runtime
+     */
     isRunning() {
         return this.controller.isRunning();
     },
-    /** Whether the run mode is `development`. */
+    /**
+     * Checks if the mode is `development`.
+     *
+     * @category runtime
+     */
     isDevelopment() {
         return this.controller.isDevelopment();
     },
-    /** Whether the run mode is `production`. */
+    /**
+     * Checks if the mode is `production`.
+     *
+     * @category runtime
+     */
     isProduction() {
         return this.controller.isProduction();
     },
-    /** Whether the run mode is anything but `production`. */
+    /**
+     * Checks if the mode differs from `production`.
+     *
+     * @category runtime
+     */
     isNotProduction() {
         return this.controller.isNotProduction();
     },
-    /** Whether the run mode is `test`. */
+    /**
+     * Checks if the mode is `test`.
+     *
+     * @category runtime
+     */
     isTest() {
         return this.controller.isTest();
     },
-    /** Whether the run mode is `stage`. */
+    /**
+     * Checks if the mode is `stage`.
+     *
+     * @category runtime
+     */
     isStage() {
         return this.controller.isStage();
     },
-    /** Asserts the process runs in the given mode. */
+    /**
+     * Asserts the process runs in the given mode.
+     *
+     * @category runtime
+     */
     only(mode) {
         return this.controller.only(mode);
     },
-    /** Aborts the current controller, cascading to its children. */
+    /**
+     * Sends the abort signal to the current controller and its children.
+     *
+     * @category runtime
+     */
     abort(reason) {
         return this.controller.abort(reason);
     },
-    /** Attaches a controller to the current one, so it aborts with it. */
+    /**
+     * Links a controller to the abort signal of the current controller.
+     *
+     * @category runtime
+     */
     enqueue(ctrl, throwIfAborted) {
         return this.controller.enqueue(ctrl, throwIfAborted);
     },
-    /** Waits until the current controller aborts, then runs the cleanup. */
+    /**
+     * Waits for cancellation of the current controller.
+     * Then the function starts cleanup.
+     *
+     * @category runtime
+     */
     heartbeat(dispose) {
         return this.controller.heartbeat(dispose);
     },
-    /** Next value of the runtime-wide sequence. */
+    /**
+     * Returns the next number in the runtime sequence.
+     *
+     * @category runtime
+     */
     increment() {
         return WeakSequence.increment(RuntimeController);
     },
-    /** Waits, returning early when the controller aborts. */
+    /**
+     * Waits for the specified time.
+     * An abort signal ends the wait early.
+     *
+     * @category runtime
+     */
     wait(ms) {
         return this.controller.wait(ms);
     },
     /**
-     * Runs a task as tracked work of the current controller, or owns the one passed explicitly.
+     * Runs a task on the current controller or on a separate controller that you supply.
+     * The current controller stays open.
+     * Do not supply the current controller as an argument.
+     * This would make the task wait for itself.
      *
-     * The current controller stays open. An explicit one is closed once the task settles, whichever way, and its cleanup
-     * is awaited: a cleanup failure rejects the call, with the task's own error attached as `SuppressedError.suppressed`.
-     * One that has begun closing rejects with `RuntimeClosedException` once its cleanup finishes, without calling the
-     * task. Passing the current controller is refused: owning it would await a closure that waits for this call.
+     * If you supply a controller, the runtime closes it after success or failure and waits for cleanup.
+     * A cleanup failure rejects the call.
+     * If the task also fails, `SuppressedError.suppressed` contains the task error.
+     * If shutdown has started, the call waits for cleanup and rejects with `RuntimeClosedException` without
+     * starting the task.
      *
-     * Entered from outside every controller, as at startup, it first waits until every eager service build the
-     * generation's root registered (`lazy: false`) has settled, and rejects with the first failure in
-     * registration order without calling the task; a failed build keeps rejecting until `unload` forgets it. A run
-     * nested in a controller's work, including one a factory starts, does not wait, since it could wait for its own
-     * build.
+     * Outside a controller, the runtime first waits for all root services with `lazy: false`.
+     * If any builds fail, the first failure in registration order prevents the task from starting.
+     * Later calls fail until `unload` clears the failure.
+     * Nested calls skip this wait so a factory cannot wait for its own result.
+     *
+     * @category runtime
      */
     async run(task, withContext) {
         assert(!withContext || withContext !== store.context.getStore(), "run(): cannot own the current controller");

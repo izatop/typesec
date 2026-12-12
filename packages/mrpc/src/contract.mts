@@ -3,7 +3,10 @@ import z from "zod";
 import {Contract} from "./class/Contract.mjs";
 
 /**
- * Schemas for a contract; an omitted input rejects any argument, an omitted output returns nothing.
+ * The input and output schemas for a contract.
+ * Without an input schema, the contract accepts no argument.
+ * Without an output schema, it returns no value.
+ *
  * @category rpc
  */
 export type ContractArgs<TInput extends z.ZodType, TOutput extends z.ZodType> = {
@@ -12,7 +15,8 @@ export type ContractArgs<TInput extends z.ZodType, TOutput extends z.ZodType> = 
 };
 
 /**
- * Declares one procedure's signature, which the backend and the client then share.
+ * Defines the procedure signature that the client and backend share.
+ *
  * @category rpc
  * @example contract({input: z.string(), output: z.number()})
  */

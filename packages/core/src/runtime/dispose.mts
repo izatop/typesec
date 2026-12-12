@@ -4,7 +4,10 @@ import {isAsyncDisposable, isDisposable} from "@typesec/the/disposable";
 import {tracer} from "../tracer.mjs";
 
 /**
- * Disposes a value, preferring `AsyncDisposable` over `Disposable`, and ignores anything else.
+ * Releases a resource.
+ * If both disposal methods exist, the function uses `AsyncDisposable`.
+ * If neither method exists, it does nothing.
+ *
  * @category runtime
  */
 export async function dispose(res: unknown): Promise<void> {

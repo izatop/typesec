@@ -2,7 +2,8 @@ import {async} from "@typesec/the/async";
 import z from "zod";
 
 /**
- * A contract output that streams values instead of returning one.
+ * A contract output that supplies a stream of values.
+ *
  * @category rpc
  */
 export type ZodSubscription<S extends z.ZodType> = z.ZodType<
@@ -11,9 +12,10 @@ export type ZodSubscription<S extends z.ZodType> = z.ZodType<
 >;
 
 /**
- * Makes a contract output a stream of values validated one at a time.
+ * Defines a stream as the output of a contract.
+ * The procedure returns an asynchronous generator.
+ * The subscription validates each value from the generator.
  *
- * The procedure returns an async generator, and every yielded value is parsed as it passes through.
  * @category rpc
  * @example contract({output: subscription(z.string())})
  */

@@ -3,19 +3,23 @@ import type {Fn} from "@typesec/the";
 import type {ServiceRef} from "./ServiceRef.mjs";
 
 /**
- * Marker for a service; any object qualifies.
+ * A marker interface for service objects.
+ *
  * @category service
  */
 export interface IService {}
 
 /**
- * Anything the container can hold, including something it must dispose on shutdown.
+ * A value that the service container can store.
+ * The value can require cleanup at shutdown.
+ *
  * @category service
  */
 export type Service = IService | AsyncDisposable | Disposable;
 
 /**
  * A public constructor used as a service identity.
+ *
  * @category service
  */
 export type ServiceCtor<T extends Service> = {
@@ -25,6 +29,7 @@ export type ServiceCtor<T extends Service> = {
 
 /**
  * A class with a private constructor, still usable as a service identity.
+ *
  * @category service
  */
 export type ServicePrivateCtor<T extends Service> = Function & {
@@ -33,20 +38,23 @@ export type ServicePrivateCtor<T extends Service> = Function & {
 };
 
 /**
- * How a service is addressed: by its class or by the ref `service` returned.
+ * The class or reference that identifies a service.
+ *
  * @category service
  */
 export type ServiceId<T extends Service> = ServicePrivateCtor<T> | ServiceCtor<T> | ServiceRef<T>;
 
 /**
  * The instance type behind a service identity.
+ *
  * @category service
  */
 export type ServiceInfer<T> = T extends ServiceId<infer V> ? V : never;
 
 /**
- * How an instance is produced: a factory function returning the instance or a promise of it, or the instance itself. A
- * promise or another thenable is refused; wrap it in a function.
+ * A service instance or a factory that returns an instance or a promise.
+ * To supply an asynchronous result, use a factory.
+ *
  * @category service
  */
 export type ServiceFactory<T extends Service> =
@@ -54,7 +62,8 @@ export type ServiceFactory<T extends Service> =
     | Fn<[], T | PromiseLike<T>>;
 
 /**
- * Registration options: an explicit constructor identity, and whether to defer construction.
+ * Options for the constructor identity and the time at which the factory starts.
+ *
  * @category service
  */
 export type ServiceOptions<T extends Service> = {
@@ -64,6 +73,7 @@ export type ServiceOptions<T extends Service> = {
 
 /**
  * A registration that has not produced its instance yet.
+ *
  * @category service
  */
 export type ServiceStateKnown = {
@@ -73,6 +83,7 @@ export type ServiceStateKnown = {
 
 /**
  * A registration that has not produced its instance yet.
+ *
  * @category service
  * @deprecated misspelled, use `ServiceStateKnown`
  */
@@ -80,6 +91,7 @@ export type ServiceStateKnonwn = ServiceStateKnown;
 
 /**
  * A registration holding a built instance.
+ *
  * @category service
  */
 export type ServiceStateResolved<T extends Service> = {
@@ -89,7 +101,8 @@ export type ServiceStateResolved<T extends Service> = {
 };
 
 /**
- * Whether a service is registered, and whether it is built.
+ * The registration status of a service and the availability of its instance.
+ *
  * @category service
  */
 export type ServiceState<T extends Service> = ServiceStateKnown | ServiceStateResolved<T>;

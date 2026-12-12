@@ -2,8 +2,27 @@ import {dispose} from "./disposable.mts";
 import {is} from "./fn.mts";
 import type {DisposableList, Fn, MaybeThenable} from "./type.mts";
 
+/**
+ * A disposable resource from a task.
+ * If the task requires no cleanup, it can return `null` or `undefined`.
+ *
+ * @category async
+ */
 export type TaskResult = DisposableList | null | undefined;
+
+/**
+ * A synchronous or asynchronous task with the argument tuple `A`.
+ * The result specifies the resource for cleanup.
+ *
+ * @category async
+ */
 export type Task<A extends unknown[], R extends TaskResult> = Fn<A, MaybeThenable<R>>;
+
+/**
+ * The argument tuple for `task.run` or a function that supplies the tuple on demand.
+ *
+ * @category async
+ */
 export type TaskArgsResolver<A extends unknown[]> = A | Fn<[], A>;
 
 function getTaskArgs<A extends unknown[]>(args?: TaskArgsResolver<A>): A {
@@ -11,9 +30,11 @@ function getTaskArgs<A extends unknown[]>(args?: TaskArgsResolver<A>): A {
 }
 
 /**
- * Run task with disposable resources
+ * Waits for the task to finish.
+ * The function completes resource cleanup before it returns the task result.
  *
- * @param task
+ * @category async
+ * @example await task.run(openResource, () => [path])
  */
 async function run<R extends TaskResult>(task: Task<never[], R>): Promise<R>;
 async function run<A extends unknown[], R extends TaskResult>(task: Task<A, R>, args: TaskArgsResolver<A>): Promise<R>;
@@ -25,7 +46,8 @@ async function run<R extends TaskResult>(task: Task<any, R>, args?: TaskArgsReso
 }
 
 /**
- * Awaits a promise and reports the outcome instead of throwing.
+ * Returns an object with the status and the value or reason for rejection.
+ *
  * @category async
  */
 async function settle<T>(pending: Promise<T>): Promise<PromiseSettledResult<T>> {
@@ -39,7 +61,8 @@ async function settle<T>(pending: Promise<T>): Promise<PromiseSettledResult<T>> 
 }
 
 /**
- * Awaits a promise and swallows its rejection, for work whose failure must not propagate.
+ * Waits for a promise and ignores both the result and any rejection.
+ *
  * @category async
  */
 async function tolerant(pending: Promise<unknown>): Promise<void> {
@@ -47,7 +70,8 @@ async function tolerant(pending: Promise<unknown>): Promise<void> {
 }
 
 /**
- * `Promise.all` that keeps the tuple shape of its input.
+ * Calls `Promise.all` and keeps the type of each tuple element.
+ *
  * @category async
  */
 async function all<T extends readonly unknown[] | []>(values: T): Promise<{-readonly [P in keyof T]: Awaited<T[P]>}> {
@@ -55,7 +79,9 @@ async function all<T extends readonly unknown[] | []>(values: T): Promise<{-read
 }
 
 /**
- * Promise helpers that keep tuple types and contain failures.
+ * Runs tasks with automatic resource cleanup.
+ * The functions also handle promise results, rejections and typed tuples.
+ *
  * @category async
  */
 export const task = {

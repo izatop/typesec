@@ -1,5 +1,6 @@
 /**
- * The run modes the runtime recognises, read from `NODE_ENV`.
+ * The runtime modes that `NODE_ENV` can specify.
+ *
  * @category runtime
  */
 export type EnvModeType = "production" | "development" | "stage" | "test";

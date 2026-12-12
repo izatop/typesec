@@ -3,9 +3,10 @@ import type z from "zod";
 import type {ContractDomain} from "../interfaces.mjs";
 
 /**
- * One procedure's signature: an input schema and an output schema.
+ * Defines the input and output schemas for a procedure.
+ * The backend uses the schemas for validation.
+ * The client uses them to encode requests and decode responses.
  *
- * The backend validates against it and the client encodes and decodes with it, so both ends share one definition.
  * @category rpc
  */
 export class Contract<TIn extends z.ZodType, TOut extends z.ZodType> {
@@ -17,17 +18,29 @@ export class Contract<TIn extends z.ZodType, TOut extends z.ZodType> {
         this.#output = output;
     }
 
-    /** The input and output schemas. */
+    /**
+     * The input and output schemas.
+     *
+     * @category rpc
+     */
     public get config(): ContractDomain<TIn, TOut> {
         return {input: this.#input, output: this.#output};
     }
 
-    /** A contract with a different input schema. */
+    /**
+     * A contract with a different input schema.
+     *
+     * @category rpc
+     */
     public input<TNextInput extends z.ZodType>(input: TNextInput): Contract<TNextInput, TOut> {
         return new Contract(input, this.#output);
     }
 
-    /** A contract with a different output schema. */
+    /**
+     * A contract with a different output schema.
+     *
+     * @category rpc
+     */
     public output<TNextOutput extends z.ZodType>(output: TNextOutput): Contract<TIn, TNextOutput> {
         return new Contract(this.#input, output);
     }

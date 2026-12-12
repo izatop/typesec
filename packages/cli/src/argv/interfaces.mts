@@ -3,13 +3,17 @@ import type {Rec} from "@typesec/the";
 import type {ArgvOption} from "./ArgvOption.mjs";
 
 /**
- * An option written as its flags followed by the value name, such as `-p, --port <port>`.
+ * The flags and value name for an option, for example `-p, --port <port>`.
+ *
  * @category cli
  */
 export type OptionPattern<T extends string> = `${string} <${T}>`;
 
 /**
- * The parse result: a required option types as `string`, an optional one as `string | undefined`.
+ * The result type for command line options.
+ * Required values have type `string`.
+ * Optional values have type `string | undefined`.
+ *
  * @category cli
  */
 export type ParseOptions<O extends Rec<string, ArgvOption<string, boolean>>> = {

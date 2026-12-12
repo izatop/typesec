@@ -12,6 +12,7 @@ import {tracer} from "./tracer.mjs";
 
 /**
  * Imports an application entrypoint and runs its protocol against the `app` directory beside it.
+ *
  * @category protocol
  */
 export async function runApplication(location: string): Promise<void> {
@@ -23,7 +24,8 @@ export async function runApplication(location: string): Promise<void> {
 }
 
 /**
- * Reads the application from a module's default export, asserting it is one.
+ * Checks that the default export of a module is an application and returns it.
+ *
  * @category protocol
  */
 export function getApplication<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet>(
@@ -36,7 +38,8 @@ export function getApplication<TContext, TProto extends ProtoAbstract<TIn>, TIn,
 }
 
 /**
- * Whether a value is an application factory.
+ * Checks if the value is an application factory.
+ *
  * @category guard
  */
 export function isApplication<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet>(
@@ -46,7 +49,8 @@ export function isApplication<TContext, TProto extends ProtoAbstract<TIn>, TIn, 
 }
 
 /**
- * Reads an entrypoint handle from a routed module, asserting it belongs to the expected protocol.
+ * Gets the handler from a route module and checks its protocol.
+ *
  * @category protocol
  */
 export function getHandle<TProto extends ProtoAbstract<TIn>, TIn, TRet>(
@@ -61,7 +65,8 @@ export function getHandle<TProto extends ProtoAbstract<TIn>, TIn, TRet>(
 }
 
 /**
- * Whether a value is an entrypoint handle.
+ * Checks if the value is an entry point handler.
+ *
  * @category guard
  */
 export function isHandleEntry<TProto extends ProtoAbstract<TIn>, TIn, TRet>(
@@ -71,10 +76,8 @@ export function isHandleEntry<TProto extends ProtoAbstract<TIn>, TIn, TRet>(
 }
 
 /**
- * Whether an entrypoint's proto is the one the running protocol expects, or derived from it.
- *
- * A protocol may subclass itself — `ServeProto.configure(...)` returns one — so the check walks the
- * static prototype chain instead of comparing the two classes directly.
+ * Checks if the entry point uses the expected protocol or a subclass. The check follows the static prototype
+ * chain because `ServeProto.configure` can return a subclass.
  */
 function isProtoOf<TProto extends ProtoAbstract<TIn>, TIn, TRet>(
     proto: Proto<TProto, TIn, TRet>,

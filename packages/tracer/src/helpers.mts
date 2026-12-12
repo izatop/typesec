@@ -7,6 +7,7 @@ const {pathname} = new URL(import.meta.url);
 
 /**
  * Parses one raw stack frame into its name, file, line and column.
+ *
  * @category tracing
  */
 export function parseLine(str: string): TracerStackLine {
@@ -22,7 +23,8 @@ export function parseLine(str: string): TracerStackLine {
 }
 
 /**
- * The current call stack, with the tracer's own frames removed.
+ * Returns the current call stack without the frames from the tracer.
+ *
  * @category tracing
  */
 export function getCallStack(): TracerStackLine[] {

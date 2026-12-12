@@ -4,7 +4,8 @@ import {is} from "@typesec/the/fn";
 import type {OptionPattern} from "./interfaces.mjs";
 
 /**
- * One command-line option, with its aliases and whether a value is required.
+ * A command line option with its aliases and value requirements.
+ *
  * @category cli
  */
 export class ArgvOption<T extends string, R extends boolean> {
@@ -13,7 +14,12 @@ export class ArgvOption<T extends string, R extends boolean> {
 
     readonly #required: boolean;
 
-    /** The value name taken from the pattern, which is also the key in the parse result. */
+    /**
+     * The value name in the option pattern.
+     * The parser uses this name as the result key.
+     *
+     * @category cli
+     */
     public readonly name: T;
 
     private constructor(pattern: OptionPattern<T>, required: R) {
@@ -23,13 +29,19 @@ export class ArgvOption<T extends string, R extends boolean> {
         this.#required = required;
     }
 
-    /** Whether parsing fails when the option is absent. */
+    /**
+     * Indicates if the parser requires this option.
+     *
+     * @category cli
+     */
     public get required(): boolean {
         return this.#required;
     }
 
     /**
      * Builds an option from its pattern.
+     *
+     * @category cli
      * @example ArgvOption.from("-f, --foo <foo>", true)
      */
     public static from<T extends string>(pattern: OptionPattern<T>): ArgvOption<T, false>;
@@ -39,12 +51,20 @@ export class ArgvOption<T extends string, R extends boolean> {
         return new ArgvOption<T, boolean>(pattern, required);
     }
 
-    /** Throws when a required option carries no value. */
+    /**
+     * Throws an exception if a required option has no value.
+     *
+     * @category cli
+     */
     public validate(value?: string): void {
         assert(is(value, "string") || !this.#required, `The option ${this.#pattern} is required`);
     }
 
-    /** Whether an argument is one of this option's flags. */
+    /**
+     * Checks if an argument matches a flag for this option.
+     *
+     * @category cli
+     */
     public match(value?: string) {
         return value ? this.#patterns.includes(value) : false;
     }

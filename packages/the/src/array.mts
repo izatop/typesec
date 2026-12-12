@@ -1,7 +1,9 @@
 import {type Fn, fn, type Promisify} from "@typesec/the";
 
 /**
- * Keeps the unique values, comparing the values themselves or the result of `map`.
+ * Removes duplicates and keeps the order of first occurrence.
+ * If you supply `map`, the result contains the unique mapped values.
+ *
  * @category collection
  * @example array.uniq(users, (user) => user.id)
  */
@@ -12,7 +14,9 @@ function uniq(values: any[], map?: Fn<[any], any>): any[] {
 }
 
 /**
- * Wraps a lone value in an array, and leaves an array as it is.
+ * Returns an array unchanged.
+ * For a single value, the function returns an array with that value.
+ *
  * @category collection
  */
 function arraify<T>(value: T | T[]): T[] {
@@ -20,7 +24,9 @@ function arraify<T>(value: T | T[]): T[] {
 }
 
 /**
- * Takes the first element of an array, or the value itself.
+ * Returns the first array item or `undefined` for an empty array.
+ * Other values stay unchanged.
+ *
  * @category collection
  */
 function dearraify<T>(value: T | T[]): T | undefined {
@@ -28,7 +34,9 @@ function dearraify<T>(value: T | T[]): T | undefined {
 }
 
 /**
- * Awaits a list, or a thunk producing one, and returns its first element.
+ * Waits for an array and returns its first item without removal.
+ * You can supply an array, a promise or a factory.
+ *
  * @category collection
  */
 async function asyncShift<T>(input: Promisify<T[]> | Fn<[], Promisify<T[]>>): Promise<T | undefined> {
@@ -39,6 +47,7 @@ async function asyncShift<T>(input: Promisify<T[]> | Fn<[], Promisify<T[]>>): Pr
 
 /**
  * Groups values into a `Map` by a computed key.
+ *
  * @category collection
  * @example array.group(orders, (order) => order.status)
  */
@@ -54,7 +63,9 @@ function group<T, R>(values: T[], by: (value: T) => R): Map<R, T[]> {
 }
 
 /**
- * Indexes values into a `Map` by a computed key, keeping the last value per key.
+ * Builds a `Map` from the keys that `by` returns.
+ * Each key has only the last item with that key.
+ *
  * @category collection
  */
 function map<T, R>(values: T[], by: (value: T) => R): Map<R, T> {
@@ -67,7 +78,8 @@ function map<T, R>(values: T[], by: (value: T) => R): Map<R, T> {
 }
 
 /**
- * Array helpers: deduplication, grouping, indexing.
+ * Provides array functions for duplicate removal, grouping and lookup by key.
+ *
  * @category collection
  */
 export const array = {
@@ -78,6 +90,7 @@ export const array = {
     map,
     /**
      * Array helpers that await their input.
+     *
      * @category collection
      */
     async: {

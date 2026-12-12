@@ -6,8 +6,10 @@ import {type Task} from "./interfaces.mjs";
 import {runtime} from "./runtime.mjs";
 
 /**
- * Runs a task through `runtime.run`, which outside every controller first waits for eager services, with a trace: the
- * current controller is borrowed, an explicit one is owned and closed.
+ * Runs a task through `runtime.run` with tracing.
+ * Outside a controller, the function first waits for eager services.
+ * It keeps the current controller open and closes a controller that you supply.
+ *
  * @category runtime
  */
 export function run<R>(task: Task<R>, withContext?: RuntimeController): Promise<R> {

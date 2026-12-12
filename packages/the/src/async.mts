@@ -3,7 +3,8 @@ import object from "./object.mjs";
 import type {Fn, MaybeThenable} from "./type.mjs";
 
 /**
- * Whether the value is a native `Promise`.
+ * Checks if the value is an instance of `Promise`.
+ *
  * @category async
  */
 function isPromise<R = unknown>(value: Promise<R> | R): value is Promise<R> {
@@ -11,7 +12,8 @@ function isPromise<R = unknown>(value: Promise<R> | R): value is Promise<R> {
 }
 
 /**
- * Whether the value is a foreign thenable: an object with a callable `then`.
+ * Checks if the value is an object with a `then` method.
+ *
  * @category async
  */
 function isPromiseLike<R = unknown>(value: MaybeThenable<R>): value is PromiseLike<R> {
@@ -19,9 +21,9 @@ function isPromiseLike<R = unknown>(value: MaybeThenable<R>): value is PromiseLi
 }
 
 /**
- * Whether the value can be awaited, native promise or foreign thenable.
+ * Checks for a native promise or a thenable object.
+ * A pipeline can use this check to stay synchronous until a step returns a thenable.
  *
- * This is the check that lets a pipeline stay synchronous until a stage actually returns something async.
  * @category async
  */
 function isThenable<R = unknown>(value: MaybeThenable<R>): value is PromiseLike<R> {
@@ -29,7 +31,8 @@ function isThenable<R = unknown>(value: MaybeThenable<R>): value is PromiseLike<
 }
 
 /**
- * Whether the value is a running async generator.
+ * Checks if the value is an asynchronous generator object.
+ *
  * @category async
  */
 function isAsyncGenerator<T>(obj: unknown): obj is AsyncGenerator<T> {
@@ -37,7 +40,8 @@ function isAsyncGenerator<T>(obj: unknown): obj is AsyncGenerator<T> {
 }
 
 /**
- * Whether the value is an `async function`.
+ * Checks if the value is an `async function`.
+ *
  * @category async
  */
 function isAsyncFunction<T>(obj: unknown): obj is AsyncGenerator<T> {
@@ -48,7 +52,8 @@ function isAsyncFunction<T>(obj: unknown): obj is AsyncGenerator<T> {
 const asyncGeneratorFunctionPrototype = (async function* () {})().constructor;
 
 /**
- * Whether the function is an `async function*`, before it is called.
+ * Identifies an asynchronous generator function before a call creates the generator object.
+ *
  * @category async
  */
 function isAsyncGeneratorFunction<A extends any[], R>(
@@ -59,6 +64,7 @@ function isAsyncGeneratorFunction<A extends any[], R>(
 
 /**
  * Guards for promises, thenables and async generators.
+ *
  * @category async
  */
 export const async = {

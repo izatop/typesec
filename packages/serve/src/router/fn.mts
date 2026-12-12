@@ -15,9 +15,11 @@ import type {
 import {Router} from "./Router.mjs";
 
 /**
- * Starts a typed route for an application.
+ * Creates a typed route for an application.
+ * Use `use` to add request transforms.
+ * Use `as` to set a response schema.
+ * Call the HTTP method to register the handler.
  *
- * Chain `use` to add request transforms, `as` to set a response schema, then one method call to register the handler.
  * @category http
  * @example export default route({app, name: "Get a User"}).use({args: useParams(Params)}).get(handle)
  */
@@ -28,7 +30,9 @@ export function route<TContext, TProto extends ProtoAbstract<ServeInput>>(
 }
 
 /**
- * Binds an application once and returns a builder that only needs each route's metadata.
+ * Creates a route builder for one application.
+ * Each route then needs only its metadata.
+ *
  * @category http
  */
 export function rest<TContext, TProto extends ProtoAbstract<ServeInput>>(
@@ -39,6 +43,7 @@ export function rest<TContext, TProto extends ProtoAbstract<ServeInput>>(
 
 /**
  * A transform that validates the query string against a schema.
+ *
  * @category http
  */
 export function useQuery<S extends ZodObject>(transform: S): UseTransform<S> {
@@ -51,7 +56,9 @@ export function useQuery<S extends ZodObject>(transform: S): UseTransform<S> {
 }
 
 /**
- * A transform that validates the route parameters, such as `[id]`, against a schema.
+ * Checks the route parameters against a schema.
+ * For example, the schema can check `[id]`.
+ *
  * @category http
  */
 export function useParams<S extends ZodType>(transform: S): UseTransform<S> {
@@ -62,6 +69,7 @@ export function useParams<S extends ZodType>(transform: S): UseTransform<S> {
 
 /**
  * A transform that validates the request itself against a schema.
+ *
  * @category http
  */
 export function useRequest<S extends ZodType<Request>>(transform: S): UseTransform<S> {
@@ -72,6 +80,7 @@ export function useRequest<S extends ZodType<Request>>(transform: S): UseTransfo
 
 /**
  * An async transform that validates the request itself against a schema.
+ *
  * @category http
  */
 export function useRequestAsync<S extends ZodType<Request>>(transform: S): UseTransformAsync<S> {
@@ -82,6 +91,7 @@ export function useRequestAsync<S extends ZodType<Request>>(transform: S): UseTr
 
 /**
  * A transform that reads and validates the request body.
+ *
  * @category http
  * @example useBody(request.Json.pipe(UserUpdateType))
  */

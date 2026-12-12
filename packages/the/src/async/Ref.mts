@@ -4,7 +4,9 @@ import {Dispatcher} from "../dispatcher.mts";
 import type {Fn} from "../type.mts";
 
 /**
- * A pending Promise, a resolved value, or a cached factory error; T is the resolved value type.
+ * The state of a factory result.
+ * It contains a pending promise, a value of type `T` or an error.
+ *
  * @category lib
  */
 export type RefResult<T> =
@@ -13,59 +15,90 @@ export type RefResult<T> =
     | {state: "error"; error: unknown};
 
 /**
- * The slot state, including none before the factory is first called.
+ * The cache state, including `none` before the first factory call.
+ *
  * @category lib
  */
 export type RefState<T> = RefResult<T> | {state: "none"};
 
 /**
- * Unwraps a Promise or PromiseLike factory result to its resolved value type; synchronous types stay unchanged.
+ * Extracts the value type from `Promise` or `PromiseLike`.
+ * Other types stay unchanged.
+ *
  * @category lib
  */
 export type RefValue<T> = T extends PromiseLike<infer R> ? R : T;
 
 /**
- * The ensure result: T for a synchronous factory, or R | Promise<R> for a Promise or PromiseLike factory.
+ * The return type of `ensure`.
+ * A synchronous factory gives `T`.
+ * For an asynchronous factory, the result is `R | Promise<R>`.
+ *
  * @category lib
  */
 export type RefReturn<T> = T extends PromiseLike<infer R> ? R | Promise<R> : T;
 
 /**
- * A lazy slot accepting synchronous, Promise, or PromiseLike factories; T is the factory's return type.
+ * A lazy cache for a synchronous or asynchronous factory.
+ * Concurrent callers share one pending promise.
+ * The cache keeps the value or error until `update` or `replace` changes it.
  *
- * ensure returns a synchronous value or the shared pending Promise. Resolution stores the value;
- * rejection stores the error, which subsequent ensure calls throw until update or replace changes the slot.
  * @category lib
  * @example new Ref(() => 42).ensure()
- * @example await new Ref(async () => 42).ensure()
+ * @example await new Ref(() => loadUser(id)).ensure()
  */
 export class Ref<T> extends Dispatcher<{update: [RefState<RefValue<T>>]}> {
-    /** The held value, pending computation, or error; initially empty. */
+    /** The current value, pending operation or error. The reference is initially empty. */
     #state: RefState<RefValue<T>> = {state: "none"};
 
     readonly #factory: Fn<[], T>;
 
-    /** Creates an empty slot with a synchronous, Promise, or PromiseLike factory; does not call it yet. */
+    /**
+     * Creates an empty reference. The first request calls the factory, which can return a value, a promise or
+     * a thenable.
+     */
     constructor(factory: Fn<[], T>) {
         super();
         this.#factory = factory;
     }
 
-    /** Returns state */
+    /**
+     * Reads the cache state without a call to the factory.
+     * The possible states are `none`, `pending`, `persisted` and `error`.
+     *
+     * @category lib
+     */
     public get ref(): RefState<RefValue<T>> {
         return this.#state;
     }
 
-    /** Whether a value or pending Promise is held; false for none and error. */
+    /**
+     * Checks if the cache contains a pending promise or a value.
+     * An empty cache or a failure gives `false`.
+     *
+     * @category lib
+     */
     public get persisted(): boolean {
         return this.#state.state === "persisted" || this.#state.state === "pending";
     }
 
+    /**
+     * Calls `ensure` to initialize the lazy cache or get the pending promise or stored value.
+     *
+     * @category lib
+     */
     public persist(): RefReturn<T> {
         return this.ensure();
     }
 
-    /** Runs the factory on first use; returns the shared Promise while pending, the value when ready, or throws the cached error. */
+    /**
+     * Starts the factory on first use.
+     * Callers share the pending promise and then get the cached value.
+     * After a failure, subsequent calls throw the stored error synchronously.
+     *
+     * @category lib
+     * @example const value = await ref.ensure()
+     */
     public ensure(): RefReturn<T> {
         if (this.#state.state === "none") {
             this.#state = this.#update();
@@ -80,12 +113,22 @@ export class Ref<T> extends Dispatcher<{update: [RefState<RefValue<T>>]}> {
         return this.#state.value as RefReturn<T>;
     }
 
-    /** Replaces the slot with a value, Promise, or PromiseLike; tracks async settlement and ignores the old pending result. */
+    /**
+     * Replaces the cached value or promise without a call to the factory.
+     * An earlier promise cannot change the new state.
+     *
+     * @category lib
+     */
     public replace(value: T | RefValue<T>) {
         this.#state = this.#result(value);
     }
 
-    /** Installs an explicit result, or calls the factory again and tracks its synchronous result or async settlement. */
+    /**
+     * Calls the factory again to refresh the cache.
+     * If you supply a state, the method stores it directly.
+     *
+     * @category lib
+     */
     public update(ref?: RefResult<RefValue<T>>) {
         this.#state = ref ?? this.#update();
     }

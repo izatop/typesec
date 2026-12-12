@@ -1,8 +1,8 @@
 import type {ProjectIndex, SearchQuery, SymbolEntry} from "./interfaces.mjs";
 
 /**
- * Kind groups, so a caller can ask for "functions" or "types" without knowing how the
- * extractor labels a namespace member or an interface.
+ * Groups symbol kinds for search. A search for functions includes namespace members. A search for types
+ * includes interfaces.
  */
 const groups: Record<string, string[]> = {
     function: ["function", "member", "method"],
@@ -12,11 +12,13 @@ const groups: Record<string, string[]> = {
 };
 
 /**
- * Filters and ranks the index.
+ * Filters the index and ranks the results.
+ * Every keyword must match.
+ * An exact name has priority over a prefix.
+ * A prefix has priority over a match in the description.
+ * Without keywords, the function returns all entries that pass the filters.
  *
- * Every keyword has to match somewhere, and the strongest match wins: an exact name beats a
- * prefix, which beats a mention in the description. Without keywords the query degrades to a
- * plain listing of whatever the filters allow.
+ * @category tooling
  */
 export function search(index: ProjectIndex, query: SearchQuery): SymbolEntry[] {
     const keywords = (query.keywords ?? []).map((keyword) => keyword.toLowerCase()).filter(Boolean);
@@ -77,7 +79,12 @@ function score(symbol: SymbolEntry, keyword: string): number {
     return 0;
 }
 
-/** Finds the symbols a `show` argument names, by qualified name first and by bare name otherwise. */
+/**
+ * Finds symbols for `show`.
+ * The function checks the qualified name first and then the simple name.
+ *
+ * @category tooling
+ */
 export function lookup(index: ProjectIndex, name: string): SymbolEntry[] {
     const needle = name.toLowerCase();
     const exact = index.symbols.filter((symbol) => symbol.qualified.toLowerCase() === needle);

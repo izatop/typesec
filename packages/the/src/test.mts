@@ -1,9 +1,9 @@
 import type {Equal, Extends, HasNull, HasUndefined} from "./type.mjs";
 
 /**
- * Compile-time assertion that two types are identical.
+ * Checks at compile time if two types are identical.
+ * At runtime, the function returns the boolean argument.
  *
- * The check happens when the file typechecks; the returned boolean only carries it into a runtime expectation.
  * @category testing
  * @example expect(isXEqualToY<A, B>(true)).toBeTrue();
  */
@@ -12,7 +12,8 @@ export function isXEqualToY<X, Y>(equal: Equal<X, Y>): boolean {
 }
 
 /**
- * Compile-time assertion that `X` is assignable to `Y`.
+ * Checks at compile time if you can assign a value of type `X` to a variable of type `Y`.
+ *
  * @category testing
  * @example expect(isXExtendsOfY<A, B>(true)).toBeTrue();
  */
@@ -21,7 +22,8 @@ export function isXExtendsOfY<X, Y>(equal: Extends<X, Y>): boolean {
 }
 
 /**
- * Compile-time assertion that `X` admits `null`.
+ * Checks at compile time if `X` permits `null`.
+ *
  * @category testing
  */
 export function isXHasNull<X>(equals: HasNull<X>) {
@@ -29,7 +31,8 @@ export function isXHasNull<X>(equals: HasNull<X>) {
 }
 
 /**
- * Compile-time assertion that `X` admits `undefined`.
+ * Checks at compile time if `X` permits `undefined`.
+ *
  * @category testing
  */
 export function isXHasUndefined<X>(equals: HasUndefined<X>) {

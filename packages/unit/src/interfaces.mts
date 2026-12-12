@@ -4,7 +4,8 @@ import type {Fn, Fnify, Promisify} from "@typesec/the";
 import type {ProtoAbstract} from "./ProtoAbstract.mjs";
 
 /**
- * What a protocol receives to start: the directory to route from, and an optional readiness hook.
+ * The directory for route discovery and an optional callback that runs when the protocol is ready.
+ *
  * @category protocol
  */
 export type MainArgs = {
@@ -13,7 +14,8 @@ export type MainArgs = {
 };
 
 /**
- * A protocol class: constructible from a request, runnable, and able to validate its own response.
+ * A protocol class that accepts a request, runs the application and checks the response.
+ *
  * @category protocol
  */
 export type Proto<T extends ProtoAbstract<TIn>, TIn, TRet> = {
@@ -23,13 +25,15 @@ export type Proto<T extends ProtoAbstract<TIn>, TIn, TRet> = {
 };
 
 /**
- * How an application's context is produced: a value, a promise, or a function returning either.
+ * A context value, a promise or a function that returns either one.
+ *
  * @category protocol
  */
 export type ContextFactory<TContext> = Fnify<Promisify<TContext>>;
 
 /**
- * Metadata carried by an application and by each of its handles.
+ * The metadata for an application and its handlers.
+ *
  * @category protocol
  */
 export type Meta = {
@@ -40,12 +44,14 @@ export type Meta = {
 
 /**
  * A value with metadata attached.
+ *
  * @category protocol
  */
 export type WithMeta<T> = T & {meta: Meta};
 
 /**
- * What `context` takes to build an application: a protocol, a context factory, and metadata.
+ * The protocol, context factory and metadata for an application.
+ *
  * @category protocol
  */
 export type SetupOptions<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet> = Meta & {
@@ -54,7 +60,8 @@ export type SetupOptions<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet>
 };
 
 /**
- * What a handler receives: the raw request, the resolved context, and the protocol instance.
+ * The request, context and protocol instance for a handler.
+ *
  * @category protocol
  */
 export type HandleArgs<TContext, TProto extends ProtoAbstract<TIn>, TIn> = {
@@ -65,6 +72,7 @@ export type HandleArgs<TContext, TProto extends ProtoAbstract<TIn>, TIn> = {
 
 /**
  * A request handler for one entrypoint.
+ *
  * @category protocol
  */
 export type Handle<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet> = (
@@ -72,7 +80,9 @@ export type Handle<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet> = (
 ) => Promisify<TRet>;
 
 /**
- * The default export of an entrypoint file: a callable handle carrying its metadata and protocol.
+ * The default export of a route module.
+ * It contains the handler, metadata and protocol.
+ *
  * @category protocol
  */
 export type HandleEntry<TProto extends ProtoAbstract<TIn>, TIn, TRet> = WithMeta<Fn<[TIn], Promisify<TRet>>> & {
@@ -80,7 +90,8 @@ export type HandleEntry<TProto extends ProtoAbstract<TIn>, TIn, TRet> = WithMeta
 };
 
 /**
- * What an application factory takes to produce one entrypoint.
+ * The arguments that an application factory uses to create an entry point.
+ *
  * @category protocol
  */
 export type FactoryArgs<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet> = Meta & {
@@ -88,7 +99,8 @@ export type FactoryArgs<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet> 
 };
 
 /**
- * Turns a handler plus metadata into an entrypoint.
+ * Creates an entry point from a handler and metadata.
+ *
  * @category protocol
  */
 export type Factory<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet> = (
@@ -96,7 +108,9 @@ export type Factory<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet> = (
 ) => HandleEntry<TProto, TIn, TRet>;
 
 /**
- * The default export of an application file: a factory carrying its protocol and context.
+ * The default export of an application module.
+ * The factory includes the protocol and context.
+ *
  * @category protocol
  */
 export type Application<TContext, TProto extends ProtoAbstract<TIn>, TIn, TRet> = WithMeta<

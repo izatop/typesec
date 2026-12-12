@@ -6,7 +6,8 @@ import type {IClientProtocol, ProtocolRequest, ProtocolResponse} from "../interf
 import {ClientURLStore} from "./ClientURLStore.mjs";
 
 /**
- * A client transport over `fetch`, posting the query as JSON.
+ * Sends the query as JSON in an HTTP POST request with `fetch`.
+ *
  * @category rpc
  * @example client(domain, new ClientFetchProtocol("/rpc"))
  */
@@ -17,7 +18,12 @@ export class ClientFetchProtocol implements IClientProtocol {
         this.#url = is(url, "string") ? new ClientURLStore(url) : url;
     }
 
-    /** Posts the query and returns the response, turning a transport failure into a reason rather than a throw. */
+    /**
+     * Sends the query and returns the response.
+     * If the transport fails, the method returns the reason without an exception.
+     *
+     * @category rpc
+     */
     public async query(request: ProtocolRequest): Promise<ProtocolResponse> {
         const res = await fetch(this.#url.get(), {
             body: JSON.stringify(request.query),

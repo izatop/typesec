@@ -6,19 +6,38 @@ import type {Rec} from "@typesec/the/type";
 import {type TracerOptions} from "./interfaces.mjs";
 
 /**
- * Live tracer options, read from the environment at import.
+ * Reads the tracer options from the environment when the module loads.
+ * `TRACE` enables stack frames.
+ * The length of `VERBOSE` sets the output level.
+ * Without `VERBOSE`, the level is 2.
+ * In test mode, tracing stays off unless you set `TRACE_TESTS`.
  *
- * `TRACE` turns on stack frames, `VERBOSE` sets the level, and tracing is off under `NODE_ENV=test` unless `TRACE_TESTS` is set.
  * @category tracing
  */
 export const options: TracerOptions = {
-    /** Whether to print call-stack frames with each line. */
+    /**
+     * Controls the display of stack frames with each line.
+     *
+     * @category tracing
+     */
     trace: Boolean(process.env["TRACE"]),
-    /** Whether output is suppressed entirely. */
+    /**
+     * Indicates if all output is off.
+     *
+     * @category tracing
+     */
     disabled: process.env.NODE_ENV === "test" && !process.env["TRACE_TESTS"],
-    /** The highest level that still prints. */
+    /**
+     * The highest output level that the tracer shows.
+     *
+     * @category tracing
+     */
     verbose: process.env["VERBOSE"]?.length ?? 2,
-    /** Key-value tags attached to every line, such as pid and hostname. */
+    /**
+     * The tags on each line, for example the process identifier and host name.
+     *
+     * @category tracing
+     */
     tags: getTags(),
 };
 

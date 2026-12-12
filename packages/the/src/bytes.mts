@@ -1,12 +1,15 @@
 import type {KeyOf, Rec} from "./type.mjs";
 
 /**
- * A binary size unit, each step 1024 times the previous one.
+ * A unit for binary size.
+ * Each unit is 1024 times the size of the preceding unit.
+ *
  * @category bytes
  */
 export type ByteUnit = "b" | "Kb" | "Mb" | "Gb" | "Tb" | "Pb";
 /**
  * The byte count of every unit.
+ *
  * @category bytes
  */
 export type ByteGrade = Rec<ByteUnit, number>;
@@ -22,6 +25,7 @@ const byteGrade: ByteGrade = {
 
 /**
  * The number of bytes in `amount` units.
+ *
  * @category bytes
  * @example bytes.size("Mb", 8) // 8388608
  */
@@ -30,7 +34,9 @@ function size<G extends KeyOf<ByteGrade, string>>(to: G, amount = 1) {
 }
 
 /**
- * Binary size arithmetic.
+ * Converts binary units from bytes to petabytes into a number of bytes.
+ * Each unit uses a power of 1024.
+ *
  * @category bytes
  */
 export const bytes = {

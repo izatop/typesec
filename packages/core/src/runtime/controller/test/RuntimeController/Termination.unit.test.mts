@@ -6,9 +6,9 @@ import {type Fixture, fixture, prelude} from "../../../test/fixture.mjs";
 const ended = async (app: Fixture) => ({...(await app.exited), events: app.events()});
 
 /**
- * An entry whose generation 0 has a cleanup that waits for the shutdown of whichever generation is current last, so it
- * is still pending when the signal arrives, and then runs `ending`; later generations defer `cleanup <n>`. Every
- * generation prints `ready <n>`.
+ * Generation 0 waits for the current generation to receive the shutdown signal before it runs `ending`.
+ * Each later generation prints `cleanup <n>` during shutdown.
+ * Each generation prints `ready <n>` at startup.
  */
 const retired = (ending: string) => `${prelude}
     if (generation === 0) {

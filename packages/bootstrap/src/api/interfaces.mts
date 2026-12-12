@@ -1,5 +1,8 @@
 /**
- * What a symbol is. `member` is an entry of a namespace object, `method` one of a class.
+ * The kind of symbol in the index.
+ * A namespace entry has the kind `member`.
+ * A class method has the kind `method`.
+ *
  * @category tooling
  */
 export type SymbolKind =
@@ -15,7 +18,8 @@ export type SymbolKind =
     | "module";
 
 /**
- * Metadata read from a symbol's JSDoc block.
+ * The metadata from the JSDoc comment for a symbol.
+ *
  * @category tooling
  */
 export type SymbolDoc = {
@@ -27,15 +31,16 @@ export type SymbolDoc = {
 };
 
 /**
- * One entry of the index: what the symbol is, where it lives, and how to import it.
+ * The name, kind, source location and import path of a symbol.
+ *
  * @category tooling
  */
 export type SymbolEntry = SymbolDoc & {
-    /** Stable identity: `<import or package>#<qualified>`. */
+    /** A stable identifier in the format `<import or package>#<qualified>`. */
     id: string;
     /** Own name, without the namespace or class prefix. */
     name: string;
-    /** Name as written at a call site: `array.uniq`, `Router.use`. */
+    /** The name that the caller uses, for example `array.uniq` or `Router.use`. */
     qualified: string;
     kind: SymbolKind;
     package: string;
@@ -44,12 +49,13 @@ export type SymbolEntry = SymbolDoc & {
     /** Path relative to the project root. */
     file: string;
     line: number;
-    /** Declaration head; overloads are joined by a newline. */
+    /** The declaration signature. A line break separates each overload. */
     signature: string;
 };
 
 /**
- * One package: its entry points, dependencies and documentation coverage.
+ * The entry points, dependencies and documentation coverage of one package.
+ *
  * @category tooling
  */
 export type PackageEntry = {
@@ -63,7 +69,8 @@ export type PackageEntry = {
 };
 
 /**
- * The whole public API of a project, ready to search.
+ * The API index for all packages in a project.
+ *
  * @category tooling
  */
 export type ProjectIndex = {
@@ -73,7 +80,9 @@ export type ProjectIndex = {
 };
 
 /**
- * What to look for: keywords that all have to match, plus filters.
+ * The keywords and filters for a search.
+ * Each result must match all keywords.
+ *
  * @category tooling
  */
 export type SearchQuery = {

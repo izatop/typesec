@@ -3,6 +3,7 @@ import type {Domain, IClientProtocol} from "./interfaces.mjs";
 
 /**
  * Builds a typed caller for a domain over the given transport.
+ *
  * @category rpc
  * @example client(TestDomain, new ClientFetchProtocol("/rpc"))
  */

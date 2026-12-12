@@ -10,9 +10,10 @@ import {ClientLazyQuery} from "./ClientLazyQuery.mjs";
 import {Contract} from "./Contract.mjs";
 
 /**
- * The caller side of a domain, typed by the same contracts the backend implements.
+ * Uses the same contracts as the backend.
+ * The client encodes the query with the input schemas and sends it through the protocol.
+ * It decodes the response with the output schemas.
  *
- * Encodes a query with the domain's input schemas, sends it over the protocol, and decodes the response with the output schemas.
  * @category rpc
  */
 export class Client<TDomain extends Domain<string, Rec<string, unknown>>> {
@@ -24,7 +25,12 @@ export class Client<TDomain extends Domain<string, Rec<string, unknown>>> {
         this.#protocol = protocol;
     }
 
-    /** Sends a query and returns the decoded result, throwing `ClientError` when the server reports a failure. */
+    /**
+     * Sends a query and returns the decoded result.
+     * If the server reports a failure, the method throws `ClientError`.
+     *
+     * @category rpc
+     */
     public async query<Q extends ClientQuery<Domain.Infer<TDomain>>>(
         query: Q,
     ): Promise<ClientResult<Domain.Infer<TDomain>, Q>> {
@@ -39,7 +45,11 @@ export class Client<TDomain extends Domain<string, Rec<string, unknown>>> {
         return this.#decode(this.#domain.root, response.data) as ClientResult<Domain.Infer<TDomain>, Q>;
     }
 
-    /** Prepares a query without sending it. */
+    /**
+     * Prepares a query without sending it.
+     *
+     * @category rpc
+     */
     public lazy<Q extends ClientQuery<Domain.Infer<TDomain>>>(query: Q): ClientLazyQuery<TDomain, Q> {
         return new ClientLazyQuery(this, query);
     }

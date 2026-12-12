@@ -12,12 +12,15 @@ import type {ProcedureHandler} from "./interfaces.mjs";
 
 /**
  * Middleware that turns one context into the next.
+ *
  * @category rpc
  */
 export type UseContextFn<TContext, TNextContext> = (context: TContext) => Promisify<TNextContext>;
 
 /**
- * Builds procedures over one context type; the overload chosen depends on what the handler returns.
+ * Creates procedures with one context type.
+ * The return type of the handler determines the overload.
+ *
  * @category rpc
  */
 export type ContextualProcedure<TContext> = {
@@ -68,6 +71,7 @@ function producer(
 
 /**
  * Starts a procedure builder over a new context.
+ *
  * @category rpc
  */
 export type Use<TContext> = {
@@ -76,7 +80,8 @@ export type Use<TContext> = {
 };
 
 /**
- * The context controls a procedure builder carries.
+ * The context options for a procedure builder.
+ *
  * @category rpc
  */
 export type ProcedureProducerParams<TContext> = {
@@ -89,6 +94,7 @@ export type ProcedureProducerParams<TContext> = {
 
 /**
  * A procedure builder bound to a context type.
+ *
  * @category rpc
  */
 export type ProcedureProducer<TContext> = ContextualProcedure<TContext> & ProcedureProducerParams<TContext>;
@@ -116,9 +122,14 @@ function use<TContext, TNextContext>(
 const procedure = use();
 
 /**
- * Builds a procedure from a contract and its handler.
+ * Creates a procedure from a contract and a handler.
+ * A direct result selects a synchronous procedure.
+ * A promise selects an asynchronous procedure.
+ * An asynchronous generator selects a subscription.
  *
- * The handler's return type picks the kind: a value gives a synchronous procedure, a promise an async one, and an async generator a subscription. Called without a handler it returns a factory, so `use` can add context middleware first.
+ * If you omit the handler, the function returns a factory.
+ * Use `use` to add context middleware before you supply the handler.
+ *
  * @category rpc
  * @example procedure(StringCountContract, ({input}) => input.length)
  */

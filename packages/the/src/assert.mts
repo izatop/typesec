@@ -2,44 +2,53 @@ import {AssertionException, ValidationException} from "./errors.mjs";
 import {defnify} from "./fn.mjs";
 
 /**
- * The exception `assert` throws for a string reason, re-exported for callers that catch it.
+ * The exception that `assert` throws if you supply a message.
+ *
  * @category assert
  */
 export {AssertionException};
 
 /**
  * Compatibility alias for `AssertionException`.
- * @deprecated Use `AssertionException`; its name is `AssertionException`.
+ *
+ * @deprecated Use `AssertionException`.
  * @category assert
  */
 export const AssertionError = AssertionException;
 
 /**
  * Compatibility alias for `AssertionException`.
- * @deprecated Use `AssertionException`; its name is `AssertionException`.
+ *
+ * @deprecated Use `AssertionException`.
  * @category assert
  */
 export type AssertionError = AssertionException;
 
 /**
- * A failure message, a concrete exception, or a factory evaluated only when an assertion fails.
+ * A message, an error or a function that supplies an error only if the check fails.
+ *
  * @category assert
  */
 export type AssertionReason = string | Error | (() => Error);
 
 /**
- * A truthiness assertion with a validation variant; both narrow the checked value.
+ * The type of `assert` and its `validate` method.
+ * Both checks narrow the input type.
+ *
  * @category assert
  */
 export type Assert = {
     (value: unknown, reason: AssertionReason): asserts value;
-    /** Throws ValidationException for a string reason, preserving explicit exceptions and factories. */
+    /** Throws `ValidationException` for a message. You can also supply an error or a factory. */
     validate(value: unknown, reason: AssertionReason): asserts value;
 };
 
 /**
- * Narrows a truthy value or throws AssertionException for a message, preserving explicit exceptions.
- * Factories run once on failure; assert.validate uses ValidationException for string reasons.
+ * Narrows the input type if the value converts to `true`.
+ * On failure, a message causes `AssertionException` for `assert` or `ValidationException` for `assert.validate`.
+ * Both functions keep the error that you supply.
+ * An error factory runs once and only on failure.
+ *
  * @category assert
  * @example assert(connection, "Connection must be initialized");
  */
@@ -54,7 +63,7 @@ export const assert: Assert = Object.assign(
         throw typeof failure === "string" ? new AssertionException(failure) : failure;
     },
     {
-        /** Narrows valid input, preserving explicit exceptions and evaluating factories only on failure. */
+        /** Narrows the input type. Only a failed check calls the error factory. */
         validate(value: unknown, reason: AssertionReason): asserts value {
             if (value) {
                 return;

@@ -1,10 +1,10 @@
 type Line = {mark: " " | "-" | "+"; text: string};
 
 /**
- * Line diff of two texts in unified form, with `---`/`+++` headers and three lines of context.
+ * Compares two configuration files.
+ * The unified diff includes `---` and `+++` headers and three lines of context.
+ * Use small inputs because the comparison table grows with the product of the two line counts.
  *
- * Meant for configuration files a person reviews before replacing one; the longest-common-
- * subsequence table is quadratic, which is fine at that size.
  * @category tooling
  */
 export function unifiedDiff(before: string, after: string, labels: [string, string]): string {

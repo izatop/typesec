@@ -6,18 +6,21 @@ import type {Router, ServeInput} from "../index.mjs";
 
 /**
  * The HTTP methods a route may answer.
+ *
  * @category http
  */
 export type Method = "GET" | "POST" | "PATCH" | "DELETE" | "OPTIONS" | "HEAD" | "PUT";
 
 /**
  * Turns an error raised inside a route into a response.
+ *
  * @category http
  */
 export type RestOnError = (reason: unknown) => Response;
 
 /**
- * What `route` takes: the application, its metadata, and an optional error handler.
+ * The application, route metadata and optional error handler for `route`.
+ *
  * @category http
  */
 export type RouteArgs<TContext, TProto extends ProtoAbstract<ServeInput> = ProtoAbstract<ServeInput>> = Meta & {
@@ -26,19 +29,25 @@ export type RouteArgs<TContext, TProto extends ProtoAbstract<ServeInput> = Proto
 };
 
 /**
- * The default response value of a route, rendered through `toString` unless a schema is set with `as`.
+ * The default response type for a route.
+ * The router uses `toString` unless you specify a schema with `as`.
+ *
  * @category http
  */
 export type RestResponse = {toString(): string};
 
 /**
- * Named transforms a route exposes on its protocol, each turning the request into a parsed value.
+ * The named transforms for a route.
+ * Each transform converts the request to a value for the handler.
+ *
  * @category http
  */
 export type RestTransforms = Rec<string, Fn<[ServeInput], any>>;
 
 /**
- * What `rest` takes: the application and an optional error handler, with metadata supplied per route.
+ * The application and optional error handler for `rest`.
+ * Each route supplies its own metadata.
+ *
  * @category http
  */
 export type RestArgs<TContext, TProto extends ProtoAbstract<ServeInput> = ProtoAbstract<ServeInput>> = {
@@ -47,18 +56,21 @@ export type RestArgs<TContext, TProto extends ProtoAbstract<ServeInput> = ProtoA
 };
 
 /**
- * A prepared route builder awaiting only its metadata.
+ * A route builder that needs only the route metadata.
+ *
  * @category http
  */
 export type RestHandle<TContext> = (meta: Meta) => Router<TContext, {}, RestResponse>;
 
 /**
  * A synchronous request transform validated by a schema.
+ *
  * @category http
  */
 export type UseTransform<S extends ZodType> = Fn<[ServeInput], z.output<S>>;
 /**
  * An asynchronous request transform validated by a schema.
+ *
  * @category http
  */
 export type UseTransformAsync<S extends ZodType> = Fn<[ServeInput], Promise<z.output<S>>>;

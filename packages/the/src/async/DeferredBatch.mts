@@ -3,8 +3,9 @@ import type {Promisify} from "../type.mjs";
 type PendingBatch<T> = {items: T[]; completion: PromiseWithResolvers<void>};
 
 /**
- * Collects items for deferred cleanup and runs one batch at a time in enqueue order.
- * Items added during cleanup join the next batch, even if the active batch fails.
+ * Collects items for deferred cleanup.
+ * Each batch keeps the input order.
+ * Items that arrive during cleanup go to the next batch, even if cleanup fails.
  *
  * @category async
  * @example const files = new DeferredBatch<string>((paths) => removeFiles(paths));
@@ -19,8 +20,11 @@ export class DeferredBatch<T> {
     }
 
     /**
-     * Schedules an item for a later timer turn. The returned promise settles with its batch's cleanup.
-     * A cleanup callback may enqueue more items, but awaiting them inside that callback would deadlock.
+     * Adds an item to a batch for later cleanup.
+     * The returned promise has the outcome of that batch.
+     * A cleanup callback can add more items.
+     * Do not wait for the next batch inside the callback.
+     * The next batch cannot start until the callback finishes.
      *
      * @category async
      */

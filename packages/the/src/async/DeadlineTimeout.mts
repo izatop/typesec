@@ -1,7 +1,8 @@
 import {ApplicationException} from "@typesec/the";
 
 /**
- * Limits how long a caller waits for asynchronous work. Pending work continues after the deadline.
+ * Limits the wait for asynchronous work.
+ * Pending work continues after the deadline.
  *
  * @category runtime
  */
@@ -14,9 +15,9 @@ export class DeadlineTimeout {
     }
 
     /**
-     * Forwards the input promise's value or rejection. If the timeout expires first, rejects with `reason`.
-     * Awaiting the race inside `try` ensures that `finally` clears the timer only after the race settles.
-     * If the input settles first, the pending deadline promise can then be garbage-collected.
+     * Returns the result of the input promise or passes its rejection to the caller.
+     * If the deadline expires first, the method rejects with `reason`.
+     * The method clears the timer after the race ends.
      *
      * @category runtime
      * @example await new DeadlineTimeout(5000).race(release())
@@ -36,8 +37,8 @@ export class DeadlineTimeout {
     }
 
     /**
-     * Returns settlement results in input order, including individual rejections.
-     * If the shared deadline expires while any input is pending, rejects the batch with `reason`.
+     * Returns each result or rejection in input order.
+     * If any promise is pending at the deadline, the method rejects the batch with `reason`.
      *
      * @category runtime
      * @example await new DeadlineTimeout(5000).allSettled([closeServer(), closeDatabase()])

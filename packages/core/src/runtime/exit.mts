@@ -6,10 +6,11 @@ import {store} from "./controller/hmr.mjs";
 const reasons: Rec = {0: "Graceful exit", 1: "Unknown error"};
 
 /**
- * Schedules process shutdown on the next tick, tracing the code and reason.
+ * Schedules process exit for the next tick and records the code and reason.
+ * If a hot reload starts a new generation first, the runtime cancels a successful exit from the previous
+ * generation.
+ * Other exit codes still end the process.
  *
- * A successful exit scheduled by a running generation is dropped when a hot reload publishes a new one before it fires,
- * leaving the process to that generation; any other code still ends it.
  * @category runtime
  */
 export function exit(code: number = 0, reason: unknown = null): Timer {

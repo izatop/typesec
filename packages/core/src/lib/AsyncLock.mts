@@ -1,20 +1,28 @@
 /**
- * Runs at most one operation per key at a time.
+ * Runs one operation at a time for each key.
+ * Callers with the same key share the pending promise.
  *
- * A second caller with the same key joins the promise already in flight instead of starting its own.
  * @category async
  */
 export class AsyncLock {
     private static readonly map = new WeakMap<WeakKey, Promise<unknown>>();
 
-    /** Runs the factory under the key, or returns the operation already running for it. */
+    /**
+     * Starts the factory for a key or returns the pending operation for that key.
+     *
+     * @category async
+     */
     public static acquire<T>(key: WeakKey, factory: (release: () => void) => Promise<T>): Promise<T> {
         return this.map.getOrInsertComputed(key, () =>
             factory(() => this.release(key)).finally(() => this.release(key)),
         ) as Promise<T>;
     }
 
-    /** Whether an operation is currently held for the key. */
+    /**
+     * Checks if an operation is in progress for the key.
+     *
+     * @category async
+     */
     public static has(key: WeakKey) {
         return this.map.has(key);
     }

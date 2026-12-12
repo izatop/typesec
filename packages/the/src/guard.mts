@@ -1,9 +1,11 @@
 import type {Guard} from "./type.mjs";
 
 /**
- * Turns a boolean predicate into a type guard for `T`.
+ * Converts a boolean predicate to a type guard for `T`.
+ * The predicate must check all requirements of `T`.
+ *
  * @category guard
- * @example const isUser = guard.make<User>((v) => typeof v === "object");
+ * @example const isString = guard.make<string>((value) => typeof value === "string");
  */
 export function make<T>(validator: (value: unknown) => boolean): Guard<T> {
     return (value): value is T => validator(value);
@@ -11,6 +13,7 @@ export function make<T>(validator: (value: unknown) => boolean): Guard<T> {
 
 /**
  * Type guard construction.
+ *
  * @category guard
  */
 export const guard = {

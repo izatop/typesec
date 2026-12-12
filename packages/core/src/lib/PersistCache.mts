@@ -3,16 +3,20 @@ import type {Fn} from "@typesec/the";
 import {Ref, type RefReturn} from "./Ref.mjs";
 
 /**
- * A synchronous, Promise, or PromiseLike updater called on first use and on every refresh; T is its return type.
+ * Supplies a value or a promise on first use and on each refresh.
+ * `T` is the return type.
+ *
  * @category cache
  */
 export type CacheUpdater<T> = Fn<[], T>;
 
 /**
- * A lazy cache accepting synchronous, Promise, or PromiseLike updaters; T is the updater's return type.
+ * Stores the result of an updater.
+ * The updater can return a value, a promise or a thenable.
+ * Concurrent calls to `ensure` share one pending promise.
+ * If the updater fails, the cache stores the error.
+ * Use `listen` to refresh the cache from an asynchronous iterator.
  *
- * ensure returns a synchronous value or a shared pending Promise, then the resolved value on later calls.
- * listen refreshes on each item from an async iterator. Updater failures are cached and thrown by ensure.
  * @category cache
  * @example PersistCache.create(() => 42).ensure()
  * @example await PersistCache.create(async () => 42).ensure()
@@ -20,29 +24,51 @@ export type CacheUpdater<T> = Fn<[], T>;
 export class PersistCache<T> {
     readonly #ref: Ref<T>;
 
-    /** Creates an empty cache with a synchronous or asynchronous updater; does not call it yet. */
+    /** Creates an empty cache. The first request calls the synchronous or asynchronous updater. */
     constructor(updater: CacheUpdater<T>) {
         this.#ref = new Ref(updater);
     }
 
-    /** Creates a cache, inferring T from the synchronous, Promise, or PromiseLike updater result. */
+    /**
+     * Creates a cache.
+     * TypeScript infers `T` from the return type of the updater.
+     *
+     * @category cache
+     */
     public static create<T>(updater: CacheUpdater<T>): PersistCache<T> {
         return new this(updater);
     }
 
-    /** Whether a value or pending Promise is cached; false before first use or after an updater failure. */
+    /**
+     * Indicates if the cache contains a value or a pending promise.
+     * An empty cache or an error gives `false`.
+     *
+     * @category cache
+     */
     public isPersisted(): boolean {
         return this.#ref.persisted;
     }
 
-    /** Starts a refresh on each iterator item without awaiting the updater; async failures are cached for ensure to throw. */
+    /**
+     * Starts a refresh for each item from the iterator.
+     * The method does not wait for the updater.
+     * If the updater fails, `ensure` throws the stored error.
+     *
+     * @category cache
+     */
     public async listen(iterator: AsyncIteratorObject<unknown>) {
         for await (const _ of iterator) {
             this.#ref.update();
         }
     }
 
-    /** Calls the updater on first use; returns the shared pending Promise or ready value, and throws a cached error synchronously. */
+    /**
+     * Calls the updater on first use.
+     * Returns the pending promise or the stored value.
+     * If the cache contains an error, the method throws it synchronously.
+     *
+     * @category cache
+     */
     public ensure(): RefReturn<T> {
         return this.#ref.ensure();
     }

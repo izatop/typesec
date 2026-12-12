@@ -1,6 +1,7 @@
 /**
- * Base exception for framework and application failures on both client and server.
- * Subclasses without a specific transport mapping use the generic failure fallback.
+ * The base class for application and framework errors on the client and server.
+ * The transport uses its default error response for subclasses without a specific mapping.
+ *
  * @category exception
  */
 export class ApplicationException extends Error {
@@ -13,23 +14,31 @@ export class ApplicationException extends Error {
 }
 
 /**
- * Raised when input does not satisfy an application's validation rules.
+ * An exception for input that fails application validation.
+ *
  * @category exception
  */
 export class ValidationException extends ApplicationException {}
 
 /**
- * Raised when a requested resource does not exist, without prescribing an HTTP or RPC status.
- * Missing required configuration is an application failure, not necessarily a missing requested resource.
+ * An exception for a requested resource that does not exist.
+ * The exception does not specify an HTTP or RPC status.
+ * For a required configuration value that is absent, use an application error.
+ *
  * @category exception
  */
 export class NotFoundException extends ApplicationException {}
 
 /**
- * Raised when an internal invariant does not hold.
+ * An exception for a failed internal check.
+ *
  * @category exception
  */
 export class AssertionException extends ApplicationException {
-    /** Stable code retained for assertion handlers. */
+    /**
+     * Stable error code `ERR_ASSERTION` for identifying assertion failures.
+     *
+     * @category exception
+     */
     public readonly code = "ERR_ASSERTION";
 }

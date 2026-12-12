@@ -2,7 +2,9 @@ import {assert, type Fn} from "@typesec/the";
 import {async} from "@typesec/the/async";
 
 /**
- * A pending Promise, a resolved value, or a cached factory error; T is the resolved value type.
+ * The state of a factory result.
+ * It contains a pending promise, a value of type `T` or an error.
+ *
  * @category lib
  */
 export type RefResult<T> =
@@ -11,49 +13,75 @@ export type RefResult<T> =
     | {state: "error"; error: unknown};
 
 /**
- * The slot state, including none before the factory is first called.
+ * The state of the reference.
+ * The initial state is `none`.
+ *
  * @category lib
  */
 export type RefState<T> = RefResult<T> | {state: "none"};
 
 /**
- * Unwraps a Promise or PromiseLike factory result to its resolved value type; synchronous types stay unchanged.
+ * Extracts the value type from `Promise` or `PromiseLike`.
+ * Other types stay unchanged.
+ *
  * @category lib
  */
 export type RefValue<T> = T extends PromiseLike<infer R> ? R : T;
 
 /**
- * The ensure result: T for a synchronous factory, or R | Promise<R> for a Promise or PromiseLike factory.
+ * The return type of `ensure`.
+ * A synchronous factory gives `T`.
+ * For an asynchronous factory, the result is `R | Promise<R>`.
+ *
  * @category lib
  */
 export type RefReturn<T> = T extends PromiseLike<infer R> ? R | Promise<R> : T;
 
 /**
- * A lazy slot accepting synchronous, Promise, or PromiseLike factories; T is the factory's return type.
+ * Stores a value from a factory on first use.
+ * Concurrent calls to `ensure` share the pending promise.
+ * The reference stores the result or the error until `update` or `replace` changes it.
  *
- * ensure returns a synchronous value or the shared pending Promise. Resolution stores the value;
- * rejection stores the error, which subsequent ensure calls throw until update or replace changes the slot.
  * @category lib
  * @example new Ref(() => 42).ensure()
  * @example await new Ref(async () => 42).ensure()
  */
 export class Ref<T> {
-    /** The held value, pending computation, or error; initially empty. */
+    /**
+     * The current state of the reference.
+     * The reference is initially empty.
+     *
+     * @category lib
+     */
     ref: RefState<RefValue<T>> = {state: "none"};
 
     readonly #factory: Fn<[], T>;
 
-    /** Creates an empty slot with a synchronous, Promise, or PromiseLike factory; does not call it yet. */
+    /**
+     * Creates an empty reference. The first request calls the factory, which can return a value, a promise or
+     * a thenable.
+     */
     constructor(factory: Fn<[], T>) {
         this.#factory = factory;
     }
 
-    /** Whether a value or pending Promise is held; false for none and error. */
+    /**
+     * Indicates if the reference contains a value or a pending promise.
+     * The states `none` and `error` give `false`.
+     *
+     * @category lib
+     */
     public get persisted(): boolean {
         return this.ref.state === "persisted" || this.ref.state === "pending";
     }
 
-    /** Runs the factory on first use; returns the shared Promise while pending, the value when ready, or throws the cached error. */
+    /**
+     * Calls the factory on first use.
+     * Subsequent calls return the pending promise or the stored value.
+     * If the factory fails, the method throws the stored error.
+     *
+     * @category lib
+     */
     public ensure(): RefReturn<T> {
         if (this.ref.state === "none") {
             this.ref = this.#update();
@@ -68,12 +96,22 @@ export class Ref<T> {
         return this.ref.value as RefReturn<T>;
     }
 
-    /** Replaces the slot with a value, Promise, or PromiseLike; tracks async settlement and ignores the old pending result. */
+    /**
+     * Replaces the value or promise.
+     * The result of an earlier promise cannot change the new state.
+     *
+     * @category lib
+     */
     public replace(value: T | RefValue<T>) {
         this.ref = this.#result(value);
     }
 
-    /** Installs an explicit result, or calls the factory again and tracks its synchronous result or async settlement. */
+    /**
+     * Stores the specified state.
+     * If you omit the state, the method calls the factory again.
+     *
+     * @category lib
+     */
     public update(ref?: RefResult<RefValue<T>>) {
         this.ref = ref ?? this.#update();
     }

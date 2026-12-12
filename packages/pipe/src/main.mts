@@ -28,9 +28,9 @@ type IssueResult<TOutput> = TOutput extends PromiseLike<infer TValue> ? Promise<
 type MapState<TMap> = TMap extends Transitions<infer TState, any> ? TState : never;
 type MapDefinition<TMap> = TMap extends Transitions<any, infer TDefinition> ? TDefinition : never;
 /**
- * Written as a plain two-parameter signature rather than `Step<..., TContext>`: a conditional type
- * stays deferred while `TContext` is still being inferred, which would cost `TOutput` its literal
- * types. A handler that ignores the context simply declares one parameter.
+ * The explicit parameters let TypeScript infer literal types for `TOutput` before it knows `TContext`. A
+ * conditional `Step` type would delay this inference. A handler that does not need the context can declare
+ * only the input.
  */
 type MapMatchHandlers<TMap, TOutput, TContext = void> = {
     [TKey in Extract<keyof MapDefinition<TMap>, string>]: (
@@ -40,11 +40,10 @@ type MapMatchHandlers<TMap, TOutput, TContext = void> = {
 };
 
 /**
- * Starts a pipeline.
+ * Creates a pipeline for typed input.
+ * To accept unknown input through `parse`, start with `schema`.
+ * If the steps need shared dependencies, use `context`.
  *
- * Given `schema(...)` it also exposes `parse` for unknown input; given a step, or
- * nothing at all, it starts from a known type. Use `context` instead when the steps need
- * dependencies the value flow should not carry.
  * @category pipeline
  * @example pipeline(schema(z.string())).pipe((value) => value.length)
  * @see context
@@ -57,14 +56,15 @@ export function pipeline(step: Step<any, any> = (value) => value): PipelineContr
 }
 
 /**
- * Starts pipelines that hand every step a context as its second argument.
+ * Supplies a context as the second argument of each pipeline step.
+ * Use a fixed value for shared dependencies such as a service or a clock.
+ * For a separate context per request, supply a factory.
+ * The pipeline calls the factory once for each `run` or `parse`.
  *
- * The context carries what a step needs but the value flow should not: a repository, a service, a
- * clock, a tenant, a snapshot taken when the run started. A plain value is fixed when the
- * context is declared; a factory is called again on every `run` or `parse`, which is what a
- * per-request context needs. The result is used like `pipeline` itself, either by calling it or
- * through `pipe`, and one context serves the whole pipeline, including the callbacks given to
- * `match`, `transform`, `refine` and `issue`.
+ * Call the result directly or use its `pipe` method.
+ * All steps in one run share the context.
+ * This includes callbacks in `match`, `transform`, `refine` and `issue`.
+ *
  * @category pipeline
  * @example const withStore = context(() => store.snapshot());
  * @example withStore(schema(Command)).pipe((command, store) => store.load(command.id))
@@ -78,11 +78,11 @@ export function context<TContext>(source: ContextSource<TContext>): ContextualPi
 }
 
 /**
- * Changes a value and validates the result in one step, so the new shape is checked where it is made.
+ * Changes a value and checks the result in one step.
+ * The synchronous function that changes the value receives the context as its second argument.
+ * The validator, `schema` or `trust`, receives only the result.
+ * Put asynchronous work in a separate step.
  *
- * The mutator receives the pipeline context as its second argument; the validator is a `schema` or a
- * `trust`, so it takes the value alone. A mutator is synchronous: it turns one value into another and
- * nothing else, and work that has to await belongs in its own step.
  * @category pipeline
  * @example transform(schema(NameSchema), (user) => user.name.trim())
  * @see trust
@@ -98,6 +98,7 @@ export function transform<TInput, TNext, TOut, TContext = void>(
 
 /**
  * Turns a Zod schema into a validating first stage.
+ *
  * @category pipeline
  */
 export function schema<TOutput, TInput = unknown>(schema: z.ZodType<TOutput, TInput>): ParserStep<TInput, TOutput> {
@@ -105,9 +106,9 @@ export function schema<TOutput, TInput = unknown>(schema: z.ZodType<TOutput, TIn
 }
 
 /**
- * Asserts a type without checking it, for a `transform` whose result needs no validation.
+ * Specifies the result type of a transformation without a runtime check.
+ * Use this function only if you know that the result has the required type.
  *
- * Nothing is verified at runtime, so use it only where the value is already known to hold.
  * @category pipeline
  * @example transform(trust<Label>(), (payment) => `#${payment.id}`)
  * @see transform
@@ -117,11 +118,14 @@ export function trust<T>(): Step<T, T> {
 }
 
 /**
- * Narrows a value without changing it, by object pattern, type predicate, or state graph.
+ * Narrows the input type without changes to the value.
+ * Use an object pattern, a type predicate or a state graph.
+ * A predicate can receive the context as its second argument.
  *
- * With a `Transitions` and no key it validates a `{from, to}` change; with a key it
- * narrows one value to that named state. A predicate may take the pipeline context as a second
- * argument, which lets a check depend on a tenant or a limit. A failure throws `RefinementError`.
+ * With `Transitions` alone, the function checks a change from one state to another in `{from, to}`.
+ * With a state key, it checks one value against that state.
+ * A failed refinement throws `RefinementError`.
+ *
  * @category pipeline
  * @example pipeline<Operation>().pipe(refine({kind: "avg"}))
  * @see RefinementError
@@ -193,9 +197,10 @@ export function refine(
 }
 
 /**
- * Builds a state machine from a schema and its state definitions, inferring the state type from the schema.
+ * Creates a state machine from a schema and state definitions.
+ * TypeScript infers the state type from the schema.
+ * The machine identifies states and checks transitions without changes to the input.
  *
- * The result validates transitions and resolves which state a value is in; it never changes the value.
  * @category state
  * @example transitions(PaymentSchema, {created: {name: "Created", when: {status: "created"}, to: ["paid"]}})
  * @see match
@@ -211,10 +216,11 @@ export function transitions<
 }
 
 /**
- * Resolves the current state and runs the one handler for it.
+ * Selects the handler for the current state.
+ * Supply a handler for each state.
+ * Only the selected handler runs.
+ * It receives the value for that state and the pipeline context.
  *
- * Handlers cover every state in the state machine and each receives its narrowed type, plus the
- * pipeline context as a second argument. Only the selected handler runs.
  * @category state
  * @example match(payments, {created: (payment, ctx) => ctx.provider.start(payment), paid: settle})
  * @see transitions
@@ -243,11 +249,13 @@ export function match(
 }
 
 /**
- * Replaces the error a step raises, keeping its input and output types.
+ * Replaces the error from a step and keeps the input and output types.
+ * The step and the error factory both receive the pipeline context.
+ * The error message can include a request identifier from that context.
  *
- * Both the wrapped step and the error factory receive the pipeline context, which is the only way an
- * error message can name something the context knows, such as a request id. A step that reads the
- * context has to annotate both of its parameters, because `issue` is built before `pipe` types it.
+ * If the step uses the context, specify the types of both parameters.
+ * TypeScript checks `issue` before `pipe` can infer these types.
+ *
  * @category pipeline
  * @example issue(schema(IdSchema), "Bad payment id")
  * @see context

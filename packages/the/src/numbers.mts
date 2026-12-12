@@ -1,9 +1,10 @@
 import {fn} from "./fn.mjs";
 
 /**
- * Whether the value is a number, excluding `NaN`.
+ * Checks for a number other than `NaN`.
+ * The check includes both infinities.
+ * To exclude infinities, use `isFinite`.
  *
- * `Infinity` passes: this is the low-level check. Use `isFinite` when infinities are not acceptable.
  * @category number
  */
 function is(value: unknown): value is number {
@@ -11,7 +12,9 @@ function is(value: unknown): value is number {
 }
 
 /**
- * Whether the value is a number that is neither `NaN` nor an infinity.
+ * Checks for a finite number.
+ * The check excludes `NaN` and both infinities.
+ *
  * @category number
  */
 function isFinite(value: unknown): value is number {
@@ -19,7 +22,9 @@ function isFinite(value: unknown): value is number {
 }
 
 /**
- * Whether `typeof value` is `number`, `NaN` included.
+ * Checks if `typeof value` is `number`.
+ * The check includes `NaN`.
+ *
  * @category number
  */
 function isUnsafe(value: unknown): value is number {
@@ -27,7 +32,8 @@ function isUnsafe(value: unknown): value is number {
 }
 
 /**
- * Whether the value is a safe integer.
+ * Checks if the value is a safe integer.
+ *
  * @category number
  */
 function isInt(value: unknown): value is number {
@@ -35,7 +41,8 @@ function isInt(value: unknown): value is number {
 }
 
 /**
- * Whether the value is a number greater than `n`.
+ * Checks if the value is a number greater than `n`.
+ *
  * @category number
  */
 function gt(value: unknown, n: number): value is number {
@@ -43,7 +50,8 @@ function gt(value: unknown, n: number): value is number {
 }
 
 /**
- * Whether the value is a number greater than or equal to `n`.
+ * Checks if the value is a number greater than or equal to `n`.
+ *
  * @category number
  */
 function gte(value: unknown, n: number): value is number {
@@ -51,7 +59,8 @@ function gte(value: unknown, n: number): value is number {
 }
 
 /**
- * Whether the value is a number less than `n`.
+ * Checks if the value is a number less than `n`.
+ *
  * @category number
  */
 function lt(value: unknown, n: number): value is number {
@@ -59,7 +68,8 @@ function lt(value: unknown, n: number): value is number {
 }
 
 /**
- * Whether the value is a number less than or equal to `n`.
+ * Checks if the value is a number less than or equal to `n`.
+ *
  * @category number
  */
 function lte(value: unknown, n: number): value is number {
@@ -67,7 +77,9 @@ function lte(value: unknown, n: number): value is number {
 }
 
 /**
- * Coerces a string or number to a finite number, falling back when it cannot.
+ * Converts a string or number to a finite number.
+ * If conversion fails, the function returns the specified default value.
+ *
  * @category number
  * @example numbers.toFinite(process.env.PORT, 3000)
  */
@@ -78,7 +90,9 @@ function toFinite(value: unknown, fallback: number): number {
 }
 
 /**
- * A random integer in `[min, max]`, both ends included.
+ * Returns a random integer from `min` to `max`.
+ * The range includes both limits.
+ *
  * @category number
  */
 function random(min: number, max: number): number {
@@ -86,7 +100,8 @@ function random(min: number, max: number): number {
 }
 
 /**
- * Number guards, comparisons and coercion.
+ * Provides functions to check, compare and convert numbers.
+ *
  * @category number
  */
 export const numbers = {

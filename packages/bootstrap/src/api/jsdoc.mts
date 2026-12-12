@@ -3,20 +3,22 @@ import type {SymbolDoc} from "./interfaces.mjs";
 const tagMatch = /^\s*@(\w+)[ \t]*(.*)$/;
 
 /**
- * Tells a JSDoc block from a plain block comment.
+ * Checks if a comment is a JSDoc block.
+ * The parser removes the delimiters, so the remaining text must start with an asterisk.
  *
- * `oxc` reports the comment body without the delimiters, so a JSDoc block is the one
- * whose body starts with the second asterisk of the opening sequence.
+ * @category tooling
  */
 export function isDocComment(value: string): boolean {
     return value.startsWith("*");
 }
 
 /**
- * Reads a JSDoc block body into structured metadata.
+ * Extracts metadata from JSDoc.
+ * The first tag ends the description.
+ * The parser reads `@category`, `@example`, `@see` and `@deprecated`.
+ * It ignores other tags.
  *
- * Everything before the first tag is the description. Recognised tags are `@category`,
- * `@example`, `@see` and `@deprecated`; unknown tags end the description and are ignored.
+ * @category tooling
  */
 export function parseDoc(value: string): SymbolDoc {
     const description: string[] = [];

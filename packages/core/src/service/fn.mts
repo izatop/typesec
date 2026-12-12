@@ -37,7 +37,9 @@ const latest = new WeakMap<ServiceCtor<any> | ServicePrivateCtor<any>, ServiceRe
 const results = new WeakMap<Promise<Service>, Promise<Service>>();
 
 /**
- * Registers a service under a generated class identity, for a value with no class of its own.
+ * Registers a value without a class of its own.
+ * The function creates a class to identify the registration.
+ *
  * @category service
  * @example define("config", () => loadConfig())
  */
@@ -52,16 +54,21 @@ export function define<T extends Service>(
 }
 
 /**
- * Registers how a service is built, keyed by its class.
+ * Registers a service by class.
+ * Supply a factory or an instance.
+ * A factory can return an instance or a promise.
+ * Do not supply a promise or a thenable directly.
  *
- * A function is the factory and returns the instance or a promise of it; any other value is the instance itself. A
- * promise or another thenable is refused. A lazy factory builds on first resolve; `lazy: false` starts it at once,
- * and `main` and a `runtime.run` called from outside every controller wait for that build before their task, so it
- * must settle without the task's help.
- * The factory runs as work of the generation's root controller, whichever context resolves the service first,
- * and a disposable instance is owned by that controller, which disposes it once when it closes. Once that controller
- * has begun closing, registration is refused with `RuntimeClosedException` and a result that lands late is released,
- * or dropped when it has no disposal hook, instead of published.
+ * The first request starts a lazy factory.
+ * With `lazy: false`, the factory starts immediately.
+ * The entry task in `main` and calls to `runtime.run` outside a controller wait for this build.
+ * The build must finish independently of the task.
+ *
+ * The factory always runs on the root controller for the generation.
+ * The root owns each disposable instance and releases it once at shutdown.
+ * After shutdown starts, registration throws `RuntimeClosedException`.
+ * The runtime discards late results and releases any disposable resources in them.
+ *
  * @category service
  * @example service(Database, () => Database.connect(url))
  */
@@ -74,10 +81,9 @@ export function service<T extends Service>(
 }
 
 /**
- * Registers a service owned by `owner`; `service()` passes the generation root, `controller.service()` a child.
- *
- * Only the root's registrations answer class lookup. A child's registration is reached through its ref and forgotten
- * once the child has disposed what it owns.
+ * Registers a service with its owner. The `service` function uses the root and `controller.service` can use a
+ * child. Only root registrations support lookup by class. Use the reference for a child registration. Child
+ * cleanup removes the registration.
  */
 function register<T extends Service>(
     owner: RuntimeController,
@@ -124,8 +130,8 @@ function register<T extends Service>(
 registration.register = register;
 
 /**
- * Waits for the build each eager root registration holds now, in flight or failed, then rethrows the first failure in
- * registration order. It starts nothing: a built, lazy or unloaded and not yet resolved entry holds no build.
+ * Waits for current eager builds on the root. The function includes earlier failures and reports the first
+ * failure in registration order. It does not start new builds.
  */
 async function warmup(): Promise<void> {
     const builds = [...eager].flatMap((entry) => (entry.pending ? [entry.pending] : []));
@@ -137,15 +143,23 @@ async function warmup(): Promise<void> {
 registration.warmup = warmup;
 
 /**
- * Drops a built instance and releases it through its owner, returning a promise for that single release attempt.
+ * Removes the service instance and asks its owner to release it.
+ * Await the returned promise to detect cleanup failures.
+ * Concurrent calls share one release attempt.
+ * If there is no resource to release, the promise resolves immediately.
+ * An unknown reference causes a rejection.
  *
- * Await it to observe completion and the disposer's failure. A concurrent unload joins the same attempt, an entry with
- * nothing to release resolves at once, and the next resolve waits for an unfinished release before rebuilding. Every
- * registration of the same owner that has published the same instance drops it too; a value registration has no
- * factory, so it stays unloaded for good. A build in flight is dropped as well: its callers still get its result,
- * which is then released instead of published, and a failed build is forgotten, so the next resolve calls the factory
- * again. An unknown reference rejects. Never resolve or unload a service from its own disposer or factory, directly
- * or through another service: the call waits for the release or build it is part of.
+ * The next request waits for release before it starts a new build.
+ * All registrations with the same owner and instance lose that instance.
+ * A value registration has no factory and cannot create another instance.
+ *
+ * A pending build still returns its result to existing callers.
+ * The owner releases the result without a cache update.
+ * This function also clears a previous build failure so the next request can try again.
+ *
+ * Do not resolve or unload a service from its own factory or cleanup function.
+ * An indirect call through another service can also make the operation wait for itself.
+ *
  * @category service
  */
 export async function unload<T extends Service>(ref: ServiceId<T>): Promise<void> {
@@ -177,7 +191,9 @@ export async function unload<T extends Service>(ref: ServiceId<T>): Promise<void
 }
 
 /**
- * Resolves any service identity to its ref, asserting the service is registered.
+ * Returns the reference for a service identifier.
+ * The service must have a registration.
+ *
  * @category service
  */
 export function ensureRef<T extends Service>(id: ServiceId<T>): ServiceRef<T> {
@@ -188,7 +204,8 @@ export function ensureRef<T extends Service>(id: ServiceId<T>): ServiceRef<T> {
 }
 
 /**
- * Whether a service is registered and whether its instance exists yet.
+ * Reports the registration and instance status of a service.
+ *
  * @category service
  */
 export function state<T extends Service>(ref: ServiceId<T>): ServiceState<T> {
@@ -201,9 +218,11 @@ export function state<T extends Service>(ref: ServiceId<T>): ServiceState<T> {
 }
 
 /**
- * Reads several services synchronously, throwing one `PendingServiceList` covering every one still unbuilt.
+ * Reads services synchronously.
+ * If any services are pending, the function throws one `PendingServiceList` for all of them.
+ *
  * @category service
- * @deprecated Read services with `await resolve()`. The throw-and-retry protocol behind `sync` only works under `locator`, and a call outside it breaks the handler.
+ * @deprecated Use `await resolve()`. Only `locator` handles the retry after a pending service error.
  */
 export function syncArray<T1 extends Service, T2 extends Service>(t1: ServiceId<T1>, t2: ServiceId<T2>): [T1, T2];
 export function syncArray<T1 extends Service, T2 extends Service, T3 extends Service>(
@@ -240,11 +259,12 @@ export function syncArray<T extends Service>(...refs: ServiceId<T>[]): T[] {
 }
 
 /**
- * Reads a built service without awaiting.
+ * Reads a service synchronously.
+ * If the instance is pending, the function throws `PendingService`.
+ * The `locator` function waits for the instance and tries again.
  *
- * Throws `PendingService` when the instance does not exist yet, which `locator` turns into a wait and a retry.
  * @category service
- * @deprecated Read services with `await resolve()`. The throw-and-retry protocol behind `sync` only works under `locator`, and a call outside it breaks the handler.
+ * @deprecated Use `await resolve()`. Only `locator` handles the retry after a pending service error.
  */
 export function sync<T extends Service>(ref: ServiceId<T>): T {
     ref = ensureRef(ref);
@@ -261,6 +281,7 @@ export function sync<T extends Service>(ref: ServiceId<T>): T {
 
 /**
  * Resolves a list of services concurrently.
+ *
  * @category service
  */
 export function resolveArray<T extends Service>(...refs: ServiceId<T>[]): Promise<T[]> {
@@ -268,12 +289,17 @@ export function resolveArray<T extends Service>(...refs: ServiceId<T>[]): Promis
 }
 
 /**
- * Resolves one or more services, building each on first use and caching the instance.
+ * Gets one or more services.
+ * The first request builds each instance and stores it in the cache.
+ * A factory failure keeps its original reason until `unload` clears it.
  *
- * A result that lands after the owner began closing is released, or dropped when it has no disposal hook, and never
- * published: that call and every later one reject with `RuntimeClosedException`, while a factory failure keeps its own
- * reason until `unload` forgets it. A build that `unload` dropped still settles its own callers but is not cached, and
- * the next call builds anew; an unloaded value registration rejects.
+ * If shutdown starts during a build, the owner releases the late result if possible and discards it.
+ * The current request and later requests reject with `RuntimeClosedException`.
+ *
+ * If `unload` removes a pending build, existing callers still receive its result.
+ * The next request starts a new build.
+ * A request for an unloaded value without a factory fails.
+ *
  * @category service
  * @example const [db, cache] = await resolve(Database, Cache)
  */
@@ -371,8 +397,8 @@ export async function resolve<T extends Service>(...refs: [ServiceId<T>, ...Serv
 }
 
 /**
- * Takes an instance out of every entry of the same owner holding it and releases a disposable one once; each entry
- * holds the attempt. Another owner's entry is never touched: a disposable cannot be shared across owners.
+ * Removes the instance from all registrations with the same owner. Each registration shares one cleanup
+ * attempt. Other owners keep their registrations because they cannot share a disposable instance.
  */
 function drop<T extends Service>(owner: RuntimeController, instance: T): Promise<void> | undefined {
     const attempt = isDisposable(instance) || isAsyncDisposable(instance) ? owner.release(instance) : undefined;
@@ -387,8 +413,8 @@ function drop<T extends Service>(owner: RuntimeController, instance: T): Promise
 }
 
 /**
- * Forgets a child's entry once its instance is disposed. An instance the child owned before this registration is
- * disposed later in the drain, so the entry waits for that disposal without holding the drain up.
+ * Removes the child registration after disposal of its instance. If the child already owned the instance,
+ * disposal can occur later. The registration waits for disposal without a delay to other cleanup work.
  */
 function forgetAfter<T extends Service>(ref: ServiceRef<T>, entry: ServiceEntry<T>): void {
     const instance = entry.instance;
@@ -402,7 +428,7 @@ function forgetAfter<T extends Service>(ref: ServiceRef<T>, entry: ServiceEntry<
     }
 }
 
-/** Records a release in flight on the entry until it settles; the stored promise never goes unobserved. */
+/** Stores the release promise until completion. The entry handles any rejection. */
 function holdRelease(entry: ServiceEntry<any>, releasing: Promise<void>): void {
     const clear = () => {
         if (entry.releasing === releasing) entry.releasing = undefined;
@@ -412,22 +438,22 @@ function holdRelease(entry: ServiceEntry<any>, releasing: Promise<void>): void {
     releasing.then(clear, clear);
 }
 
-/** Hands a disposable instance to the entry's owner, which disposes it once; anything else has nothing to release. */
+/** Asks the owner to release the disposable instance once. Other values require no cleanup. */
 function adopt<T extends Service>(entry: ServiceEntry<T>, instance: T): T {
     return isDisposable(instance) || isAsyncDisposable(instance) ? entry.owner.own(instance) : instance;
 }
 
-/** Starts an eager build and observes it; a memoized rejection stays in the entry for the first `resolve`. */
+/** Starts an eager build. The entry keeps any failure for the first call to `resolve`. */
 function kickoff<T extends Service>(ref: ServiceRef<T>): void {
     resolve(ref).catch((reason) => tracer.error("kickoff( <%s> )", identify(ref.ctor), reason));
 }
 
 /**
- * Runs a function that reads services synchronously, retrying once whatever it needed is built.
+ * Calls a function that reads services with `sync`.
+ * If a service is pending, `locator` waits for it and calls the function again.
  *
- * This is what makes `sync` usable inside a handler: the first attempt throws a pending service, the locator awaits it and runs the function again.
  * @category service
- * @deprecated Read services with `await resolve()` inside the handler instead of wrapping it; the retry re-runs the whole function.
+ * @deprecated Use `await resolve()` in the handler. Each retry runs the complete function again.
  * @example await locator(() => handle({context, request}))
  */
 export async function locator<F extends Fn<[], any>>(fn: F): Promise<ReturnType<F>> {

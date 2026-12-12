@@ -4,9 +4,10 @@ import type {ProcedureHandler} from "../interfaces.mjs";
 import type {Contract} from "./Contract.mjs";
 
 /**
- * Base of every procedure: it holds a contract and the handler that answers it.
+ * Stores the contract and the handler for a procedure.
+ * The `run` method returns the result in the current process.
+ * The `encode` method also applies the output schema for transport.
  *
- * `run` returns the value in process, `encode` also passes it through the output schema for a transport.
  * @category rpc
  */
 export abstract class ProcedureAbstract<TContext, TIn extends z.ZodType, TOut extends z.ZodType, TRet, TRetEncoded> {
@@ -26,7 +27,7 @@ export abstract class ProcedureAbstract<TContext, TIn extends z.ZodType, TOut ex
         return this.#handler;
     }
 
-    /** Validates raw input, runs the handler, and encodes the result for the wire. */
+    /** Checks the input, runs the handler and encodes the result for transport. */
     public abstract encode(context: TContext, raw: unknown): TRetEncoded;
 
     /** Runs the handler over already-validated input. */

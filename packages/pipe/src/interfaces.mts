@@ -1,10 +1,10 @@
 import type {Fnify} from "@typesec/the/type";
 
 /**
- * One pipeline stage: a plain function from input to output, plus the pipeline context when there is one.
+ * A function that converts the input of a pipeline step to its output.
+ * If the pipeline has a context, the function receives it as a second argument.
+ * Without a context, the function takes only the input.
  *
- * Without a context `Step<TInput, TOutput>` stays exactly a one-argument function, so every step
- * written before contexts existed keeps its type and its call sites.
  * @category pipeline
  */
 export type Step<TInput, TOutput, TContext = void> = [TContext] extends [void]
@@ -12,24 +12,30 @@ export type Step<TInput, TOutput, TContext = void> = [TContext] extends [void]
     : (input: TInput, context: TContext) => TOutput;
 
 /**
- * Keeps a pipeline synchronous until a stage returns a thenable, then promises everything after it.
+ * The pipeline result type.
+ * The first step that returns a thenable makes the remaining results asynchronous.
+ *
  * @category pipeline
  */
 export type PipeResult<TCurrent, TNext> = TCurrent extends PromiseLike<unknown> ? Promise<Awaited<TNext>> : TNext;
 
 /**
- * Marks a step that validates unknown input, which is what gives a pipeline its `parse`.
+ * Identifies a step that validates unknown input.
+ * This step gives the pipeline a `parse` method.
+ *
  * @category pipeline
  */
 export const parserStep = Symbol("sam.parserStep");
 /**
- * Marks a refinement step built from an object pattern, so `issue` can rewrap it.
+ * Identifies a pattern check so `issue` can replace its error.
+ *
  * @category pipeline
  */
 export const patternStep = Symbol("sam.patternStep");
 
 /**
  * A step that validates unknown input, produced by `schema`.
+ *
  * @category pipeline
  */
 export type ParserStep<TInput, TOutput> = Step<TInput, TOutput> & {
@@ -40,6 +46,7 @@ type Mutable<T> = {-readonly [K in keyof T]: T[K]};
 
 /**
  * The input narrowed to the members a pattern can match.
+ *
  * @category pipeline
  */
 export type NarrowByPattern<TInput, TPattern> = TInput extends unknown
@@ -52,12 +59,14 @@ export type NarrowByPattern<TInput, TPattern> = TInput extends unknown
 
 /**
  * Rejects a pattern that could never match the input.
+ *
  * @category pipeline
  */
 export type CompatiblePattern<TInput, TPattern> = [NarrowByPattern<TInput, TPattern>] extends [never] ? never : unknown;
 
 /**
- * A refinement step built from an object pattern, narrowing whatever input it is given.
+ * A step that uses an object pattern to narrow the input type.
+ *
  * @category pipeline
  */
 export type PatternStep<TPattern extends object> = {
@@ -67,6 +76,7 @@ export type PatternStep<TPattern extends object> = {
 
 /**
  * A step that is not a pattern refinement.
+ *
  * @category pipeline
  */
 export type RegularStep<TInput, TOutput, TContext = void> = Step<TInput, TOutput, TContext> & {
@@ -74,7 +84,10 @@ export type RegularStep<TInput, TOutput, TContext = void> = Step<TInput, TOutput
 };
 
 /**
- * A chain of steps, extended by `pipe` and executed by `run`.
+ * A sequence of steps.
+ * Use `pipe` to add a step.
+ * Use `run` to start the sequence.
+ *
  * @category pipeline
  */
 export interface Pipeline<TInput, TOutput, TContext = void> {
@@ -88,7 +101,9 @@ export interface Pipeline<TInput, TOutput, TContext = void> {
 }
 
 /**
- * A pipeline rooted in a schema, so it also accepts unknown input through `parse`.
+ * A pipeline with a schema for the first step.
+ * Its `parse` method accepts unknown input.
+ *
  * @category pipeline
  */
 export interface ParsedPipeline<TInput, TOutput, TContext = void> extends Pipeline<TInput, TOutput, TContext> {
@@ -102,17 +117,18 @@ export interface ParsedPipeline<TInput, TOutput, TContext = void> extends Pipeli
 }
 
 /**
- * How a pipeline context is produced: a ready value, or a factory called again on every run.
+ * A fixed context value or a factory that supplies a context for each run.
+ *
  * @category pipeline
  */
 export type ContextSource<TContext> = Fnify<TContext>;
 
 /**
- * A pipeline starter bound to one context type, mirroring `pipeline` and also usable through `pipe`.
+ * Creates pipelines with a common context type.
+ * The calls `withContext(step)` and `withContext.pipe(step)` are equivalent.
+ * If the context is asynchronous, the pipeline returns a promise.
+ * Each step receives the resolved context.
  *
- * Both forms are the same function, so `withContext(step)` and `withContext.pipe(step)` build the
- * same pipeline. An asynchronous context promises everything the pipeline produces, while the steps
- * themselves always receive the resolved value.
  * @category pipeline
  */
 export type ContextualPipeline<TContext> = {
@@ -124,12 +140,13 @@ export type ContextualPipeline<TContext> = {
         step: Step<TInput, TOutput, Awaited<TContext>>,
     ): Pipeline<TInput, PipeResult<TContext, TOutput>, Awaited<TContext>>;
 
-    /** The same starter under a name that reads as a chain; `pipe(step)` is `withContext(step)`. */
+    /** An alias for the context factory. The calls `pipe(step)` and `withContext(step)` are equivalent. */
     readonly pipe: ContextualPipeline<TContext>;
 };
 
 /**
  * A proposed move from one state value to another.
+ *
  * @category state
  */
 export type StateChange<TState> = {
@@ -139,12 +156,14 @@ export type StateChange<TState> = {
 
 /**
  * A shallow pattern matching some members of a state union.
+ *
  * @category state
  */
 export type StatePattern<TState> = TState extends unknown ? Partial<TState> : never;
 
 /**
- * One state: a readable name, the pattern that identifies it, and the states it may move to.
+ * The name and pattern of a state and the list of permitted destination states.
+ *
  * @category state
  */
 export type TransitionStateDefinition<TState, TKey extends string = string> = {
@@ -156,6 +175,7 @@ export type TransitionStateDefinition<TState, TKey extends string = string> = {
 
 /**
  * The whole state graph, keyed by stable state identifiers.
+ *
  * @category state
  */
 export type TransitionDefinition<TState, TKey extends string = string> = Record<
@@ -165,6 +185,7 @@ export type TransitionDefinition<TState, TKey extends string = string> = Record<
 
 /**
  * The state identifiers of a definition.
+ *
  * @category state
  */
 export type TransitionKey<TDefinition> = Extract<keyof TDefinition, string>;
@@ -175,6 +196,7 @@ type PatternOf<TDefinition, TKey extends keyof TDefinition> = TDefinition[TKey] 
 
 /**
  * The state type narrowed to one named state.
+ *
  * @category state
  */
 export type TransitionState<TState, TDefinition, TKey extends TransitionKey<TDefinition>> = NarrowByPattern<
@@ -184,6 +206,7 @@ export type TransitionState<TState, TDefinition, TKey extends TransitionKey<TDef
 
 /**
  * Rejects a definition whose pattern could never match the state type.
+ *
  * @category state
  */
 export type ValidateTransitionDefinition<TState, TDefinition> = {
@@ -202,6 +225,7 @@ type TransitionTargets<TDefinition, TKey extends TransitionKey<TDefinition>> = T
 
 /**
  * The union of every `{from, to}` pair the graph permits.
+ *
  * @category state
  */
 export type AllowedStateChange<TState, TDefinition> = {

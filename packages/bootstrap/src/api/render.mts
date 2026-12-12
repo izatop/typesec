@@ -1,7 +1,9 @@
 import type {PackageEntry, SymbolEntry} from "./interfaces.mjs";
 
 /**
- * How a result is printed. Text is the default because it costs the fewest tokens to read.
+ * The output format.
+ * The default format is text.
+ *
  * @category tooling
  */
 export type Format = "text" | "json" | "yaml";
@@ -9,7 +11,12 @@ export type Format = "text" | "json" | "yaml";
 const importWidth = 26;
 const signatureWidth = 96;
 
-/** Serialises a value for `--json` or `--yaml`, or returns `null` when the format is text. */
+/**
+ * Converts a value to JSON or YAML.
+ * For text output, the function returns `null`.
+ *
+ * @category tooling
+ */
 export function serialize(value: unknown, format: Format): string | null {
     if (format === "json") return JSON.stringify(value, null, 2);
     if (format === "yaml") return Bun.YAML.stringify(value, null, 2).trimEnd();
@@ -18,10 +25,11 @@ export function serialize(value: unknown, format: Format): string | null {
 }
 
 /**
- * One symbol per line, with the import specifier first.
+ * Formats a list of symbols.
+ * In text output, each entry starts with the import path.
+ * If a description exists, it appears on the next line.
  *
- * The specifier leads because it is what a caller needs before anything else, and the second
- * line carries the description only when there is one — an undocumented index stays compact.
+ * @category tooling
  */
 export function renderSymbols(symbols: SymbolEntry[], format: Format): string {
     const serialized = serialize(symbols, format);
@@ -43,7 +51,11 @@ export function renderSymbols(symbols: SymbolEntry[], format: Format): string {
     return lines.join("\n");
 }
 
-/** The full card for one symbol. */
+/**
+ * Formats all available details for one symbol.
+ *
+ * @category tooling
+ */
 export function renderSymbol(symbol: SymbolEntry, format: Format): string {
     const serialized = serialize(symbol, format);
     if (serialized !== null) return serialized;
@@ -70,7 +82,11 @@ export function renderSymbol(symbol: SymbolEntry, format: Format): string {
     return lines.join("\n");
 }
 
-/** The package map: what each package is for, how it is entered, how well it is documented. */
+/**
+ * Shows the entry points and documentation coverage for each package.
+ *
+ * @category tooling
+ */
 export function renderPackages(packages: PackageEntry[], format: Format): string {
     const serialized = serialize(packages, format);
     if (serialized !== null) return serialized;

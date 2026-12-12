@@ -10,7 +10,9 @@ import {ProcedureAsyncGenerator} from "./ProcedureAsyncGenerator.mjs";
 import {ProcedureSync} from "./ProcedureSync.mjs";
 
 /**
- * A contract waiting for its handler, so context middleware can be attached first.
+ * Creates a procedure from a contract.
+ * You can add context middleware before you specify the handler.
+ *
  * @category rpc
  */
 export class ProcedureFactory<TContext, TIn extends z.ZodType, TOut extends z.ZodType> {
@@ -23,13 +25,20 @@ export class ProcedureFactory<TContext, TIn extends z.ZodType, TOut extends z.Zo
         this.#use = use;
     }
 
-    /** Adds middleware that maps the incoming context before the handler sees it. */
+    /**
+     * Adds middleware that changes the context before the handler receives it.
+     *
+     * @category rpc
+     */
     public use<TNextContext>(fn: UseContextFn<TContext, TNextContext>): ProcedureFactory<TNextContext, TIn, TOut> {
         return new ProcedureFactory(this.#contract, fn);
     }
 
     /**
-     * Attaches the handler, picking the procedure kind from what it returns: a value, a promise, or an async generator.
+     * Creates a procedure from a handler.
+     * The return type determines the kind of procedure.
+     *
+     * @category rpc
      */
     public create<TSubOut extends z.ZodType, TSub extends ZodSubscription<TSubOut>>(
         this: ProcedureFactory<TContext, TIn, TSub>,

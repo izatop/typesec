@@ -2,23 +2,48 @@ import type {RuntimeController} from "../runtime/controller/RuntimeController.mj
 import type {Service, ServiceFactory} from "./interfaces.mjs";
 
 /**
- * An internal registration record: the factory, its owner and what it has built so far.
+ * The factory, owner and current state of a service registration.
+ *
+ * @category service
  * @internal
  */
 export class ServiceEntry<T extends Service> {
-    /** How the instance is produced. */
+    /**
+     * The factory that creates the instance.
+     *
+     * @category service
+     */
     public readonly factory: ServiceFactory<T>;
 
-    /** The controller whose context and signal the factory runs under. */
+    /**
+     * The controller that supplies the context and abort signal for the factory.
+     *
+     * @category service
+     */
     public readonly owner: RuntimeController;
 
-    /** The built instance, until `unload` drops it. */
+    /**
+     * The current instance.
+     * The call to `unload` removes it.
+     *
+     * @category service
+     */
     public instance?: T;
 
-    /** The construction in flight. */
+    /**
+     * The promise for the current build.
+     *
+     * @category service
+     */
     public pending?: Promise<T>;
 
-    /** The release in flight, which a repeated unload joins and a new resolve waits for before rebuilding. */
+    /**
+     * The pending release.
+     * Concurrent calls to `unload` share this operation.
+     * A new build waits for it to finish.
+     *
+     * @category service
+     */
     public releasing?: Promise<void>;
 
     /** Records a registration without building anything. */

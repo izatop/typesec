@@ -80,7 +80,8 @@ function getLogArgs(label: TracerLevel, ...args: TracerFunctionArgs): TracerFunc
 }
 
 /**
- * Emits at the lowest severity; printed only at verbosity 3.
+ * Writes a log message only at level 3.
+ *
  * @category tracing
  */
 export function log(...args: TracerFunctionArgs): void {
@@ -88,7 +89,8 @@ export function log(...args: TracerFunctionArgs): void {
 }
 
 /**
- * Emits an informational line; printed from verbosity 2.
+ * Writes an information message at level 2 or 3.
+ *
  * @category tracing
  */
 export function info(...args: TracerFunctionArgs): void {
@@ -96,7 +98,8 @@ export function info(...args: TracerFunctionArgs): void {
 }
 
 /**
- * Emits a warning; printed from verbosity 1.
+ * Writes a warning at level 1 or higher.
+ *
  * @category tracing
  */
 export function warn(...args: TracerFunctionArgs): void {
@@ -104,7 +107,8 @@ export function warn(...args: TracerFunctionArgs): void {
 }
 
 /**
- * Emits an error; printed at every verbosity unless tracing is disabled.
+ * Writes an error at every level if tracing is active.
+ *
  * @category tracing
  */
 export function error(...args: TracerFunctionArgs): void {
@@ -112,7 +116,8 @@ export function error(...args: TracerFunctionArgs): void {
 }
 
 /**
- * Formats a message without colours and without printing it, for error text.
+ * Formats an error message without color or output.
+ *
  * @category tracing
  */
 export function format(...args: TracerFunctionArgs): string {
@@ -121,6 +126,7 @@ export function format(...args: TracerFunctionArgs): string {
 
 /**
  * Changes tracer options at runtime.
+ *
  * @category tracing
  */
 export function setTracerOptions(setters: Partial<TracerOptions>) {
@@ -128,9 +134,9 @@ export function setTracerOptions(setters: Partial<TracerOptions>) {
 }
 
 /**
- * A tracer that prefixes every message with a label.
+ * Adds a label to the start of each trace message.
+ * The label can come from a string, a `name` property or a constructor name.
  *
- * The label comes from the string, the value's `name`, or its constructor name, so a class can trace as itself.
  * @category tracing
  * @example const trace = wrap("cli");
  */
@@ -146,7 +152,8 @@ export function wrap(target: TracerWrapTarget): Tracer {
 }
 
 /**
- * The unlabelled tracer.
+ * The tracer without a label.
+ *
  * @category tracing
  */
 export const tracer: Tracer = {

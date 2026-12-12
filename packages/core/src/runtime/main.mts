@@ -12,7 +12,7 @@ import {dispose} from "./dispose.mjs";
 import {exit} from "./exit.mjs";
 import type {MainReturns, MainTask} from "./interfaces.mjs";
 
-/** Releases the task's result; one the lifecycle owns goes through `lifecycle.release`, so it is disposed once. */
+/** Releases the task result. If the root owns the result, `lifecycle.release` prevents a second release. */
 function release(result: MainReturns): Promise<void> {
     const owned = (isDisposable(result) || isAsyncDisposable(result)) && lifecycle.settled(result) !== undefined;
 
@@ -20,17 +20,25 @@ function release(result: MainReturns): Promise<void> {
 }
 
 /**
- * Runs an entrypoint as the lifecycle's work and shuts the process down after it.
+ * Runs the entry task and manages process shutdown.
+ * Call `main` only once.
  *
- * Waits first for every eager service build of the generation (`lazy: false`): a failure ends the process
- * with `1` without calling the task, and a signal or reload that closes the lifecycle meanwhile ends the entrypoint
- * without calling the task, exiting `0` after a signal and resolving `undefined` after a reload. Disposes whatever the
- * task returns as part of the task's work, so the lifecycle's own resources outlive it, closes the lifecycle awaiting
- * its cleanup, then exits `0` on success and `1` on a thrown error, tracing either way. A generation replaced by a hot
- * reload finishes without exiting on success, leaving the process to the new one, and resolves `undefined`. This is the
- * outermost call of a TypeSec process, so a second call is refused. The result's disposer is part of the task, so it
- * must not await the lifecycle's `close()`; a result owned by another controller is disposed here and again by that
- * controller.
+ * Before the task starts, the root waits for all services with `lazy: false`.
+ * If a service fails, the process exits with code 1.
+ * If a signal closes the root during this wait, the process exits with code 0.
+ * A hot reload during the wait returns `undefined`.
+ * In these cases, the task does not start.
+ *
+ * The runtime releases the task result before it closes the root.
+ * The result can still use the resources of the root during cleanup.
+ * Do not wait for the root to close inside the cleanup function for the result.
+ * If another controller owns the result, that controller also releases it.
+ *
+ * The runtime waits for root cleanup and records the outcome.
+ * The process exits with code 0 on success or code 1 on failure.
+ * After a hot reload, a successful previous generation returns `undefined`.
+ * The new generation continues in the same process.
+ *
  * @category runtime
  * @example main(fn.arrow("cli", () => runApplication(path)))
  */

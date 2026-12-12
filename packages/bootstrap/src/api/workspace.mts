@@ -1,7 +1,8 @@
 import path from "node:path";
 
 /**
- * One package of the project, with its public entry points resolved to files.
+ * A workspace package and the files for its public entry points.
+ *
  * @category tooling
  */
 export type WorkspacePackage = {
@@ -10,16 +11,16 @@ export type WorkspacePackage = {
     dir: string;
     /** Package directory relative to the project root. */
     relative: string;
-    /** Public subpath (`.`, `./array`) to the absolute file it points at. */
+    /** The absolute file path for each public entry point, such as `.` or `./array`. */
     entries: Map<string, string>;
     dependencies: string[];
 };
 
 /**
- * Finds the project root: the nearest directory at or above `start` holding `packages/tsconfig.json`.
+ * Finds the nearest directory that contains `packages/tsconfig.json`.
+ * The search starts at `start` and continues through the parent directories.
+ * If TypeSec is a submodule, use `--root` to specify its directory.
  *
- * Walking up lets the tool run from anywhere inside a checkout. A project that consumes TypeSec as
- * a git submodule has no such file of its own, so it points `--root` at the submodule instead.
  * @category tooling
  */
 export async function findRoot(start: string): Promise<string> {
@@ -43,11 +44,10 @@ export async function findRoot(start: string): Promise<string> {
 }
 
 /**
- * Reads the packages that make up the project.
+ * Reads the project references in `packages/tsconfig.json`.
+ * Only packages in this list enter the index.
  *
- * The package list comes from the `references` of `packages/tsconfig.json`, which is the
- * project's own record of what belongs to the build — a package left out of it, such as an
- * unfinished one, stays out of the index too.
+ * @category tooling
  */
 export async function readWorkspace(root: string): Promise<WorkspacePackage[]> {
     const references = await readReferences(path.join(root, "packages", "tsconfig.json"));
@@ -104,7 +104,7 @@ async function readManifest(file: string): Promise<Manifest | null> {
     return (await manifest.exists()) ? ((await manifest.json()) as Manifest) : null;
 }
 
-/** Flattens an `exports` map into subpath to absolute file, keeping only import conditions. */
+/** Maps public entry points to absolute file paths. Only import conditions apply. */
 function entriesOf(exports: Record<string, unknown> | undefined, dir: string): Map<string, string> {
     const entries = new Map<string, string>();
 

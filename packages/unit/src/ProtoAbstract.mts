@@ -1,7 +1,8 @@
 /**
- * Base of every protocol instance: it holds one request.
+ * The base class for protocol instances.
+ * Each instance contains one request.
+ * Subclasses provide access to the request through the same interface for HTTP and CLI handlers.
  *
- * A protocol subclass adds the accessors a handler uses to read that request, which is how HTTP and CLI share one entrypoint shape.
  * @category protocol
  */
 export abstract class ProtoAbstract<TIn> {
@@ -11,7 +12,11 @@ export abstract class ProtoAbstract<TIn> {
         this.#input = input;
     }
 
-    /** The request this instance was built for. */
+    /**
+     * The input request for this protocol instance.
+     *
+     * @category protocol
+     */
     public get input(): TIn {
         return this.#input;
     }

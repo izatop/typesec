@@ -4,22 +4,37 @@ import {type IReloadController, store} from "./hmr.mjs";
 import type {RuntimeController} from "./RuntimeController.mjs";
 
 /**
- * Failures of a replaced root's close that a newer root's close carries for its outcome only; each was already routed
- * where it happened, so it is neither traced nor routed again.
+ * Tracks errors from earlier generations.
+ * A later shutdown includes these errors in its result without a second trace or error report.
+ *
+ * @category runtime
  * @internal
  */
 export const relayed = new WeakSet<object>();
 
+/**
+ * Coordinates runtime generations during hot reload.
+ * The new controller becomes active before the previous controller closes.
+ *
+ * @category runtime
+ */
 export class ReloadController implements IReloadController {
     private constructor() {}
 
+    /**
+     * Returns the number of hot reloads in this process.
+     *
+     * @category runtime
+     */
     public get reloadCount(): number {
         return store.reloadCount;
     }
 
     /**
-     * The current generation's root. During a replaced generation's abort and cleanup it is already the new root, so
-     * work handed to it there outlives the replaced generation.
+     * Returns the current root controller.
+     * During cleanup of the previous generation, this property already refers to the new root.
+     *
+     * @category runtime
      */
     public get lifecycle(): RuntimeController {
         assert(store.lifecycle, "No lifecycle found");
@@ -27,6 +42,12 @@ export class ReloadController implements IReloadController {
         return store.lifecycle;
     }
 
+    /**
+     * Publishes the new root and starts cleanup of the previous root.
+     * The new root waits for that cleanup when it closes.
+     *
+     * @category runtime
+     */
     public static watch(lifecycle: RuntimeController): IReloadController {
         const previous = store.lifecycle;
         store.reloadCount += previous ? 1 : 0;

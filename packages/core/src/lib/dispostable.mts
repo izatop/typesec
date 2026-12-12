@@ -2,7 +2,8 @@ import {is, isInstance} from "@typesec/the";
 import type {Fn, Promisify, Rec} from "@typesec/the/type";
 
 /**
- * Whether the value, an object or a function, implements `Symbol.asyncDispose`.
+ * Checks if an object or function has the `Symbol.asyncDispose` property.
+ *
  * @category guard
  */
 export function isAsyncDisposable(res: unknown): res is AsyncDisposable {
@@ -10,7 +11,8 @@ export function isAsyncDisposable(res: unknown): res is AsyncDisposable {
 }
 
 /**
- * Whether the value, an object or a function, implements `Symbol.dispose`.
+ * Checks if an object or function has the `Symbol.dispose` property.
+ *
  * @category guard
  */
 export function isDisposable(res: unknown): res is Disposable {
@@ -18,8 +20,10 @@ export function isDisposable(res: unknown): res is Disposable {
 }
 
 /**
- * Wraps a synchronous cleanup callback for `using`, preserving the disposal receiver.
- * Use `toAsyncDisposable` for callbacks that return a promise.
+ * Makes a resource for `using` from a synchronous cleanup function.
+ * The function receives the resource as `this`.
+ * For asynchronous cleanup, use `toAsyncDisposable`.
+ *
  * @category lib
  */
 export function toDisposable(cleanup: Fn<[], void>): Disposable {
@@ -27,7 +31,10 @@ export function toDisposable(cleanup: Fn<[], void>): Disposable {
 }
 
 /**
- * Wraps a cleanup callback for `await using`, awaiting its result and preserving the disposal receiver.
+ * Makes a resource for `await using`.
+ * The cleanup function receives the resource as `this`.
+ * Disposal waits for the result.
+ *
  * @category lib
  */
 export function toAsyncDisposable(cleanup: Fn<[], Promisify<void>>): AsyncDisposable {
@@ -39,13 +46,15 @@ export function toAsyncDisposable(cleanup: Fn<[], Promisify<void>>): AsyncDispos
 }
 
 /**
- * An object with disposal attached.
+ * An object with a `Symbol.dispose` method.
+ *
  * @category lib
  */
 export type WithDisposable<T extends Rec> = T & Disposable;
 
 /**
- * Attaches a disposer to an object, so it works with `using`.
+ * Adds a cleanup function to an object for use with `using`.
+ *
  * @category lib
  */
 export function withDisposable<T extends Rec>(target: T, disposer: Fn): WithDisposable<T> {
@@ -53,13 +62,16 @@ export function withDisposable<T extends Rec>(target: T, disposer: Fn): WithDisp
 }
 
 /**
- * A promise that also disposes, for `using pending = ...`.
+ * A promise with a `Symbol.dispose` method for use with `using`.
+ *
  * @category lib
  */
 export type WithDisposablePending<T> = WithDisposable<Promise<Awaited<T>> & Disposable>;
 
 /**
- * Wraps a value in a promise carrying a disposer, so awaiting and releasing share one object.
+ * Makes a promise with a cleanup function.
+ * You can use the same promise to get the value and to release the resource.
+ *
  * @category lib
  */
 export function withDisposablePending<T>(value: T, disposer: Fn): WithDisposablePending<T> {

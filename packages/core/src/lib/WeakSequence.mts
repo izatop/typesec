@@ -1,5 +1,7 @@
 /**
- * Per-key counter, used to give runtime controllers distinct identifiers.
+ * A counter for each key.
+ * The runtime uses the counter to give each controller a different identifier.
+ *
  * @category runtime
  */
 export class WeakSequence {
@@ -11,7 +13,11 @@ export class WeakSequence {
 
     private constructor() {}
 
-    /** Next number in the sequence bound to the given key. */
+    /**
+     * Returns the next number for the specified key.
+     *
+     * @category runtime
+     */
     public static increment(ref: WeakKey): number {
         return this.#map.getOrInsertComputed(ref, this.#factory).increment();
     }

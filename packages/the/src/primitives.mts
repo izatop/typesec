@@ -2,6 +2,7 @@ import type {Fn, Rec} from "@typesec/the";
 
 /**
  * The shape of the `primitives` sample set.
+ *
  * @category testing
  */
 export type PrimitiveList = {
@@ -20,30 +21,70 @@ export type PrimitiveList = {
 const empty: Rec = {};
 
 /**
- * One sample value per JavaScript type, for exercising guards against every kind of input.
+ * Sample values for type guard tests.
+ * The samples include objects, arrays, numbers, booleans, strings and functions.
  *
- * Intended for tests: iterate the record and assert which entries a guard accepts.
  * @category testing
  */
 export const primitives: PrimitiveList = {
-    /** An empty plain object. */
+    /**
+     * A test fixture for an empty plain object.
+     *
+     * @category testing
+     */
     Object: empty,
-    /** An empty array. */
+    /**
+     * A test fixture for an empty array.
+     *
+     * @category testing
+     */
     Array: [],
-    /** A non-integer number. */
+    /**
+     * A test fixture for a fractional number.
+     *
+     * @category testing
+     */
     Float: 1.1,
-    /** An integer number. */
+    /**
+     * A test fixture for an integer.
+     *
+     * @category testing
+     */
     Number: 1,
-    /** A bigint. */
+    /**
+     * A test fixture for a bigint.
+     *
+     * @category testing
+     */
     BigInt: 1n,
-    /** The boolean `true`. */
+    /**
+     * A test fixture for the boolean `true`.
+     *
+     * @category testing
+     */
     True: true,
-    /** The boolean `false`. */
+    /**
+     * A test fixture for the boolean `false`.
+     *
+     * @category testing
+     */
     False: false,
-    /** A non-empty string. */
+    /**
+     * A test fixture for a non-empty string.
+     *
+     * @category testing
+     */
     String: "Hello, tests!",
-    /** An anonymous arrow function. */
+    /**
+     * A test fixture for an arrow function returning `undefined`.
+     *
+     * @category testing
+     */
     Closure: () => void 0,
-    /** A named function expression. */
+    /**
+     * A test fixture for a function named `named`.
+     *
+     * @category testing
+     */
     Function: function named() {},
 };

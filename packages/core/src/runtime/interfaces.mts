@@ -2,18 +2,22 @@ import {type Promisify} from "@typesec/the";
 import type {Fn} from "@typesec/the/type";
 
 /**
- * What an entrypoint may return: nothing, or something the runtime disposes on shutdown.
+ * The return type of an entry task.
+ * The task can return a disposable resource or no value.
+ *
  * @category runtime
  */
 export type MainReturns = Disposable | AsyncDisposable | undefined | null | void;
 
 /**
- * A unit of work the runtime can run inside a controller.
+ * A task that runs in the context of a controller.
+ *
  * @category runtime
  */
 export type Task<R> = Fn<[], Promisify<R>>;
 /**
- * The entrypoint `main` runs.
+ * The entry task for `main`.
+ *
  * @category runtime
  */
 export type MainTask = Fn<[], Promisify<MainReturns>>;

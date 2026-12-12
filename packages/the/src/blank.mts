@@ -2,14 +2,17 @@ import {isNull} from "./object.mjs";
 
 /**
  * The value kinds `isBlank` inspects.
+ *
  * @category guard
  */
 export type BankTypeList = "string" | "number" | "object";
 
 /**
- * Whether a value carries no content: `undefined`, an empty string, `null`, an empty object, or an array of holes.
+ * Checks for a blank value.
+ * Blank values include `null`, `undefined`, empty strings and arrays with only empty slots or `undefined`.
+ * Other objects are blank if they have no enumerable own string keys.
+ * Zero and `false` are not blank.
  *
- * Zero and `false` are content, so they are not blank.
  * @category guard
  */
 export function isBlank(value: unknown) {

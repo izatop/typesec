@@ -1,17 +1,26 @@
 import {dispose} from "../runtime/dispose.mjs";
 
 /**
- * Progress of a cleanup attempt; `settled` includes success and failure.
+ * The state of a cleanup attempt.
+ * The `settled` state includes success and failure.
+ *
+ * @category resource
  * @internal
  */
 export type DisposalEntryState = "idle" | "disposing" | "settled";
 
 /**
- * An internal resource entry that memoizes one cleanup attempt.
+ * Tracks one cleanup attempt for a resource and stores the result.
+ *
+ * @category resource
  * @internal
  */
 export class DisposalEntry {
-    /** The resource held until its owner releases this entry. */
+    /**
+     * The resource held until its owner releases this entry.
+     *
+     * @category resource
+     */
     public readonly resource: Disposable | AsyncDisposable;
 
     #state: DisposalEntryState = "idle";
@@ -23,12 +32,21 @@ export class DisposalEntry {
         this.resource = resource;
     }
 
-    /** Current progress of the single cleanup attempt. */
+    /**
+     * The current state of the cleanup attempt.
+     *
+     * @category resource
+     */
     public get state(): DisposalEntryState {
         return this.#state;
     }
 
-    /** Resolves once the cleanup attempt settles, never rejecting; waiting on it does not start cleanup. */
+    /**
+     * A promise that resolves after cleanup succeeds or fails.
+     * A wait for this promise does not start cleanup.
+     *
+     * @category resource
+     */
     public get settled(): Promise<void> {
         if (this.#state === "settled") {
             return Promise.resolve();
@@ -39,7 +57,12 @@ export class DisposalEntry {
         return this.#settled.promise;
     }
 
-    /** Starts cleanup in a microtask and always returns the same promise, including after rejection. */
+    /**
+     * Starts cleanup in a microtask.
+     * All calls return the same promise, even after a failure.
+     *
+     * @category resource
+     */
     public dispose(): Promise<void> {
         if (this.#pending) {
             return this.#pending;

@@ -3,7 +3,8 @@ import type {Service, ServiceCtor, ServiceId, ServicePrivateCtor} from "./interf
 const ServiceRefSymbol = Symbol();
 
 /**
- * The handle `service` returns, addressing one registration.
+ * A reference to one registration that `service` returns.
+ *
  * @category service
  */
 export class ServiceRef<T extends Service> {
@@ -15,12 +16,20 @@ export class ServiceRef<T extends Service> {
         this.#ctor = ctor;
     }
 
-    /** The constructor this ref stands for. */
+    /**
+     * The constructor for the service registration.
+     *
+     * @category service
+     */
     public get ctor(): ServiceCtor<T> | ServicePrivateCtor<T> {
         return this.#ctor;
     }
 
-    /** Whether an identity is already a ref rather than a constructor. */
+    /**
+     * Checks if a service identifier is a reference.
+     *
+     * @category service
+     */
     public static is<T extends Service>(id: ServiceId<T>): id is ServiceRef<T> {
         return id instanceof this;
     }

@@ -7,9 +7,9 @@ import {RuntimeController} from "./controller/RuntimeController.mjs";
 const current = (): RuntimeController => store.context.getStore() ?? RuntimeController.lifecycle;
 
 /**
- * Keeps the process alive until the controller aborts.
+ * Keeps the process alive until the controller receives an abort signal.
+ * A server can call this function after it opens its port.
  *
- * A server calls it after binding, so the runtime stays up until a signal or an explicit abort arrives.
  * @category runtime
  */
 export function heartbeat(ctrl: AbortController = current()): Promise<void> {

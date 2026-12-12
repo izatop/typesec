@@ -17,7 +17,13 @@ function merge(current: Settings, template: Settings): Settings {
     return {...current, ...Object.fromEntries(entries)};
 }
 
-/** Merges VS Code JSONC settings; template values win and deletions name literal top-level keys. */
+/**
+ * Combines VS Code settings in JSONC format.
+ * Template values have priority.
+ * Each deletion specifies a literal key at the top level.
+ *
+ * @category tooling
+ */
 export function mergeVscodeSettings(current: string, template: string, deletions: string): string {
     const own: unknown = Bun.JSONC.parse(current);
     const wanted: unknown = Bun.JSONC.parse(template);

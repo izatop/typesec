@@ -1,7 +1,9 @@
 import {wrap} from "@typesec/tracer";
 
 /**
- * Tracer used by the core runtime, tagged `core`.
+ * The tracer for the core runtime.
+ * It uses the tag `core`.
+ *
  * @category tracing
  */
 export const tracer = wrap("core");

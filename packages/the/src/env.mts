@@ -6,12 +6,15 @@ import type {HasUndefined, KeyOf, RequiresKeysOf} from "./type.mjs";
 
 /**
  * The environments `detectRuntime` can report.
+ *
  * @category env
  */
 export type RuntimeEnv = "bun" | "node" | "browser" | "unknown";
 
 /**
- * Detects the host environment by probing globals, so the same code can branch on Bun, Node or a browser.
+ * Checks global variables to identify Bun, Node.js or a browser.
+ * If no check succeeds, the result is `unknown`.
+ *
  * @category env
  */
 export function detectRuntime(): RuntimeEnv {
@@ -28,7 +31,8 @@ export function detectRuntime(): RuntimeEnv {
 }
 
 /**
- * A validated environment: the variables themselves, plus `get` and `pick` accessors.
+ * The validated environment variables and the `get` and `pick` methods.
+ *
  * @category env
  */
 export type EnvRegistry<T extends Dict<string>> = T & {
@@ -37,7 +41,9 @@ export type EnvRegistry<T extends Dict<string>> = T & {
 };
 
 /**
- * Required variables, each mapped to `true` or to a default value.
+ * A rule for each required variable.
+ * The rule is `true` or a default string.
+ *
  * @category env
  */
 export type EnvRuleList<T extends Dict<string>> = {
@@ -45,9 +51,10 @@ export type EnvRuleList<T extends Dict<string>> = {
 };
 
 /**
- * Validates the environment up front and returns a typed registry.
+ * Checks the environment variables and returns a typed registry.
+ * Defaults apply only to absent keys.
+ * If required values are absent or blank, `AssertionException` lists the affected variables.
  *
- * Applies defaults, then throws `AssertionException` naming every variable still missing or blank, so a misconfigured process fails at startup rather than at first use.
  * @category env
  * @example createStrict<{PORT: string}>({PORT: "3000"})
  */

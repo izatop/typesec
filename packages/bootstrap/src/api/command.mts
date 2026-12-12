@@ -11,10 +11,9 @@ type FormatOptions = {json?: boolean; yaml?: boolean};
 const write = (value: string): void => void process.stdout.write(`${value}\n`);
 
 /**
- * The checkout to index: the one around the working directory, else the one this tool is part of.
- *
- * A project that consumes TypeSec as a git submodule runs the submodule's own bin from outside any
- * checkout, so falling back to where the tool lives spares it from passing --root every time.
+ * Finds the checkout for the API index. The search starts in the current directory. If this search fails, the
+ * command uses the checkout that contains the executable. This lets a project use the TypeSec submodule
+ * without an explicit `--root` option.
  */
 function rootOf(explicit?: string): Promise<string> {
     if (explicit) return findRoot(explicit);
@@ -22,7 +21,7 @@ function rootOf(explicit?: string): Promise<string> {
     return findRoot(process.cwd()).catch(() => findRoot(import.meta.dir));
 }
 
-/** Reports a missing or wrong project root as a message rather than a stack trace. */
+/** Reports an absent or incorrect project root with a short message. */
 async function load(start?: string): Promise<ProjectIndex> {
     try {
         return await indexProject(await rootOf(start));
@@ -41,8 +40,9 @@ function formatOf(options: FormatOptions): Format {
 }
 
 /**
- * The `search`, `show` and `packages` commands under one parent, so the same tree serves both
- * `typesec api` and the standalone `typesec-api`.
+ * Provides the `search`, `show` and `packages` commands for both `typesec api` and `typesec-api`.
+ *
+ * @category tooling
  */
 export function apiCommand(name: string): Command<[], {root?: string}> {
     const cli = new Command(name)
@@ -111,7 +111,7 @@ export function apiCommand(name: string): Command<[], {root?: string}> {
     return cli;
 }
 
-/** How the user reached this command: `typesec api` or `typesec-api`. */
+/** The command name that the caller used, either `typesec api` or `typesec-api`. */
 function invocation(command: Command<any, any>): string {
     const names: string[] = [];
 

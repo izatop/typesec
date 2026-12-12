@@ -12,22 +12,20 @@ import type {
 } from "../interfaces.mjs";
 
 /**
- * The internal shape of a stage: input first, context second.
- *
- * `Step<TInput, TOutput, TContext>` is a conditional type, so it stays deferred while `TContext` is
- * an unresolved parameter; the chain uses this loose shape instead and the public overloads keep the
- * precise one.
+ * The internal step signature takes the input first and the context second. TypeScript cannot resolve the
+ * conditional type `Step` until it knows `TContext`. The public overloads keep the exact types.
  */
 type ChainStep = Fn<[input: any, context: any], any>;
 
 /**
- * A pipeline over a typed input, staying synchronous until a stage returns a thenable.
+ * Runs the steps of a typed pipeline synchronously until a step returns a thenable.
+ *
  * @category pipeline
  */
 export class Pipeline<TInput, TOutput, TContext = void> implements PipelineContract<TInput, TOutput, TContext> {
     readonly #step: ChainStep;
 
-    /** Resolves the context once per run; absent on a pipeline that carries no context. */
+    /** Gets the context once per run. This member is absent for pipelines without a context. */
     protected readonly contextFactory: Fn<[], unknown> | undefined;
 
     constructor(step: ChainStep, contextFactory?: Fn<[], unknown>) {
@@ -35,7 +33,12 @@ export class Pipeline<TInput, TOutput, TContext = void> implements PipelineContr
         this.contextFactory = contextFactory;
     }
 
-    /** Appends a stage, which receives the awaited output of the one before it and the pipeline context. */
+    /**
+     * Adds a step to the pipeline.
+     * The step receives the result of the previous step and the pipeline context.
+     *
+     * @category pipeline
+     */
     public pipe<TNext>(
         step: RegularStep<Awaited<TOutput>, TNext, TContext>,
     ): PipelineContract<TInput, PipeResult<TOutput, TNext>, TContext>;
@@ -54,7 +57,12 @@ export class Pipeline<TInput, TOutput, TContext = void> implements PipelineContr
         });
     }
 
-    /** Runs the chain over a value of the pipeline's input type, resolving the context once. */
+    /**
+     * Runs the pipeline with a typed input.
+     * The pipeline gets the context once for each run.
+     *
+     * @category pipeline
+     */
     public run(value: TInput): TOutput {
         const context = this.contextFactory?.();
 
@@ -71,11 +79,17 @@ export class Pipeline<TInput, TOutput, TContext = void> implements PipelineContr
 }
 
 /**
- * A pipeline rooted in a schema, which may therefore start from unknown input.
+ * A pipeline that starts with a schema.
+ * The `parse` method accepts input of type `unknown`.
+ *
  * @category pipeline
  */
 export class ParsedPipeline<TInput, TOutput, TContext = void> extends Pipeline<TInput, TOutput, TContext> {
-    /** Validates unknown input with the root schema and runs the remaining stages. */
+    /**
+     * Validates unknown input with the root schema and runs the remaining stages.
+     *
+     * @category pipeline
+     */
     public parse(value: unknown): TOutput {
         return this.run(value as TInput);
     }

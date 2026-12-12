@@ -10,7 +10,8 @@ import {type BunRequest, FileSystemRouter, type MatchedRoute, type Serve, type S
 import {ServeError} from "./ServeError.mjs";
 
 /**
- * What an HTTP entrypoint receives: the request and the route that matched.
+ * The request and the route that matches it.
+ *
  * @category http
  */
 export type ServeInput = {
@@ -19,7 +20,8 @@ export type ServeInput = {
 };
 
 /**
- * Server configuration: which paths to route, extra Bun routes, CORS and the port.
+ * The server port, route paths, additional Bun routes and CORS settings.
+ *
  * @category http
  */
 export type ServeProtoConfig = {
@@ -30,25 +32,45 @@ export type ServeProtoConfig = {
 };
 
 /**
- * The HTTP protocol: a Bun server with file-system routing.
+ * Runs an HTTP server with Bun.
+ * Files in the `app` directory define routes.
+ * For example, `user/[id].mts` handles `/user/42`.
+ * A handler must return a `Response`.
+ * The server uses the status code from `ServeError` or 500 for other errors.
  *
- * Files under the application's `app` directory become routes in Next.js style, so `user/[id].mts` answers `/user/42`. A handler returns a `Response`; a thrown `ServeError` becomes its status, anything else a 500.
  * @category http
  * @category protocol
  */
 export class ServeProto extends ProtoAbstract<ServeInput> {
-    /** Configuration this protocol class serves with. */
+    /**
+     * The server configuration for this protocol.
+     *
+     * @category http
+     */
     public static config: ServeProtoConfig = {lookup: ["/*"]};
 
-    /** Servers currently running under this protocol, for tests and shutdown. */
+    /**
+     * The active servers for this protocol.
+     * Tests and shutdown procedures can access this list.
+     *
+     * @category http
+     */
     public static readonly instances: Server<undefined>[] = [];
 
-    /** An HTTP handler must return a `Response`. */
+    /**
+     * An HTTP handler must return a `Response`.
+     *
+     * @category http
+     */
     public static validate(value: unknown): value is Response {
         return value instanceof Response;
     }
 
-    /** Builds the file-system router over the application's `app` directory. */
+    /**
+     * Creates a router from the files in the `app` directory.
+     *
+     * @category http
+     */
     public static createRouter(args: MainArgs): FileSystemRouter {
         return new FileSystemRouter({
             dir: path.resolve(args.path),
@@ -58,7 +80,10 @@ export class ServeProto extends ProtoAbstract<ServeInput> {
     }
 
     /**
-     * A subclass carrying the given configuration, so one application can serve on its own port and paths.
+     * Returns a subclass with the specified configuration.
+     * Each application can use its own port and paths.
+     *
+     * @category http
      * @example ServeProto.configure({port: 8080, cors: "auto-allow-any"})
      */
     public static configure(config: Partial<ServeProtoConfig>): typeof ServeProto {
@@ -67,7 +92,11 @@ export class ServeProto extends ProtoAbstract<ServeInput> {
         };
     }
 
-    /** Starts the server and keeps it up until the runtime aborts. */
+    /**
+     * Starts the server and keeps it active until the runtime sends an abort signal.
+     *
+     * @category http
+     */
     public static async run(args: MainArgs): Promise<void> {
         const trace = wrap(this);
 

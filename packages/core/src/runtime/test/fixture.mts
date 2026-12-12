@@ -2,33 +2,40 @@ import {mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
-/** How the fixture process runs: plain `bun`, `bun --hot`, `bun --watch`, or `bun test` on the entry. */
+/** The command for the test process. The options are `bun`, `bun --hot`, `bun --watch` and `bun test`. */
 export type FixtureMode = "plain" | "hot" | "watch" | "test";
 
-/** How the fixture process ended; `killed` means the deadline stopped a process that did not end by itself. */
+/** The result of the test process. The value `killed` indicates that the process exceeded the time limit. */
 export type FixtureOutcome = {code: number | null; signal: NodeJS.Signals | number | null; killed: boolean};
 
-/** A real Bun process running a temporary entry, driven by the `@@` lines it prints. */
+/** A Bun process that runs a temporary file. Lines with the `@@` prefix identify test events. */
 export type Fixture = AsyncDisposable & {
-    /** Every `@@` line printed so far without the prefix or, given a name, the rest of each line `<name> <rest>`. */
+    /**
+     * Returns the event lines without the `@@` prefix. If you specify a name, the result contains only the
+     * text after that name.
+     */
     events(name?: string): readonly string[];
-    /** Waits for the next line after the previous match that equals `event` or starts with `event `, and returns it. */
+    /**
+     * Returns the next line that matches `event` or starts with `event` and a space. The search continues
+     * after the previous match.
+     */
     next(event: string): Promise<string>;
-    /** Waits until the process's stderr contains `text`. */
+    /** Waits until the standard error stream of the process contains `text`. */
     failure(text: string): Promise<void>;
-    /** Rewrites the entry, with the given source or the same one, so Bun sees a change. */
+    /** Writes the specified source or the original source to the file again. Bun detects the change. */
     save(source?: string): void;
     /** Sends the process a signal. */
     signal(signal: NodeJS.Signals): void;
-    /** Settles once the process has ended and all its output has been read. */
+    /** Waits for the process to stop and for the reader to collect all output. */
     readonly exited: Promise<FixtureOutcome>;
 };
 
 const src = `${import.meta.dir}/../..`;
 
 /**
- * The prelude of a fixture entry: the core modules it uses, by absolute path, and `emit(event)`, which prints a line
- * the parent reads. The entry is plain JavaScript, so an import it only needs for its side effect is not dropped.
+ * Supplies the initial JavaScript code for each test. It imports the core modules by absolute path and
+ * provides `emit(event)` for communication with the parent. JavaScript keeps imports that have only side
+ * effects.
  */
 export const prelude = `
     import {lifecycle} from ${JSON.stringify(`${src}/runtime/controller/lifecycle.mts`)};
@@ -42,8 +49,8 @@ export const prelude = `
 `;
 
 /**
- * Ends the child when the test runner is gone, so a killed runner leaves no watcher behind. It is created once from a
- * string, so no closure of an entry's generation outlives a reload, and it never keeps the process alive.
+ * Stops the child if the test runner stops. The watcher uses a string to avoid references to earlier
+ * generations after a reload. It does not keep the process active.
  */
 const watchdog = (parent: number) => `
     globalThis.watchdog ??= setInterval(new Function("process.ppid === ${parent} || process.kill(process.pid, 9)"), 250);
@@ -53,8 +60,8 @@ const watchdog = (parent: number) => `
 const flags = {plain: [], hot: ["--hot", "--no-clear-screen"], watch: ["--watch", "--no-clear-screen"], test: ["test"]};
 
 /**
- * Starts a real Bun process on a temporary entry. The process gets no timer that keeps it alive, so one that does not
- * end by itself is killed after 3 s, under the test runner's timeout, and reports `killed`.
+ * Starts a Bun process with a temporary file. No timer keeps the child active. If the process continues for
+ * more than three seconds, the test stops it and reports `killed`.
  */
 export function fixture(entry: string, mode: FixtureMode): Fixture {
     const dir = mkdtempSync(join(tmpdir(), "typesec-fixture-"));
@@ -104,7 +111,10 @@ export function fixture(entry: string, mode: FixtureMode): Fixture {
             notify();
         });
 
-    /** Settles once `found` returns a value, or rejects with the output so far when the process has ended without it. */
+    /**
+     * Returns the value from `found`. If the process stops before a match, the promise rejects with the output
+     * so far.
+     */
     const wait = <T,>(what: string, found: () => {value: T} | undefined): Promise<T> =>
         new Promise((resolve, reject) => {
             const check = () => {

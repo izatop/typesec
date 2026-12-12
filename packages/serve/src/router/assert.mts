@@ -1,7 +1,9 @@
 import {ServeError} from "../proto/ServeError.mjs";
 
 /**
- * Throws `ServeError` with the given status unless the value is truthy, and narrows it.
+ * Narrows the value if it converts to `true`.
+ * Otherwise, the function throws `ServeError` with the specified status code.
+ *
  * @category http
  * @example assert(user, "Not found", 404)
  */

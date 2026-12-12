@@ -8,47 +8,55 @@ import {migrateFiles} from "./migrations.mjs";
 import {mergeVscodeSettings} from "./vscode.mjs";
 
 /**
- * Answer to a script that the project defines differently: keep it, replace it, or replace it and
- * every later one without asking again.
+ * The response to a script conflict.
+ * You can keep the script, replace it or replace all remaining conflicts.
+ *
  * @category tooling
  */
 export type ScriptChoice = "keep" | "replace" | "all";
 
 /**
- * The questions `sync` asks before it overwrites anything the project already has.
+ * Requests approval for changes to existing files and scripts.
+ * Without a prompt, `sync` keeps local changes except for automatic settings updates and file migrations.
  *
- * Without one, `sync` keeps differing files and scripts, except automatic settings and file migrations.
  * @category tooling
  */
 export type SyncPrompt = {
-    /** Shown the diff from the project's file to the template; true replaces the file. */
+    /** Shows the differences between the local file and the template. A `true` response permits replacement. */
     replaceFile(file: string, diff: string): Promise<boolean>;
     replaceScript(name: string, current: string, proposed: string): Promise<ScriptChoice>;
-    /** TypeSec stopped shipping this script in favour of `replacement`; true removes it. */
+    /** A `true` response removes the obsolete script. The `replacement` field identifies the new script. */
     removeScript(name: string, current: string, replacement: string): Promise<boolean>;
-    /** TypeSec replaced this package with `replacement`; true removes it and its catalog entries. */
+    /**
+     * A `true` response removes the obsolete package and its catalog entries. The `replacement` field
+     * identifies the new package.
+     */
     removeDependency(name: string, replacement: string): Promise<boolean>;
 };
 
 /**
- * Where `sync` works and how it talks to the person running it.
+ * The target directory and the options for user interaction during synchronization.
+ *
  * @category tooling
  */
 export type SyncOptions = {
-    /** The project directory, holding its root `package.json`. */
+    /** The project directory that contains the root `package.json`. */
     target: string;
     /**
-     * The TypeSec checkout whose catalog the project receives; found from this module when omitted.
-     * It has to be the project itself or sit in the project's `vendor/`.
+     * The TypeSec checkout that supplies the catalog. By default, this module identifies the checkout. Use the
+     * project itself or a checkout in the `vendor/` directory of the project.
      */
     source?: string;
     /** Prepare a new project or use its vendored TypeSec when the CLI receives --target. */
     initialize?: boolean;
     prompt?: SyncPrompt;
-    /** Runs after `package.json` is written; `bun install` in the CLI, omitted to skip installing. */
+    /**
+     * Runs after the update to `package.json`. The CLI uses `bun install`. Omit this callback to skip
+     * installation.
+     */
     install?: (target: string) => Promise<void>;
     log?: (line: string) => void;
-    /** Names the backup directory; the current time when omitted. */
+    /** Supplies the backup directory name. The default is the current time. */
     now?: Date;
 };
 
@@ -67,7 +75,7 @@ const TEMPLATE = path.resolve(import.meta.dir, "../files");
 
 const BACKUP = ".backup";
 
-/** Where the packages of the submodules in `vendor/` live, at any depth. */
+/** The workspace pattern for packages at any depth in `vendor/`. */
 const VENDOR = "vendor/*/packages/**";
 
 const SCRIPTS: Record<string, string> = {
@@ -91,26 +99,29 @@ const DEV_DEPENDENCIES: Record<string, string> = {
     typescript: "catalog:build",
 };
 
-/** Scripts earlier versions of TypeSec added, by the script that took their place. */
+/** Obsolete scripts and their replacements. */
 const OBSOLETE_SCRIPTS: Record<string, string> = {
     "check:watch": "check:tsc:watch",
 };
 
-/** Dev dependencies earlier versions of TypeSec added, by the package that took their place. */
+/** Obsolete development dependencies and their replacements. */
 const OBSOLETE_DEPENDENCIES: Record<string, string> = {
     "@typescript/native-preview": "typescript",
 };
 
 /**
- * Brings a project that consumes TypeSec in line with it: configuration files, catalog entries,
- * workspace globs, dev dependencies and scripts.
+ * Updates the TypeSec configuration of a project.
+ * The command adds missing files, catalog entries, workspace patterns, development dependencies and scripts.
+ * It keeps existing version pins.
  *
- * Missing pieces are added. A file or script the project has in a different form is replaced only
- * when the prompt agrees, and a replaced file is moved to `.backup/<time>/` first. A script or dev
- * dependency that TypeSec stopped shipping is removed only when the prompt agrees. Catalog entries
- * and dependencies the project already pins are never changed otherwise.
- * VS Code settings are merged automatically, with template values winning and obsolete keys removed.
- * File migrations automatically remove known obsolete lines, backing up changed or deleted files.
+ * The command requests approval before it replaces a local file or script.
+ * It also requests approval to remove obsolete scripts and development dependencies.
+ * It moves each file that it replaces to `.backup/<time>/`.
+ *
+ * The command updates VS Code settings automatically.
+ * Template values have priority and the command removes obsolete keys.
+ * Automatic migrations remove known obsolete lines and make backups of files before changes or deletion.
+ *
  * @category tooling
  */
 export async function sync(options: SyncOptions): Promise<void> {
@@ -160,7 +171,7 @@ export async function sync(options: SyncOptions): Promise<void> {
     await options.install?.(target);
 }
 
-/** Find the target's checkout, or register the standard submodule on first use. */
+/** Finds the target checkout or registers the standard submodule on first use. */
 async function prepareVendor(target: string): Promise<string> {
     await mkdir(target, {recursive: true});
     for await (const file of new Bun.Glob("vendor/*/packages/bootstrap/package.json").scan({cwd: target})) {
@@ -237,7 +248,7 @@ async function syncFiles(target: string, now: Date, prompt: SyncPrompt | undefin
     if (backedUp || migrated) await ignoreBackups(target, log);
 }
 
-/** Keeps `.backup/` out of Git even when the project kept its own `.gitignore`. */
+/** Excludes `.backup/` from Git even if the project keeps its own `.gitignore`. */
 async function ignoreBackups(target: string, log: (line: string) => void) {
     const file = Bun.file(path.join(target, ".gitignore"));
     const current = (await file.exists()) ? await file.text() : "";
@@ -250,7 +261,7 @@ async function ignoreBackups(target: string, log: (line: string) => void) {
     log(`.gitignore: added /${BACKUP}/`);
 }
 
-/** The workspaces as an object, converting the short array form once something has to be added. */
+/** Converts the workspace array to an object when the configuration needs more entries. */
 function workspacesOf(manifest: Manifest): Exclude<Manifest["workspaces"], string[] | undefined> {
     if (Array.isArray(manifest.workspaces) || !manifest.workspaces) {
         manifest.workspaces = {packages: manifest.workspaces ?? []};
@@ -260,8 +271,8 @@ function workspacesOf(manifest: Manifest): Exclude<Manifest["workspaces"], strin
 }
 
 /**
- * Leaves `package.json` the way the project's own `fmt:check` expects it, key order included:
- * the keys sync adds land wherever they were created.
+ * Formats `package.json` for the project check `fmt:check`. The formatter also puts new keys in the correct
+ * order.
  */
 async function format(target: string, log: (line: string) => void) {
     const proc = Bun.spawn(["bun", "fmt", "--no-script", "package.json"], {
@@ -274,14 +285,14 @@ async function format(target: string, log: (line: string) => void) {
 }
 
 /**
- * The scripts the project receives. Inside a project `typesec api` indexes that project, so one
- * that holds TypeSec as a submodule also gets `typesec:api`, pointed at the submodule.
+ * Selects the project scripts. The command `typesec api` searches the project. If the project has a TypeSec
+ * submodule, `typesec:api` searches the submodule.
  */
 function scriptsFor(submodule: string): Record<string, string> {
     return submodule === "" ? SCRIPTS : {...SCRIPTS, "typesec:api": `typesec api --root ${submodule}`};
 }
 
-/** The packages of every submodule in `vendor/` become workspaces of the project, TypeSec among them. */
+/** Adds all submodule packages in `vendor/` to the project workspaces, including TypeSec packages. */
 function syncWorkspaces(manifest: Manifest, log: (line: string) => void) {
     const listed = Array.isArray(manifest.workspaces) ? manifest.workspaces : manifest.workspaces?.packages;
     if (listed?.includes(VENDOR)) return;
@@ -291,7 +302,7 @@ function syncWorkspaces(manifest: Manifest, log: (line: string) => void) {
     log(`workspaces: added ${VENDOR}`);
 }
 
-/** TypeSec's packages name their dependencies through `catalog:`, which resolves against the project. */
+/** Resolves `catalog:` dependencies of TypeSec packages against the project catalog. */
 function syncCatalogs(manifest: Manifest, typesec: Manifest, log: (line: string) => void) {
     const from = typesec.workspaces && !Array.isArray(typesec.workspaces) ? typesec.workspaces : {};
     const own = () => (Array.isArray(manifest.workspaces) ? undefined : manifest.workspaces);
@@ -317,7 +328,7 @@ function syncCatalogs(manifest: Manifest, typesec: Manifest, log: (line: string)
     }
 }
 
-/** The entries of TypeSec's catalog the project lacks; a version the project pins is left alone. */
+/** Adds missing entries from the TypeSec catalog. Existing version pins stay unchanged. */
 function missingEntries(
     label: string,
     typesec: Catalog | undefined,
@@ -341,7 +352,7 @@ function missingEntries(
     return Object.keys(missing).length > 0 ? missing : undefined;
 }
 
-/** Every catalog the manifest holds, at the top level and under `workspaces`. */
+/** All catalogs in the manifest, at the top level and under `workspaces`. */
 function catalogsOf(manifest: Manifest): Catalog[] {
     const workspaces = Array.isArray(manifest.workspaces) ? undefined : manifest.workspaces;
     const groups = [manifest.catalogs, workspaces?.catalogs].flatMap((catalogs) => Object.values(catalogs ?? {}));
@@ -349,7 +360,7 @@ function catalogsOf(manifest: Manifest): Catalog[] {
     return [manifest.catalog, workspaces?.catalog, ...groups].filter((catalog) => catalog !== undefined);
 }
 
-/** Offers to drop a dev dependency TypeSec replaced, with the catalog entries that pinned it. */
+/** Requests approval to remove an obsolete development dependency and its catalog entries. */
 async function removeDependencies(manifest: Manifest, prompt: SyncPrompt | undefined, log: (line: string) => void) {
     for (const [name, replacement] of Object.entries(OBSOLETE_DEPENDENCIES)) {
         const catalogs = catalogsOf(manifest).filter((catalog) => catalog[name] !== undefined);
@@ -379,7 +390,7 @@ function syncDependencies(manifest: Manifest, log: (line: string) => void) {
     }
 }
 
-/** Offers to drop a script TypeSec replaced; the project may have changed it, so the prompt sees it. */
+/** Shows the local script and requests approval to remove it. The project can have local changes. */
 async function removeScripts(manifest: Manifest, prompt: SyncPrompt | undefined, log: (line: string) => void) {
     const scripts = manifest.scripts ?? {};
 

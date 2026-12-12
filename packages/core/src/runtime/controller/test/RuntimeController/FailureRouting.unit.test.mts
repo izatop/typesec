@@ -2,7 +2,7 @@ import {describe, expect, test} from "bun:test";
 
 const controller = `${import.meta.dir}/../..`;
 
-/** Runs a scenario in a child process, since routing aborts the real lifecycle; it reports escaped failures too. */
+/** Uses a child process to isolate runtime shutdown. The test also reports unhandled failures. */
 const observe = (scenario: string): Record<string, unknown> => {
     const script = `
         import {lifecycle} from ${JSON.stringify(`${controller}/lifecycle.mts`)};

@@ -2,25 +2,30 @@ import type {Arrayify, Fn, LikeString} from "@typesec/the";
 import {isArray, isObject} from "radash";
 
 /**
- * A cache key carried by an object's `name`.
+ * An object that supplies its `name` as a cache key.
+ *
  * @category cache
  */
 export type CacheNamedKey = {name: string};
 /**
- * A cache key: a string-like value, a named object, or an array of them joined by `/`.
+ * A string-like value, a named object or an array of these values.
+ * A slash separates the parts of an array key.
+ *
  * @category cache
  */
 export type CacheKey = Arrayify<CacheNamedKey | LikeString>;
 /**
- * The process-wide backing store behind `persist`.
+ * The shared cache for `persist` in this process.
+ *
  * @category cache
  */
 export const store = new Map();
 
 /**
- * Returns the cached value for a key, computing and storing it on first use.
+ * Calculates and stores a value on the first request for a key.
+ * Later requests return the stored value.
+ * The cache keeps the value until the process ends.
  *
- * The cache lives for the process and is never evicted, so use it for values that stay valid for a run.
  * @category cache
  * @example persist(["user", id], () => db.user(id))
  */

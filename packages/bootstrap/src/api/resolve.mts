@@ -6,26 +6,24 @@ import {extract, type FileSurface, type RawSymbol} from "./extract.mjs";
 import type {PackageEntry, ProjectIndex, SymbolEntry} from "./interfaces.mjs";
 import {findRoot, readWorkspace, type WorkspacePackage} from "./workspace.mjs";
 
-/** Where a public name ends up: the module that declares it, under which local name. */
+/** The source module and local name for a public export. */
 type Origin = {
     file: string;
     local: string;
 };
 
-/** Extensions a package's sources may use. */
+/** The file extensions for package source files. */
 const sourceExtensions = [".mts", ".tsx"];
 
 const sourceGlob = new Glob("src/**/*.{mts,tsx}");
 
 /**
- * Builds the public API index of a TypeSec project.
+ * Builds the API index for a TypeSec project.
+ * You can start in any directory in the project.
+ * The index follows exports and re-exports to find the public import path for each symbol.
+ * If no entry point exposes a symbol, its import path is `null`.
  *
- * Every module is parsed, then each package's `exports` map is walked through its re-export
- * chain, so a symbol carries the specifier a caller would actually import it from. A symbol
- * its own module exports but no entry point re-exports gets a `null` import and reads as
- * internal — that is how an unreachable export shows up.
- *
- * `start` may be any directory inside a checkout; the root is found by walking up from it.
+ * @category tooling
  */
 export async function indexProject(start: string): Promise<ProjectIndex> {
     const root = await findRoot(start);
@@ -72,7 +70,7 @@ async function sourcesOf(entry: WorkspacePackage): Promise<string[]> {
     return files.sort();
 }
 
-/** Maps every reachable origin to the specifier callers should import it from. */
+/** Finds the public import path for each declaration that callers can access. */
 function publicNames(entry: WorkspacePackage, files: Map<string, FileSurface>): Map<string, string> {
     const imports = new Map<string, string>();
 
@@ -90,10 +88,8 @@ function publicNames(entry: WorkspacePackage, files: Map<string, FileSurface>): 
 }
 
 /**
- * A subpath beats the package root.
- *
- * The project imports helpers that way itself — `@typesec/the/fn` rather than `@typesec/the` —
- * so the index points at the same specifier the code around it uses.
+ * Gives a module path priority over the package root. For example, the index selects `@typesec/the/fn` when
+ * `@typesec/the` also exports the symbol.
  */
 function preferable(candidate: string, known: string, root: string): boolean {
     if (known === root && candidate !== root) return true;
@@ -103,11 +99,9 @@ function preferable(candidate: string, known: string, root: string): boolean {
 }
 
 /**
- * Walks a module's exports and re-exports into the origins they expose.
- *
- * `visiting` guards against an import cycle and is cleared on the way out, because a module reached
- * along a second path has to answer with its names again — otherwise a named re-export of a module
- * some other branch already walked would come up empty.
+ * Finds the original declaration for each export and re-export. The `visiting` set prevents cycles. The
+ * function removes a module from the set after each visit. A different branch can then find the same module
+ * and its named exports.
  */
 function reachable(file: string, files: Map<string, FileSurface>, visiting: Set<string>): Map<string, Origin> {
     const names = new Map<string, Origin>();
@@ -145,10 +139,8 @@ function reachable(file: string, files: Map<string, FileSurface>, visiting: Set<
 }
 
 /**
- * Resolves a relative specifier to the file it names.
- *
- * Sources import each other by the extension they compile to, or by none at all, so the compiled
- * suffix is swapped for each source extension and a bare path is also tried as a directory.
+ * Finds the source file for a relative import. The function tries the source extensions in place of the
+ * compiled extension. If the path has no extension, the function also checks for a directory.
  */
 function resolveSpecifier(from: string, specifier: string, files: Map<string, FileSurface>): string | null {
     if (!specifier.startsWith(".")) return null;
