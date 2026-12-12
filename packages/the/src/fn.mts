@@ -251,10 +251,11 @@ function isNotThrow(fn: Fn<[], unknown>): boolean {
 }
 
 /**
- * Creates a stub function that ignores its arguments.
- * It returns the specified value or `undefined` if the value is absent or `null`.
+ * Creates a function that ignores its arguments and returns the same value on every call.
+ * If you omit the value or pass `null` or `undefined`, the function returns `undefined`.
  *
  * @category control
+ * @example const deny = fn.stub(false);
  */
 function stub<A extends unknown[]>(): Fn<A, never>;
 function stub<A extends unknown[], R>(returns: R): Fn<A, R>;

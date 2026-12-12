@@ -17,6 +17,19 @@ describe("fn utils", () => {
         expect(is(null, "object")).toBeTrue();
     });
 
+    it("stub ignores arguments and returns the same value on every call", () => {
+        const deny = fn.stub(false);
+
+        expect(deny("read")).toBeFalse();
+        expect(deny("write", 1)).toBeFalse();
+    });
+
+    it("stub returns undefined for omitted or nullish values", () => {
+        expect(fn.stub()()).toBeUndefined();
+        expect(fn.stub(null)()).toBeUndefined();
+        expect(fn.stub(undefined)()).toBeUndefined();
+    });
+
     it("isInstance(value)", () => {
         expect(isInstance({})).toBeTrue();
         expect(isInstance([])).toBeTrue();
