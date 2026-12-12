@@ -109,10 +109,12 @@ console.log(object.has(profile, "token")); // false
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fn.is`            | Compare the result of `typeof` with the specified type.                                                                                             |
 | `fn.isInstance`    | Check if the value is an object or an array. The check excludes `null`.                                                                             |
+| `fn.isWeakKey`     | Check if a value can be a `WeakMap` key. Objects, functions and symbols outside the global symbol registry qualify.                                 |
 | `fn.isNullable`    | Check if the value is `null`.                                                                                                                       |
 | `fn.isNullish`     | Check if the value is `null` or `undefined`.                                                                                                        |
 | `fn.truify`        | Check if the value converts to `true`.                                                                                                              |
 | `fn.when`          | Select a value or a callback. If the input converts to `true`, the first callback receives the input. Otherwise, the function uses the alternative. |
+| `fn.stub`          | Create a function that ignores its arguments and returns a fixed value. An omitted, `null` or `undefined` value yields `undefined`.                 |
 | `fn.fnify`         | Convert a value to a function that returns the value. If the input is a function, it stays unchanged.                                               |
 | `fn.defnify`       | Call a function without arguments. If the input is not a function, the result is the input.                                                         |
 | `fn.invoke`        | Call a function with the specified arguments. If the input is not a function, the result is the input.                                              |
@@ -127,7 +129,7 @@ console.log(object.has(profile, "token")); // false
 
 You can also import the following functions by name.
 
-- For type checks, use `is`, `isInstance`, `isNullable`, `isNullish`, `truify`.
+- For type checks, use `is`, `isInstance`, `isWeakKey`, `isNullable`, `isNullish`, `truify`.
 - For function calls, use `when`, `fnify`, `defnify`, `invoke`.
 
 ```ts

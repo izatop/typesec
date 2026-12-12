@@ -1,6 +1,6 @@
 import {describe, expect, it} from "bun:test";
 
-import {defnify, fn, fnify, invoke, is, isInstance, isNullable, isNullish, when} from "../../fn.mjs";
+import {defnify, fn, fnify, invoke, is, isInstance, isNullable, isNullish, isWeakKey, when} from "../../fn.mjs";
 
 describe("fn utils", () => {
     it("is(value, type)", () => {
@@ -35,6 +35,20 @@ describe("fn utils", () => {
         expect(isInstance([])).toBeTrue();
         expect(isInstance(null)).toBeFalse();
         expect(isInstance(1 as unknown)).toBeFalse();
+    });
+
+    it("isWeakKey accepts objects, functions and non-registered symbols", () => {
+        expect(fn.isWeakKey).toBe(isWeakKey);
+        expect(isWeakKey(Object.freeze({}))).toBeTrue();
+        expect(isWeakKey(() => undefined)).toBeTrue();
+        expect(isWeakKey(Symbol("key"))).toBeTrue();
+        expect(isWeakKey(Symbol.iterator)).toBeTrue();
+    });
+
+    it("isWeakKey rejects registered symbols and other primitives", () => {
+        for (const value of [Symbol.for("key"), null, undefined, false, 0, 0n, "key"]) {
+            expect(isWeakKey(value)).toBeFalse();
+        }
     });
 
     it("isNullable(value)", () => {

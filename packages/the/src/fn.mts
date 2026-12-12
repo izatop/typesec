@@ -55,6 +55,17 @@ export function isInstance<T extends Rec>(value: unknown): value is T {
 }
 
 /**
+ * Checks whether a value can be a `WeakMap` key or a `WeakSet` member.
+ * Objects, functions and symbols outside the global symbol registry qualify.
+ *
+ * @category guard
+ * @example if (isWeakKey(value)) seen.add(value);
+ */
+export function isWeakKey(value: unknown): value is WeakKey {
+    return isInstance(value) || is(value, "function") || (is(value, "symbol") && Symbol.keyFor(value) === undefined);
+}
+
+/**
  * Selects `then` if the value converts to `true`.
  * Otherwise, the function selects the alternative.
  * Each option can be a value or a function.
@@ -279,6 +290,7 @@ export const fn = {
     defnify,
     invoke,
     isInstance,
+    isWeakKey,
     isNullable,
     isNullish,
     isThrow,
