@@ -108,6 +108,7 @@ console.log(object.has(profile, "token")); // false
 | Function           | Purpose                                                                                                                                             |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fn.is`            | Compare the result of `typeof` with the specified type.                                                                                             |
+| `fn.isConstructor` | Check whether the value supports `new` without calling it. Regular functions can also be constructors.                                              |
 | `fn.isInstance`    | Check if the value is an object or an array. The check excludes `null`.                                                                             |
 | `fn.isWeakKey`     | Check if a value can be a `WeakMap` key. Objects, functions and symbols outside the global symbol registry qualify.                                 |
 | `fn.isNullable`    | Check if the value is `null`.                                                                                                                       |
@@ -129,7 +130,7 @@ console.log(object.has(profile, "token")); // false
 
 You can also import the following functions by name.
 
-- For type checks, use `is`, `isInstance`, `isWeakKey`, `isNullable`, `isNullish`, `truify`.
+- For type checks, use `is`, `isConstructor`, `isInstance`, `isWeakKey`, `isNullable`, `isNullish`, `truify`.
 - For function calls, use `when`, `fnify`, `defnify`, `invoke`.
 
 ```ts
@@ -313,7 +314,7 @@ For `task.run`, supply the arguments as a tuple or as a function that returns a 
 | `async.isAsyncGeneratorFunction` | Is the value an asynchronous generator function?          |
 | `async.isAsyncGenerator`         | Is the value an asynchronous generator object?            |
 
-### Time limits and batches
+### Time limits
 
 Specify the time limit for `DeadlineTimeout` in milliseconds.
 If the time limit expires, the returned promise rejects.
@@ -323,26 +324,15 @@ The original operation continues.
 | ---------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `DeadlineTimeout.race`       | Set a time limit for one promise.                                                                        |
 | `DeadlineTimeout.allSettled` | Set one time limit for all promises. The results include individual rejections and keep the input order. |
-| `DeferredBatch.enqueue`      | Add an item to a batch. A timer starts the cleanup callback for the batch.                               |
 
 ```ts
-import {DeadlineTimeout, DeferredBatch} from "@typesec/the/async";
+import {DeadlineTimeout} from "@typesec/the/async";
 import {task} from "@typesec/the/task";
 
 const deadline = new DeadlineTimeout(1000); // milliseconds
 const result = await task.settle(deadline.race(Promise.resolve(42)));
 console.log(result.status); // fulfilled
-
-const cleanup = new DeferredBatch<string>((ids) => {
-    console.log(ids.join(", ")); // a, b
-});
-await task.all([cleanup.enqueue("a"), cleanup.enqueue("b")]);
 ```
-
-The cleanup callback processes one batch at a time.
-If you add items during cleanup, the next batch receives them.
-Do not wait for the next batch inside the callback.
-The next batch cannot start until the callback finishes.
 
 ## References and constructors
 
@@ -351,7 +341,8 @@ Use `ReadonlyRef` to assign a value only once.
 
 ### Ref
 
-The first call to `Ref.ensure` starts the factory function.
+If you supply a factory, the first call to `Ref.ensure` starts it.
+Without a factory, set a value with `Ref.replace` before calling `Ref.ensure`.
 If the factory returns a promise, all callers share the same pending promise.
 The reference stores the result or the error.
 After a failure, subsequent calls throw the stored error.
@@ -363,6 +354,7 @@ After a failure, subsequent calls throw the stored error.
 | `Ref.persisted`             | Check if the reference contains a pending promise or a result.                                                    |
 | `Ref.update`                | Call the factory again. If you supply a state, the method stores that state without a call to the factory.        |
 | `Ref.replace`               | Replace the current value with a new value or promise. The result of an earlier promise cannot change this value. |
+| `Ref.reset`                 | Clear the cache without cancelling pending work or starting the factory.                                          |
 
 ### ReadonlyRef
 
@@ -439,6 +431,7 @@ console.log(seen.join(", ")); // 25
 | `withDisposablePending` | Put a value in a promise that has a cleanup function.                                                                                    |
 | `isDisposable`          | Check for the `Symbol.dispose` property.                                                                                                 |
 | `isAsyncDisposable`     | Check for the `Symbol.asyncDispose` property.                                                                                            |
+| `isAnyDisposable`       | Check for either the `Symbol.dispose` or the `Symbol.asyncDispose` property.                                                             |
 | `dispose`               | Release a resource. If both methods exist, the function uses `Symbol.asyncDispose`. If neither method exists, the function does nothing. |
 
 If a task owns a resource, use `task.run` for cleanup.

@@ -9,6 +9,7 @@ const runtime = RuntimeController.use();
 async function freshHostess(): Promise<typeof import("./Hostess.mjs").Hostess> {
     // Each module instance owns a singleton and a termination queue.
     const {Hostess} = await import(`./Hostess.mts?test=${crypto.randomUUID()}`);
+
     return Hostess;
 }
 
@@ -35,13 +36,13 @@ describe("Hostess", () => {
         using release = spyOn(runtime.getHost(), "release").mockResolvedValue(undefined);
         using close = spyOn(runtime.getHost(), "close").mockResolvedValue(undefined);
 
-        Hostess.increment();
-        Hostess.increment();
+        await Hostess.increment();
+        await Hostess.increment();
 
         const announcements = [
-            ["enqueue", runtime],
+            ["enqueue", runtime.getHost()],
             ["next", 1, 1],
-            ["enqueue", runtime],
+            ["enqueue", runtime.getHost()],
             ["next", 2, 2],
         ];
         expect(events).toEqual(announcements);
@@ -52,6 +53,34 @@ describe("Hostess", () => {
         expect(events).toEqual([...announcements, ["terminate", 2], ["release", []]]);
         expect(release).toHaveBeenCalledTimes(2);
         expect(close).not.toHaveBeenCalled();
+    });
+
+    test("keeps one release timer for three consecutive generation changes", async () => {
+        const Hostess = await freshHostess();
+        const released = Promise.withResolvers<void>();
+        const terminate = mock();
+        Hostess.use().on("termination.terminate", terminate);
+        Hostess.use().once("termination.release", () => released.resolve());
+        using release = spyOn(runtime.getHost(), "release").mockResolvedValue(undefined);
+
+        jest.useFakeTimers();
+        try {
+            await Hostess.increment();
+            await Hostess.increment();
+            await Hostess.increment();
+
+            expect(jest.getTimerCount()).toBe(1);
+            expect(release).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(1);
+            await released.promise;
+
+            expect(terminate.mock.calls).toEqual([[3]]);
+            expect(release).toHaveBeenCalledTimes(3);
+            expect(jest.getTimerCount()).toBe(0);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     test("queues a generation change during release for a separate batch", async () => {
@@ -74,10 +103,10 @@ describe("Hostess", () => {
                 return finish.promise;
             });
 
-        Hostess.increment();
+        await Hostess.increment();
         await started.promise;
 
-        Hostess.increment();
+        await Hostess.increment();
         expect(Hostess.use().serial).toBe(2);
 
         finish.resolve();
@@ -105,8 +134,8 @@ describe("Hostess", () => {
         const report = mock();
         Hostess.use().on("termination.release", report);
 
-        Hostess.increment();
-        Hostess.increment();
+        await Hostess.increment();
+        await Hostess.increment();
         await started.promise;
 
         expect(release).toHaveBeenCalledTimes(2);
@@ -136,7 +165,7 @@ describe("Hostess", () => {
         jest.useFakeTimers();
 
         try {
-            Hostess.increment();
+            await Hostess.increment();
             jest.advanceTimersToNextTimer();
             expect(release).toHaveBeenCalledTimes(1);
 

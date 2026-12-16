@@ -2,6 +2,7 @@ import {describe, expect, mock, test} from "bun:test";
 
 import {
     dispose,
+    isAnyDisposable,
     isAsyncDisposable,
     isDisposable,
     toAsyncDisposable,
@@ -21,6 +22,24 @@ describe("disposable", () => {
         expect(isAsyncDisposable(toAsyncDisposable(cleanup))).toBeTrue();
         expect(isAsyncDisposable(callable)).toBeFalse();
         expect(isDisposable(null)).toBeFalse();
+    });
+
+    test("isAnyDisposable accepts either cleanup method", () => {
+        expect(isAnyDisposable(toDisposable(mock()))).toBeTrue();
+        expect(isAnyDisposable(toAsyncDisposable(mock()))).toBeTrue();
+        expect(isAnyDisposable({})).toBeFalse();
+    });
+
+    test("withDisposable uses a single function as its own cleanup", () => {
+        const cleanup = mock(() => 42);
+
+        {
+            using callable = withDisposable(cleanup);
+            expect(callable).toBe(cleanup);
+            expect(cleanup).not.toHaveBeenCalled();
+        }
+
+        expect(cleanup).toHaveBeenCalledTimes(1);
     });
 
     test("dispose awaits async cleanup in preference to sync cleanup", async () => {

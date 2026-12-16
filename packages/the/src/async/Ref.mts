@@ -1,4 +1,4 @@
-import {assert} from "../assert.mts";
+import {assert, AssertionException} from "../assert.mts";
 import {async} from "../async.mts";
 import {Dispatcher} from "../dispatcher.mts";
 import type {Fn} from "../type.mts";
@@ -22,42 +22,26 @@ export type RefResult<T> =
 export type RefState<T> = RefResult<T> | {state: "none"};
 
 /**
- * Extracts the value type from `Promise` or `PromiseLike`.
- * Other types stay unchanged.
- *
- * @category lib
- */
-export type RefValue<T> = T extends PromiseLike<infer R> ? R : T;
-
-/**
- * The return type of `ensure`.
- * A synchronous factory gives `T`.
- * For an asynchronous factory, the result is `R | Promise<R>`.
- *
- * @category lib
- */
-export type RefReturn<T> = T extends PromiseLike<infer R> ? R | Promise<R> : T;
-
-/**
  * A lazy cache for a synchronous or asynchronous factory.
  * Concurrent callers share one pending promise.
- * The cache keeps the value or error until `update` or `replace` changes it.
+ * Use `reset` to clear the cache or `replace` to supply a value without a factory.
  *
  * @category lib
- * @example new Ref(() => 42).ensure()
- * @example await new Ref(() => loadUser(id)).ensure()
+ * @example
+ * const ref = new Ref<number>()
+ * ref.replace(42)
+ * ref.ensure() // 42
  */
-export class Ref<T> extends Dispatcher<{update: [RefState<RefValue<T>>]}> {
+export class Ref<T> extends Dispatcher<{update: [RefState<Awaited<T>>]}> {
     /** The current value, pending operation or error. The reference is initially empty. */
-    #state: RefState<RefValue<T>> = {state: "none"};
+    #state: RefState<Awaited<T>> = {state: "none"};
 
-    readonly #factory: Fn<[], T>;
+    readonly #factory?: Fn<[], T>;
 
     /**
-     * Creates an empty reference. The first request calls the factory, which can return a value, a promise or
-     * a thenable.
+     * Creates an empty reference with an optional factory.
      */
-    constructor(factory: Fn<[], T>) {
+    constructor(factory?: Fn<[], T>) {
         super();
         this.#factory = factory;
     }
@@ -68,7 +52,7 @@ export class Ref<T> extends Dispatcher<{update: [RefState<RefValue<T>>]}> {
      *
      * @category lib
      */
-    public get ref(): RefState<RefValue<T>> {
+    public get ref(): RefState<Awaited<T>> {
         return this.#state;
     }
 
@@ -87,19 +71,38 @@ export class Ref<T> extends Dispatcher<{update: [RefState<RefValue<T>>]}> {
      *
      * @category lib
      */
-    public persist(): RefReturn<T> {
+    public persist(): T | Awaited<T> {
         return this.ensure();
     }
 
     /**
-     * Starts the factory on first use.
+     * Clears the cached value, pending promise or error without calling the factory.
+     * Pending work continues, but its result cannot change the cache after a reset.
+     *
+     * @category lib
+     * @example
+     * let calls = 0
+     * const ref = new Ref(() => ++calls)
+     * ref.ensure() // 1
+     * ref.reset()
+     * ref.ensure() // 2
+     * @see Ref.update
+     */
+    public reset(): void {
+        this.#state = {state: "none"};
+    }
+
+    /**
+     * Starts the factory on first use or after a reset.
+     * If the cache is empty and no factory exists, this method throws synchronously.
      * Callers share the pending promise and then get the cached value.
      * After a failure, subsequent calls throw the stored error synchronously.
      *
      * @category lib
-     * @example const value = await ref.ensure()
+     * @see Ref.reset
+     * @see Ref.replace
      */
-    public ensure(): RefReturn<T> {
+    public ensure(): T | Awaited<T> {
         if (this.#state.state === "none") {
             this.#state = this.#update();
         }
@@ -110,7 +113,7 @@ export class Ref<T> extends Dispatcher<{update: [RefState<RefValue<T>>]}> {
 
         assert(this.#state.state === "persisted" || this.#state.state === "pending", "Ref is in an unexpected state");
 
-        return this.#state.value as RefReturn<T>;
+        return this.#state.value as T;
     }
 
     /**
@@ -119,31 +122,33 @@ export class Ref<T> extends Dispatcher<{update: [RefState<RefValue<T>>]}> {
      *
      * @category lib
      */
-    public replace(value: T | RefValue<T>) {
+    public replace(value: T): void {
         this.#state = this.#result(value);
     }
 
     /**
-     * Calls the factory again to refresh the cache.
+     * Calls the factory to refresh the cache.
+     * Without a factory or an explicit state, the cache stores an assertion error.
      * If you supply a state, the method stores it directly.
      *
      * @category lib
      */
-    public update(ref?: RefResult<RefValue<T>>) {
+    public update(ref?: RefResult<Awaited<T>>): void {
         this.#state = ref ?? this.#update();
     }
 
-    #update(): RefResult<RefValue<T>> {
+    #update(): RefResult<Awaited<T>> {
         try {
+            assert(this.#factory, new AssertionException("No factory provided"));
             return this.#result(this.#factory());
         } catch (error) {
             return {state: "error", error};
         }
     }
 
-    #result(value: T | RefValue<T>): RefResult<RefValue<T>> {
+    #result(value: T): RefResult<Awaited<T>> {
         if (async.isThenable(value)) {
-            const promise = Promise.resolve(value) as Promise<RefValue<T>>;
+            const promise = Promise.resolve(value) as Promise<Awaited<T>>;
             const pending = {state: "pending", value: promise} as const;
             promise.then(
                 (value) => {
@@ -157,6 +162,6 @@ export class Ref<T> extends Dispatcher<{update: [RefState<RefValue<T>>]}> {
             return pending;
         }
 
-        return {state: "persisted", value: value as RefValue<T>};
+        return {state: "persisted", value: value as Awaited<T>};
     }
 }

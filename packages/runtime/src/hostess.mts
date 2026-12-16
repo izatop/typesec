@@ -1,7 +1,7 @@
 import {Hostess} from "./hostess/Hostess.mjs";
 
 if (globalThis.Hostess) {
-    globalThis.Hostess.increment();
+    await globalThis.Hostess.increment();
 } else {
     globalThis.Hostess = Hostess;
 }

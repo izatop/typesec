@@ -1,0 +1,191 @@
+import {describe, expect, it} from "bun:test";
+
+import {runtime} from "@typesec/runtime";
+import {ApplicationException, AssertionException} from "@typesec/the";
+
+import {resolve, resource} from "./resource.mjs";
+import {ResourceRegistry} from "./resource/ResourceRegistry.mjs";
+
+describe("resource()", () => {
+    it("shares the first result across the factory and its container", async () => {
+        let calls = 0;
+        const create = () => ++calls;
+        const counter = resource(create);
+
+        expect(calls).toBe(0);
+        expect(await resolve(counter)).toBe(1);
+        expect(await resolve(create)).toBe(1);
+        expect(calls).toBe(1);
+    });
+
+    it("shares pending work and caches an undefined result", async () => {
+        const pending = Promise.withResolvers<void>();
+        let calls = 0;
+        const container = resource(() => {
+            calls++;
+            return pending.promise;
+        }, "persistent");
+
+        const first = resolve(container);
+        const second = resolve(container);
+        expect(calls).toBe(1);
+
+        pending.resolve();
+        expect(await Promise.all([first, second])).toEqual([undefined, undefined]);
+        expect(await resolve(container)).toBeUndefined();
+        expect(calls).toBe(1);
+    });
+
+    it("retries a failed persistent factory and keeps the first success", async () => {
+        const error = new Error("offline");
+        let calls = 0;
+        const container = resource(() => {
+            if (++calls === 1) throw error;
+            return calls;
+        });
+
+        expect(resolve(container)).rejects.toBe(error);
+        expect(await resolve(container)).toBe(2);
+        expect(await resolve(container)).toBe(2);
+    });
+
+    it("calls a factory on each resolution even after a rejection", async () => {
+        const error = new Error("offline");
+        let calls = 0;
+        const counter = resource(async () => {
+            if (++calls === 1) throw error;
+            return calls;
+        }, "factory");
+
+        expect(resolve(counter)).rejects.toBe(error);
+        expect(await resolve(counter)).toBe(2);
+        expect(await resolve(counter)).toBe(3);
+    });
+
+    it("uses the static persist method once", async () => {
+        class Session {
+            static persist() {
+                return new this();
+            }
+        }
+
+        const container = resource(Session);
+        const session = await resolve(Session);
+
+        expect(session).toBeInstanceOf(Session);
+        expect(await resolve(container)).toBe(session);
+    });
+
+    it("calls the static factory method for each request", async () => {
+        class Session {
+            static async factory() {
+                return new this();
+            }
+        }
+
+        resource(Session);
+        const first = await resolve(Session);
+        const second = await resolve(Session);
+
+        expect(first).toBeInstanceOf(Session);
+        expect(second).toBeInstanceOf(Session);
+        expect(second).not.toBe(first);
+    });
+
+    it("throws synchronously for missing and duplicate registrations", async () => {
+        const create = () => ({});
+        expect(() => resolve(create)).toThrow(AssertionException);
+
+        const original = resource(create);
+        expect(() => resource(create, "factory")).toThrow(AssertionException);
+        expect(await resolve(create)).toBe(await original.resolve());
+    });
+
+    it("rejects constructible functions without a static strategy", () => {
+        function create() {
+            return 1;
+        }
+
+        expect(() => resource(create)).toThrow(ApplicationException);
+    });
+
+    it("rejects unknown strategies before registration", () => {
+        const create = () => 1;
+
+        // @ts-expect-error Check an invalid strategy from an untyped caller.
+        expect(() => resource(create, "unknown")).toThrow(ApplicationException);
+        expect(() => resolve(create)).toThrow(AssertionException);
+    });
+});
+
+describe("ResourceRegistry", () => {
+    it("isolates task registrations and keeps the helpers bound to the runtime", async () => {
+        await using task = runtime().spawn();
+        const registry = ResourceRegistry.use(task);
+        const create = () => ({});
+        const local = registry.createFactory(create);
+
+        await task.with(async () => {
+            expect(ResourceRegistry.use()).toBe(registry);
+            expect(() => resolve(create)).toThrow(AssertionException);
+
+            const shared = resource(create);
+            expect(await resolve(create)).toBe(await shared.resolve());
+            expect(await registry.resolve(create)).not.toBe(await resolve(create));
+            expect(await resolve(local)).toBe(await registry.resolve(create));
+        });
+    });
+
+    it("keeps runtime resources alive when the registering task closes", async () => {
+        let releases = 0;
+        const create = () => ({
+            [Symbol.dispose]() {
+                releases++;
+            },
+        });
+
+        await using child = runtime().spawn();
+        const shared = await child.with(() => resource(create));
+        const value = await child.with(() => resolve(create));
+
+        await child.disposeAsync();
+        expect(releases).toBe(0);
+        expect(await resolve(create)).toBe(value);
+
+        await shared.disposeAsync();
+        expect(releases).toBe(1);
+    });
+
+    it("disposes each distinct result once when the controller closes", async () => {
+        const disposed: string[] = [];
+        const shared = {
+            [Symbol.dispose]() {
+                disposed.push("shared");
+            },
+        };
+
+        {
+            await using task = runtime().spawn();
+            const registry = ResourceRegistry.use(task);
+            const sync = registry.createFactory(() => shared, "factory");
+            let calls = 0;
+            const asyncContainer = registry.createFactory(() => {
+                const name = String(++calls);
+                return {
+                    async [Symbol.asyncDispose]() {
+                        await Promise.resolve();
+                        disposed.push(name);
+                    },
+                };
+            }, "factory");
+
+            await sync.resolve();
+            await sync.resolve();
+            await asyncContainer.resolve();
+            await asyncContainer.resolve();
+            expect(disposed).toEqual([]);
+        }
+
+        expect(disposed.sort()).toEqual(["1", "2", "shared"]);
+    });
+});

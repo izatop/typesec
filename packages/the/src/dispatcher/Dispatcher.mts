@@ -21,11 +21,13 @@ export type DispatcherListener<E extends Rec<string, unknown[]>, K extends KeyOf
  * @example using events = new Dispatcher<{progress: [number]}>()
  */
 export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStack {
-    readonly #registry = new Map<KeyOf<E, string>, Set<Fn<any[], void>>>();
+    readonly #registry = new Map<KeyOf<E, string>, Map<Fn<any[], void>, DisposableStack | undefined>>();
 
     /**
      * Adds an event listener and returns a disposable unsubscribe function.
      * To remove the listener, call the function or use `using`.
+     * If you pass a stack, the dispatcher disposes it before calling the listener.
+     * Registering the same listener for the same event replaces its previous stack.
      *
      * @category event
      * @example using subscription = events.listen("progress", console.log)
@@ -33,17 +35,16 @@ export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStac
     public listen<K extends KeyOf<E, string>>(
         event: K,
         listener: DispatcherListener<E, K>,
+        remover?: DisposableStack,
     ): WithDisposable<Fn<[], void>> {
         assert(!this.disposed, new AssertionException("Unexpected use: dispatcher has been disposed"));
 
         const listeners = this.#ensure(event);
-        listeners.add(listener);
+        listeners.set(listener, remover);
 
         const disposer = () => listeners.delete(listener);
-        const disposable = withDisposable(disposer, disposer);
-        this.defer(disposable);
 
-        return disposable;
+        return withDisposable(disposer);
     }
 
     /**
@@ -92,16 +93,15 @@ export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStac
 
     /**
      * Adds a listener for one event occurrence.
-     * The dispatcher removes the listener after the callback returns.
+     * The dispatcher removes the listener before calling it, even if the callback throws.
+     * To cancel the subscription before the event, pass the original listener to `off`.
      *
      * @category event
      * @example events.once("progress", console.log)
      */
     public once<K extends KeyOf<E, string>>(event: K, listener: DispatcherListener<E, K>): this {
-        const dispose = this.listen(event, (...args) => {
-            listener(...args);
-            dispose();
-        });
+        const stack = new DisposableStack();
+        stack.use(this.listen(event, listener, stack));
 
         return this;
     }
@@ -115,11 +115,14 @@ export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStac
      */
     public fire<K extends KeyOf<E, string>>(event: K, ...args: E[K]) {
         const listeners = this.#ensure(event);
-        listeners.forEach((listener) => listener(...args));
+        for (const [listener, disposer] of listeners.entries()) {
+            disposer?.dispose();
+            listener(...args);
+        }
     }
 
-    #ensure<K extends KeyOf<E, string>>(event: K): Set<Fn<E[K], void>> {
-        return this.#registry.getOrInsertComputed(event, () => new Set());
+    #ensure<K extends KeyOf<E, string>>(event: K): Map<Fn<E[K], void>, DisposableStack | undefined> {
+        return this.#registry.getOrInsertComputed(event, () => new Map());
     }
 
     public override [Symbol.dispose]() {

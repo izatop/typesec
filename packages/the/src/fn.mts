@@ -55,6 +55,16 @@ export function isInstance<T extends Rec>(value: unknown): value is T {
 }
 
 /**
+ * Checks whether the value supports `new` without calling it.
+ * Regular functions can also be constructors.
+ *
+ * @category guard
+ */
+export function isConstructor(value: unknown): value is Constructor<unknown> {
+    return is(value, "function") && isNotThrow(() => Reflect.construct(Object, [], value));
+}
+
+/**
  * Checks whether a value can be a `WeakMap` key or a `WeakSet` member.
  * Objects, functions and symbols outside the global symbol registry qualify.
  *
@@ -219,9 +229,12 @@ function named<T extends NamedObject>(name: string, target: T): T {
 
 /**
  * Creates an instance from a class or from the constructor of an existing instance.
+ * Pass the class to check constructor arguments at compile time.
  *
  * @category control
  */
+function construct<T, A extends any[]>(target: Constructor<T, A>, ...args: A): T;
+function construct<T extends object>(target: T extends Function ? never : T, ...args: unknown[]): T;
 function construct<T extends {constructor: Function} | Function, A extends any[]>(target: T, ...args: A): T {
     const ctor = (is(target, "function") ? target : target.constructor) as Constructor<T>;
 
@@ -290,6 +303,7 @@ export const fn = {
     defnify,
     invoke,
     isInstance,
+    isConstructor,
     isWeakKey,
     isNullable,
     isNullish,

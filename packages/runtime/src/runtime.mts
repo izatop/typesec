@@ -1,10 +1,11 @@
 import "./hostess.mjs";
 
-import type {Task, TaskResult} from "@typesec/the";
+import {type Task, type TaskResult} from "@typesec/the";
 
 import {als} from "./als.mts";
+import {Heartbeat} from "./controller/Heartbeat.mts";
 import {RuntimeController} from "./controller/RuntimeController.mts";
-import type {TaskController} from "./index.mts";
+import {TaskController} from "./controller/TaskController.mjs";
 
 /**
  * Runs the entry task without arguments.
@@ -14,6 +15,15 @@ import type {TaskController} from "./index.mts";
  */
 export async function main<R extends TaskResult, T extends Task<[], R>>(fn: T): Promise<void> {
     await RuntimeController.start(fn);
+}
+
+/**
+ * Returns the shared runtime controller even inside a child task.
+ *
+ * @category runtime
+ */
+export function runtime(): RuntimeController {
+    return RuntimeController.use();
 }
 
 /**
@@ -27,10 +37,40 @@ export function use(): TaskController {
 }
 
 /**
- * Returns the shared runtime controller even inside a child task.
+ * Returns the abort signal of the active task or the shared runtime outside a task.
  *
  * @category runtime
+ * @see use
  */
-export function runtime(): RuntimeController {
-    return RuntimeController.use();
+export function signal(): AbortSignal {
+    return use().signal;
+}
+
+/**
+ * Creates a heartbeat that resolves pending watches when the selected controller closes.
+ * The default is the active task controller. Dispose the heartbeat to resolve the watches early.
+ *
+ * @category runtime
+ * @see watch
+ * @see Heartbeat.watch
+ */
+export function heartbeat(controller: TaskController = use()): Heartbeat {
+    return new Heartbeat(controller);
+}
+
+/**
+ * Returns a promise that resolves when the selected task controller is disposed.
+ * The default is the active controller. Aborting the task alone leaves the promise pending.
+ * Use `heartbeat` to control when a group of watches resolves.
+ *
+ * @category runtime
+ * @example
+ * const child = runtime().spawn()
+ * const closed = watch(child)
+ * await child.disposeAsync()
+ * await closed
+ * @see signal
+ */
+export function watch(controller: TaskController = use()): Promise<void> {
+    return heartbeat(controller).watch();
 }

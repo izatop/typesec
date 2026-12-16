@@ -4,6 +4,7 @@ import {assert, AssertionException, type Fn, isWeakKey, type Promisify, type Tas
 import {async} from "@typesec/the/async";
 
 import {als} from "../als.mts";
+import {Heartbeat} from "./Heartbeat.mts";
 
 /**
  * The depth of a task in the controller tree and its serial number among siblings.
@@ -85,6 +86,17 @@ export class TaskController extends AsyncDisposableStack {
      */
     public get signal(): AbortSignal {
         return this.#ac.signal;
+    }
+
+    /**
+     * Creates a heartbeat that this controller disposes during cleanup.
+     * Use a separate heartbeat for each group of watches you want to resolve together.
+     *
+     * @category runtime
+     * @see Heartbeat.watch
+     */
+    public heartbeat(): Heartbeat {
+        return new Heartbeat(this);
     }
 
     /**

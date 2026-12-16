@@ -3,6 +3,32 @@ import {describe, expect, mock, test} from "bun:test";
 import {Ref} from "../async.mts";
 
 describe("Ref", () => {
+    test("reset starts a fresh factory call only on the next request", () => {
+        let calls = 0;
+        using ref = new Ref(() => ++calls);
+        expect(ref.ensure()).toBe(1);
+
+        ref.reset();
+        expect(ref.ref).toEqual({state: "none"});
+        expect(calls).toBe(1);
+        expect(ref.ensure()).toBe(2);
+    });
+
+    test("reset ignores pending results and allows replacement without a factory", async () => {
+        using ref = new Ref<Promise<number>>();
+        const pending = Promise.withResolvers<number>();
+        ref.replace(pending.promise);
+
+        ref.reset();
+        pending.resolve(42);
+        await pending.promise;
+        expect(ref.ref).toEqual({state: "none"});
+        expect(() => ref.ensure()).toThrow("No factory provided");
+
+        ref.replace(Promise.resolve(7));
+        expect(await ref.ensure()).toBe(7);
+    });
+
     test("Ref lazily caches the factory value and refreshes on update", () => {
         let count = 0;
         using ref = new Ref(() => ++count);
@@ -67,7 +93,7 @@ describe("Ref", () => {
 
         ref.ensure();
         ref.replace(second.promise);
-        ref.replace(9);
+        ref.replace(Promise.resolve(9));
         first.resolve(1);
         second.reject(new Error("obsolete"));
         await Promise.allSettled([first.promise, second.promise]);

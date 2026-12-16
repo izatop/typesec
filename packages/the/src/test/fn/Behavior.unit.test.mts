@@ -1,6 +1,54 @@
-import {describe, expect, it} from "bun:test";
+import {describe, expect, expectTypeOf, it} from "bun:test";
 
-import {defnify, fn, fnify, invoke, is, isInstance, isNullable, isNullish, isWeakKey, when} from "../../fn.mjs";
+import {
+    defnify,
+    fn,
+    fnify,
+    invoke,
+    is,
+    isConstructor,
+    isInstance,
+    isNullable,
+    isNullish,
+    isWeakKey,
+    when,
+} from "../../fn.mjs";
+import type {Fn} from "../../type.mjs";
+
+describe("isConstructor", () => {
+    it("preserves the class and callback types in separate branches", () => {
+        class MyClass {
+            constructor(readonly id: number) {}
+        }
+
+        function check(value: typeof MyClass | Fn<[], void>) {
+            if (isConstructor(value)) {
+                expectTypeOf(value).toEqualTypeOf<typeof MyClass>();
+                return new value(42).id;
+            }
+
+            expectTypeOf(value).toEqualTypeOf<Fn<[], void>>();
+            return value();
+        }
+
+        expect(check(MyClass)).toBe(42);
+        expect(check(() => undefined)).toBeUndefined();
+    });
+
+    it("recognizes constructors without invoking them", () => {
+        class Example {
+            constructor() {
+                throw new Error("unexpected call");
+            }
+        }
+
+        expect(fn.isConstructor).toBe(isConstructor);
+        expect(isConstructor(Example.bind(null))).toBeTrue();
+        expect(isConstructor(function regular() {})).toBeTrue();
+        expect(isConstructor(function* generator() {})).toBeFalse();
+        expect(isConstructor(null)).toBeFalse();
+    });
+});
 
 describe("fn utils", () => {
     it("is(value, type)", () => {
@@ -184,12 +232,21 @@ describe("fn utils", () => {
             constructor(readonly value: number) {}
         }
 
-        const fromConstructor = fn.construct(Box as any, 42) as Box;
+        const fromConstructor = fn.construct(Box, 42);
         const fromObject = fn.construct(new Box(1), 2);
 
+        expectTypeOf(fromConstructor).toEqualTypeOf<Box>();
+        expectTypeOf(fromObject).toEqualTypeOf<Box>();
         expect(fromConstructor).toBeInstanceOf(Box);
         expect(fromConstructor.value).toBe(42);
         expect(fromObject.value).toBe(2);
+
+        // @ts-expect-error The instance overload must not accept a class with invalid arguments.
+        fn.construct(Box, "42");
+        // @ts-expect-error Box requires a value.
+        fn.construct(Box);
+        // @ts-expect-error Box accepts only one argument.
+        fn.construct(Box, 1, 2);
     });
 
     it("isThrow and isNotThrow should distinguish throwing callbacks", () => {

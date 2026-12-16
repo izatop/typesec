@@ -3,7 +3,7 @@ import type {Hostess} from "./hostess/Hostess.mts";
 declare global {
     interface HostessConstructor {
         use(): Hostess;
-        increment(): void;
+        increment(): Promise<void>;
     }
 
     var Hostess: HostessConstructor;

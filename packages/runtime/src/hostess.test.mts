@@ -7,7 +7,7 @@ test("preload installs Hostess once and increments the existing manager on reloa
     const previous = Object.getOwnPropertyDescriptor(globalThis, "Hostess");
     Reflect.deleteProperty(globalThis, "Hostess");
 
-    using increment = spyOn(Hostess, "increment").mockImplementation(() => {});
+    using increment = spyOn(Hostess, "increment").mockResolvedValue(undefined);
 
     try {
         const load = () => TestLoader.imports(import(`./hostess.mts?preload-test=${crypto.randomUUID()}`));

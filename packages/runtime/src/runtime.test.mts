@@ -1,13 +1,49 @@
-import {describe, expect, it, spyOn} from "bun:test";
+import {describe, expect, it, mock, spyOn} from "bun:test";
 
-import {RuntimeController} from "./index.mts";
-import {main, runtime, use} from "./runtime.mts";
+import {RuntimeController} from "./controller/RuntimeController.mjs";
+import {heartbeat, main, runtime, signal, use, watch} from "./runtime.mts";
 import {getNodeEnv} from "./schema.mts";
 
 describe("runtime", () => {
     it("returns the shared root controller outside a task", () => {
         expect(runtime()).toBe(RuntimeController.use());
         expect(use()).toBe(runtime());
+    });
+
+    it("uses the active task for cancellation and disposal watches", async () => {
+        await using child = runtime().spawn();
+        const group = await child.with(() => heartbeat());
+        const {closed} = await child.with(() => ({closed: watch()}));
+        const settled = mock(() => undefined);
+        void closed.then(settled);
+
+        expect(signal()).toBe(runtime().signal);
+        expect(child.with(() => signal())).toBe(child.signal);
+
+        child.abort();
+        await Promise.resolve();
+        expect(group.disposed).toBeFalse();
+        expect(settled).not.toHaveBeenCalled();
+
+        await child.disposeAsync();
+        await closed;
+        expect(group.disposed).toBeTrue();
+        expect(settled).toHaveBeenCalledTimes(1);
+    });
+
+    it("binds explicit watches and controller heartbeats to the selected child", async () => {
+        await using child = runtime().spawn();
+        const group = child.heartbeat();
+        const other = heartbeat(child);
+        const result = group.watch(42);
+        const closed = watch(child);
+
+        other.dispose();
+        expect(group.disposed).toBeFalse();
+
+        await child.disposeAsync();
+        expect(await result).toBe(42);
+        expect(await closed).toBeUndefined();
     });
 
     it("keeps the runtime open after main finishes on the test host", async () => {

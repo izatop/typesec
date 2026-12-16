@@ -67,6 +67,16 @@
         "zod": "catalog:",
       },
     },
+    "packages/resource": {
+      "name": "@typesec/resource",
+      "version": "0.1.0",
+      "dependencies": {
+        "@typesec/runtime": "workspace:*",
+        "@typesec/the": "workspace:*",
+        "@typesec/tracer": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
     "packages/runtime": {
       "name": "@typesec/runtime",
       "version": "0.1.0",
@@ -271,6 +281,8 @@
     "@typesec/mrpc": ["@typesec/mrpc@workspace:packages/mrpc"],
 
     "@typesec/pipe": ["@typesec/pipe@workspace:packages/pipe"],
+
+    "@typesec/resource": ["@typesec/resource@workspace:packages/resource"],
 
     "@typesec/runtime": ["@typesec/runtime@workspace:packages/runtime"],
 

@@ -20,6 +20,15 @@ export function isDisposable(res: unknown): res is Disposable {
 }
 
 /**
+ * Checks if an object or function has a `Symbol.dispose` or `Symbol.asyncDispose` property.
+ *
+ * @category guard
+ */
+export function isAnyDisposable(res: unknown): res is Disposable | AsyncDisposable {
+    return isDisposable(res) || isAsyncDisposable(res);
+}
+
+/**
  * Makes a resource for `using` from a synchronous cleanup function.
  * The function receives the resource as `this`.
  * For asynchronous cleanup, use `toAsyncDisposable`.
@@ -53,12 +62,17 @@ export function toAsyncDisposable(cleanup: Fn<[], Promisify<void>>): AsyncDispos
 export type WithDisposable<T extends Rec> = T & Disposable;
 
 /**
- * Adds a cleanup function to an object for use with `using`.
+ * Adds synchronous cleanup to an object or function for use with `using`.
+ * With one argument, the function itself becomes the resource and runs on disposal.
+ * With two arguments, the cleanup function receives the target as `this` on disposal.
  *
  * @category lib
  */
-export function withDisposable<T extends Rec | Fn>(target: T, disposer: Fn): WithDisposable<T> {
-    return Object.assign(target, toDisposable(disposer));
+export function withDisposable<T extends Fn>(disposer: Fn): WithDisposable<T>;
+export function withDisposable<T extends Rec>(target: T, disposer: Fn): WithDisposable<T>;
+export function withDisposable(...args: any[]): WithDisposable<any> {
+    const [a, b] = args;
+    return Object.assign(a, toDisposable(b ?? a));
 }
 
 /**
