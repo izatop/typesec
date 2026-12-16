@@ -292,6 +292,7 @@ describe("fn", () => {
   type down and not only obtain it through inference.
 - Document it with a JSDoc block: one sentence on what it does and when to use it, plus
   `@category <slug>`. Optionally `@example`, `@see`, `@deprecated <reason>`.
+  Follow the [TypeSec JSDoc skill](skills/typesec-jsdoc/SKILL.md) to write and verify the indexed documentation.
 - Never rename a published symbol in place. Add the corrected name and keep the old one as a
   deprecated alias.
 - `typesec api search --undocumented` must stay empty.

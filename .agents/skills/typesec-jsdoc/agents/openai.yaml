@@ -1,0 +1,4 @@
+interface:
+  display_name: "TypeSec JSDoc"
+  short_description: "Write and verify JSDoc for the TypeSec API index"
+  default_prompt: "Use $typesec-jsdoc to document the selected symbols and verify them with typesec api."
