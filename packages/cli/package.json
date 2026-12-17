@@ -1,6 +1,7 @@
 {
   "name": "@typesec/cli",
   "version": "0.1.0",
+  "description": "Parse command-line options and run commands defined by files in the app directory. TypeSec still supports this package but plans to remove it in a future release.",
   "license": "MIT",
   "bin": {
     "typesec-cli": "bin"

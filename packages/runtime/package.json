@@ -1,6 +1,7 @@
 {
   "name": "@typesec/runtime",
   "version": "0.1.0",
+  "description": "Manage the application lifecycle from startup to shutdown. Coordinate task execution, cancellation, hot reload and resource cleanup.",
   "license": "MIT",
   "type": "module",
   "main": "./src/index.mts",

@@ -1,6 +1,7 @@
 {
   "name": "@typesec/resource",
   "version": "0.1.0",
+  "description": "Internal registries create resources on demand and release them when the owning task or runtime closes.",
   "license": "MIT",
   "type": "module",
   "main": "./src/index.mts",

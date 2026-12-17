@@ -1,6 +1,7 @@
 {
   "name": "@typesec/tracer",
   "version": "0.1.0",
+  "description": "Format and log diagnostic messages with configurable labels, log levels and stack traces.",
   "license": "MIT",
   "type": "module",
   "module": "./src/index.mts",

@@ -13,10 +13,10 @@ Help an agent find a symbol with `api search`, choose it over related symbols, a
 Run commands from the project root. In the commands below, replace `api` with the appropriate
 command prefix. Adjust the submodule path if necessary.
 
-| Target | Command prefix |
-| --- | --- |
-| TypeSec checkout | `bun packages/bootstrap/bin/typesec api` |
-| Consuming project | `bun vendor/typesec/packages/bootstrap/bin/typesec api` |
+| Target                           | Command prefix                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| TypeSec checkout                 | `bun packages/bootstrap/bin/typesec api`                                      |
+| Consuming project                | `bun vendor/typesec/packages/bootstrap/bin/typesec api`                       |
 | TypeSec from a consuming project | `bun vendor/typesec/packages/bootstrap/bin/typesec api --root vendor/typesec` |
 
 Use `api packages`, then inspect the requested scope
@@ -40,10 +40,7 @@ JSDoc. Flag conflicting evidence instead of promising behavior the code does not
 - Add only facts that affect use. These can include units, defaults, mutation, ordering,
   failure conditions, or the difference between a synchronous throw and a rejected promise.
   Explain how to choose between similar calls. Omit details already clear from the signature.
-- Use ASD-STE100 as a 70–90% style target. Write short English sentences in active voice.
-  Express one idea per sentence. Use simple verbs, explicit subjects, and one term per concept.
-  Avoid idioms and ambiguous pronouns. Preserve exact identifiers, literals, and technical
-  distinctions. Technical accuracy takes priority. Do not report a compliance score.
+- Follow the [shared TypeSec writing style](../typesec-documentation/SKILL.md#write-for-the-reader).
 
 “Parses the input.” repeats the name of `ttl.parse` and omits the unit. “Converts a TTL
 expression to milliseconds.” gives the caller a search term and a result.
@@ -148,3 +145,6 @@ Compare missing categories separately. Search by a caller's term and read the fi
 truncation. Check the full description, category, example layout, links, and deprecation in
 the matching result. Verify snippets against the indexed import and tests. Run safe examples
 when practical. Report any checks you could not complete and distinguish pre-existing gaps.
+
+For packages with a generated README, run `api docs --package the` after a JSDoc change.
+Use the actual package name. Verify the result with `api docs --package the --check`.

@@ -1,6 +1,7 @@
 {
   "name": "@typesec/unit",
   "version": "0.1.0",
+  "description": "Define and run applications with a protocol and a shared context for request handlers. TypeSec still supports this package but plans to remove it in a future release.",
   "license": "MIT",
   "type": "module",
   "module": "./src/index.mts",

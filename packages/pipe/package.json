@@ -1,6 +1,7 @@
 {
   "name": "@typesec/pipe",
   "version": "0.1.0",
+  "description": "Build typed pipelines to validate input, transform values and check state transitions.",
   "license": "MIT",
   "type": "module",
   "module": "./src/index.mts",

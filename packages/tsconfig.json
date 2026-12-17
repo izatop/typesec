@@ -24,6 +24,9 @@
       "path": "./pipe"
     },
     {
+      "path": "./sam"
+    },
+    {
       "path": "./serve"
     },
     {

@@ -1,5 +1,6 @@
 import {Command} from "@commander-js/extra-typings";
 
+import {updateDocs} from "./docs.mjs";
 import type {ProjectIndex} from "./interfaces.mjs";
 import {type Format, renderPackages, renderSymbol, renderSymbols} from "./render.mjs";
 import {indexProject} from "./resolve.mjs";
@@ -40,7 +41,7 @@ function formatOf(options: FormatOptions): Format {
 }
 
 /**
- * Provides the `search`, `show` and `packages` commands for both `typesec api` and `typesec-api`.
+ * Provides the `search`, `show`, `docs` and `packages` commands for both `typesec api` and `typesec-api`.
  *
  * @category tooling
  */
@@ -48,6 +49,24 @@ export function apiCommand(name: string): Command<[], {root?: string}> {
     const cli = new Command(name)
         .description("Public API index of a TypeSec project: packages, functions, types, with keyword search")
         .option("-r, --root <path>", "TypeSec checkout to index; found automatically when omitted");
+
+    cli.command("docs")
+        .description("Generate package README files from manifests, guides and public API comments")
+        .option("-p, --package <name>", "Select an exact package name or its unscoped name")
+        .option("--check", "Report stale files without writing them")
+        .action(async (options) => {
+            try {
+                const index = await indexProject(cli.opts().root ?? process.cwd());
+                const changed = await updateDocs(index, options);
+                for (const file of changed) {
+                    write(`${options.check ? "Outdated" : "Updated"} ${file}`);
+                }
+                if (options.check && changed.length) process.exitCode = 1;
+            } catch (error) {
+                process.exitCode = 1;
+                write(error instanceof Error ? error.message : String(error));
+            }
+        });
 
     cli.command("packages")
         .description("List the packages, their entry points and documentation coverage")

@@ -1,6 +1,7 @@
 {
   "name": "@typesec/bootstrap",
   "version": "0.1.0",
+  "description": "Sync shared project settings, search the project API and generate package README files.",
   "license": "MIT",
   "bin": {
     "typesec": "bin/typesec",

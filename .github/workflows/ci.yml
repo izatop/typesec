@@ -59,6 +59,8 @@ jobs:
         run: bun run lint
       - name: Check formatting
         run: bun run fmt:check
+      - name: Check package documentation
+        run: bun typesec api docs --check
 
   audit:
     name: Dependency audit

@@ -57,6 +57,9 @@ export async function readWorkspace(root: string): Promise<WorkspacePackage[]> {
         const dir = path.resolve(root, "packages", reference);
         const manifest = await readManifest(path.join(dir, "package.json"));
         if (!manifest) continue;
+        if (typeof manifest.name !== "string" || !manifest.name.trim()) {
+            throw new Error(`${dir}/package.json requires a name`);
+        }
 
         packages.push({
             name: manifest.name,

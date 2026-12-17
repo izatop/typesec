@@ -86,6 +86,9 @@ and run `bun install` in your projects afterwards.
 
 ## The model
 
+The examples below use packages that TypeSec still supports but plans to remove.
+See [support status](#packages).
+
 Two files make an application:
 
 - an **application file** declares the protocol and the context every handler receives;
@@ -248,13 +251,16 @@ parseLength.parse(fromRequest); // accepts unknown, validates, returns number
 ```
 
 `transitions` describes named states and the moves between them, `refine` narrows a value to one of them, and
-`match` runs the single handler for the state a value is in. See [packages/sam/README.md](packages/sam/README.md)
+`match` runs the single handler for the state a value is in. See [the pipeline guide](packages/pipe/README.md)
 for the full treatment.
 
 ## Runtime and services
 
-`@typesec/core` owns the process: a tree of abort controllers where aborting a parent cascades to its children,
-a service container, and the ambient `runtime` resolved per async context.
+This section covers `@typesec/core` for existing applications.
+For application lifecycle management in new projects, see [`@typesec/runtime`](packages/runtime).
+
+`@typesec/core` provides a service container and resolves the current `runtime` for each async context.
+When a parent controller aborts, its children also abort.
 
 ```ts
 import {main, resolve, runtime, service} from "@typesec/core";
@@ -339,11 +345,14 @@ Breaking changes and their migrations are listed in [`.agents/CHANGELOG.md`](.ag
 
 ## Packages
 
+**Support status.** TypeSec still supports `@typesec/core`, `@typesec/cli`, `@typesec/serve` and
+`@typesec/unit`. We plan to remove all four packages in a future release.
+
 | Package                                    | What it is                                                                 |
 | ------------------------------------------ | -------------------------------------------------------------------------- |
 | [`@typesec/the`](packages/the)             | Foundation: type utilities, guards, collections, dates, TTLs, environment. |
 | [`@typesec/tracer`](packages/tracer)       | Structured, tagged tracing.                                                |
-| [`@typesec/core`](packages/core)           | Runtime, lifecycle controllers, service container, cache.                  |
+| [`@typesec/core`](packages/core)           | Runtime, services and caching for existing applications.                   |
 | [`@typesec/unit`](packages/unit)           | Protocol abstraction shared by the HTTP and CLI runtimes.                  |
 | [`@typesec/serve`](packages/serve)         | HTTP runtime on Bun, with file-system routing and typed routes.            |
 | [`@typesec/cli`](packages/cli)             | Command-line runtime, with file-system routing and a typed argv parser.    |

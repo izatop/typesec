@@ -284,6 +284,12 @@ describe("fn", () => {
 });
 ```
 
+## Package documentation
+
+Follow the [TypeSec documentation skill](skills/typesec-documentation/SKILL.md) for English prose,
+package guides and generated README files. Edit the manifest, guides or JSDoc. Regenerate affected
+packages with `bun typesec api docs --package <name>` and run `bun typesec api docs --check` in TypeSec.
+
 ## Adding to a package's public API
 
 - Re-export the new symbol from the package entry point. A symbol its own module exports but no

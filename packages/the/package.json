@@ -1,6 +1,7 @@
 {
   "name": "@typesec/the",
   "version": "0.1.0",
+  "description": "Use TypeScript utilities to check types, transform data, coordinate asynchronous tasks and release resources.",
   "license": "MIT",
   "type": "module",
   "module": "./src/index.mts",

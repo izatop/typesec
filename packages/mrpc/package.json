@@ -1,6 +1,7 @@
 {
   "name": "@typesec/mrpc",
   "version": "0.1.0",
+  "description": "Define typed RPC contracts for queries and subscriptions. Run queries locally or through a custom transport.",
   "license": "MIT",
   "type": "module",
   "module": "./src/index.mts",
