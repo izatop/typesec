@@ -1,4 +1,5 @@
 import {assert} from "@typesec/the/assert";
+import {fn} from "@typesec/the/fn";
 import {object} from "@typesec/the/object";
 import type {Rec} from "@typesec/the/type";
 import z from "zod";
@@ -79,6 +80,22 @@ export class Client<TDomain extends Domain<string, Rec<string, unknown>>> {
 
         assert(node instanceof Contract, "Wrong query");
 
-        return z.parse(node.config.output, output);
+        const schema = node.config.output;
+        if ("subscriptionItem" in schema) {
+            assert(typeof output === "string" && output.length > 0, "Invalid subscription ID");
+            assert(this.#protocol.subscribe, "Transport does not support subscriptions");
+            const stream = this.#protocol.subscribe(output);
+            if (fn.isAsyncIterableIterator(stream)) {
+                return schema.parse(stream);
+            }
+
+            return schema.parse(
+                (async function* () {
+                    yield* stream;
+                })(),
+            );
+        }
+
+        return z.parse(schema, output);
     }
 }

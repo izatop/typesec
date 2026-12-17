@@ -14,20 +14,14 @@ export class ProcedureAsyncGenerator<
     TIn extends z.ZodType,
     TOut extends z.ZodType,
     ZSub extends ZodSubscription<TOut>,
-> extends ProcedureAbstract<
-    TContext,
-    TIn,
-    ZSub,
-    AsyncIteratorObject<z.input<TOut>>,
-    AsyncIterableIterator<z.output<TOut>>
-> {
+> extends ProcedureAbstract<TContext, TIn, ZSub, z.output<ZSub>, z.input<ZSub>> {
     /**
      * Validates the input and returns a stream.
      * The stream validates each value before delivery.
      *
      * @category rpc
      */
-    public encode(context: TContext, raw: unknown): AsyncIterableIterator<z.output<TOut>> {
+    public encode(context: TContext, raw: unknown): z.input<ZSub> {
         const {
             config: {input, output},
         } = this.contract;
@@ -37,7 +31,7 @@ export class ProcedureAsyncGenerator<
             input: input.parse(raw),
         });
 
-        return output.encode(result as z.output<ZSub>) as AsyncIterableIterator<z.output<TOut>>;
+        return output.encode(result);
     }
 
     /**

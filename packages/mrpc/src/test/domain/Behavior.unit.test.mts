@@ -4,7 +4,7 @@ import {contract} from "../../contract.mjs";
 import {domain} from "../../domain.mjs";
 
 describe("Domain", () => {
-    test("should work", async () => {
+    test("preserves the domain name and contract tree and rejects a Date as a leaf", async () => {
         const N1 = "Test1";
         const R1 = {c1: contract({})};
 

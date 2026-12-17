@@ -29,7 +29,7 @@ export type ContextualProcedure<TContext> = {
     ): ProcedureFactory<TContext, TIn, TOut>;
     <TIn extends z.ZodType, TOut extends z.ZodType, TSub extends ZodSubscription<TOut>>(
         contract: Contract<TIn, TSub>,
-        handle: ProcedureHandler<TContext, TIn, AsyncIteratorObject<z.input<TOut>>>,
+        handle: ProcedureHandler<TContext, TIn, z.output<TSub>>,
     ): ProcedureAsyncGenerator<TContext, TIn, TOut, TSub>;
     <TIn extends z.ZodType, TOut extends z.ZodType>(
         contract: Contract<TIn, TOut>,
@@ -46,7 +46,7 @@ function producer<TContext, TIn extends z.ZodType, TOut extends z.ZodType>(
 ): ProcedureFactory<TContext, TIn, TOut>;
 function producer<TContext, TIn extends z.ZodType, TOut extends z.ZodType, TSub extends ZodSubscription<TOut>>(
     contract: Contract<TIn, TSub>,
-    handle: ProcedureHandler<TContext, TIn, AsyncIteratorObject<z.input<TOut>>>,
+    handle: ProcedureHandler<TContext, TIn, z.output<TSub>>,
 ): ProcedureAsyncGenerator<TContext, TIn, TOut, TSub>;
 function producer<TContext, TIn extends z.ZodType, TOut extends z.ZodType>(
     contract: Contract<TIn, TOut>,

@@ -55,6 +55,33 @@ export function isInstance<T extends Rec>(value: unknown): value is T {
 }
 
 /**
+ * Checks for a synchronous iterator method without starting iteration.
+ *
+ * @category guard
+ */
+export function isIterable(value: unknown): value is Iterable<unknown> {
+    return is((value as Partial<Iterable<unknown>> | null)?.[Symbol.iterator], "function");
+}
+
+/**
+ * Checks for an asynchronous iterator method without opening the stream.
+ *
+ * @category guard
+ */
+export function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+    return is((value as Partial<AsyncIterable<unknown>> | null)?.[Symbol.asyncIterator], "function");
+}
+
+/**
+ * Checks for both an asynchronous iterator method and a callable `next` method.
+ *
+ * @category guard
+ */
+export function isAsyncIterableIterator(value: unknown): value is AsyncIterableIterator<unknown> {
+    return isAsyncIterable(value) && "next" in value && is(value.next, "function");
+}
+
+/**
  * Checks whether the value supports `new` without calling it.
  * Regular functions can also be constructors.
  *
@@ -303,6 +330,9 @@ export const fn = {
     defnify,
     invoke,
     isInstance,
+    isIterable,
+    isAsyncIterable,
+    isAsyncIterableIterator,
     isConstructor,
     isWeakKey,
     isNullable,

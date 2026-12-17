@@ -7,7 +7,7 @@ import {construct, crush} from "radash";
 import type {ClientQuery, ClientResult} from "../index.mjs";
 import type {Domain, Implementation, StaticResolvers} from "../interfaces.mjs";
 import {ProcedureAbstract} from "./ProcedureAbstract.mjs";
-import {ProcedureAsync} from "./ProcedureAsync.mjs";
+import {ProcedureAsyncGenerator} from "./ProcedureAsyncGenerator.mjs";
 
 /**
  * Pairs each contract in a domain with a procedure.
@@ -23,12 +23,12 @@ export class Backend<
 > {
     readonly #domain: TDomain;
     readonly #impl: TImpl;
-    readonly #procedures: Rec<string, ProcedureAsync<TContext, any, any>>;
+    readonly #procedures: Rec<string, ProcedureAbstract<TContext, any, any, any, any>>;
 
     constructor(domain: TDomain, impl: TImpl) {
         this.#domain = domain;
         this.#impl = impl;
-        this.#procedures = crush(this.#impl) as Rec<string, ProcedureAsync<TContext, any, any>>;
+        this.#procedures = crush(this.#impl) as Rec<string, ProcedureAbstract<TContext, any, any, any, any>>;
     }
 
     /**
@@ -50,12 +50,25 @@ export class Backend<
     }
 
     /**
-     * Runs an encoded query and encodes the result for transport.
+     * Runs an encoded query and replaces each subscription with its transport ID.
+     * The transport owns the registered streams. Scope IDs to the caller and expire unused IDs.
      *
      * @category rpc
      */
-    public async execute(context: TContext, query: unknown): Promise<Rec<string, unknown>> {
-        return construct(await this.#deepExecuteAndEncode(context, query)) as Rec<string, unknown>;
+    public async execute(
+        context: TContext,
+        query: unknown,
+        register?: (stream: AsyncIterableIterator<unknown>) => string,
+    ): Promise<Rec<string, unknown>> {
+        const result = await this.#deepExecuteAndEncode(context, query);
+        for (const path of Object.keys(result)) {
+            if (this.#procedures[path] instanceof ProcedureAsyncGenerator) {
+                assert(register, "Transport does not support subscriptions");
+                result[path] = register(result[path]);
+            }
+        }
+
+        return construct(result) as Rec<string, unknown>;
     }
 
     /**
@@ -67,7 +80,7 @@ export class Backend<
         context: TContext,
         query: Q,
     ): Promise<ClientResult<Domain.Infer<TDomain>, Q>> {
-        return this.#deepQuery(context, query) as Promise<ClientResult<Domain.Infer<TDomain>, Q>>;
+        return construct(await this.#deepQuery(context, query)) as ClientResult<Domain.Infer<TDomain>, Q>;
     }
 
     async #deepExecuteAndEncode(context: TContext, query: unknown, prev?: string): Promise<Rec> {

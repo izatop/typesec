@@ -10,7 +10,7 @@ describe("runtime", () => {
         expect(use()).toBe(runtime());
     });
 
-    it("uses the active task for cancellation and disposal watches", async () => {
+    it("uses the active task signal and settles watches on disposal but not on abort", async () => {
         await using child = runtime().spawn();
         const group = await child.with(() => heartbeat());
         const {closed} = await child.with(() => ({closed: watch()}));
@@ -46,7 +46,7 @@ describe("runtime", () => {
         expect(await closed).toBeUndefined();
     });
 
-    it("keeps the runtime open after main finishes on the test host", async () => {
+    it("disposes the main task and keeps the test runtime open", async () => {
         let active = use();
         await main(async () => {
             await Promise.resolve();
@@ -61,7 +61,7 @@ describe("runtime", () => {
         expect(use().disposed).toBeFalse();
     });
 
-    it("closes the host with the task failure as the cause", async () => {
+    it("closes the host with exit code 1 and the main task failure as the cause", async () => {
         const failure = new Error("Task failed");
         using close = spyOn(runtime().getHost(), "close").mockResolvedValue(undefined);
 

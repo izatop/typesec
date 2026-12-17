@@ -1,59 +1,56 @@
-import {async} from "@typesec/the/async";
+import {fn} from "@typesec/the/fn";
 import z from "zod";
 
 /**
- * A contract output that supplies a stream of values.
+ * A contract output that encodes and decodes one subscription item at a time.
  *
  * @category rpc
  */
 export type ZodSubscription<S extends z.ZodType> = z.ZodType<
     AsyncIterableIterator<z.output<S>>,
-    AsyncIteratorObject<z.input<S>>
->;
+    AsyncIterableIterator<z.input<S>>
+> & {readonly subscriptionItem: S};
+
+function iteratorSchema<T>() {
+    return z.custom<AsyncIterableIterator<T>>(fn.isAsyncIterableIterator);
+}
+
+function mapStream<A, B>(source: AsyncIterableIterator<A>, convert: (value: A) => B): AsyncIterableIterator<B> {
+    async function map(result: IteratorResult<A>): Promise<IteratorResult<B>> {
+        if (result.done) {
+            return result;
+        }
+
+        try {
+            return {done: false, value: convert(result.value)};
+        } catch (error) {
+            await source.return?.();
+            throw error;
+        }
+    }
+
+    return {
+        next: async (...args) => map(await source.next(...args)),
+        return: source.return ? async (value) => map(await source.return!(value)) : undefined,
+        throw: source.throw ? async (error) => map(await source.throw!(error)) : undefined,
+        [Symbol.asyncIterator]() {
+            return this;
+        },
+    };
+}
 
 /**
- * Defines a stream as the output of a contract.
- * The procedure returns an asynchronous generator.
- * The subscription validates each value from the generator.
+ * Defines a subscription that validates each item as the consumer reads it.
+ * Use a bidirectional item codec if the wire and handler types differ.
  *
  * @category rpc
- * @example contract({output: subscription(z.string())})
+ * @example contract({input: z.string(), output: subscription(z.number())})
  */
 export function subscription<S extends z.ZodType>(schema: S): ZodSubscription<S> {
-    return z
-        .custom<AsyncIteratorObject<z.input<S>>>((input) => {
-            return async.isAsyncGenerator(input);
-        })
-        .transform<AsyncIterableIterator<z.output<S>>>((iterator) => {
-            const _return = iterator.return;
-            const _throw = iterator.throw;
-            const $return = _return
-                ? async (value?: unknown | PromiseLike<unknown>) => {
-                      const input = await _return(value);
+    const codec = z.codec(iteratorSchema<z.input<S>>(), iteratorSchema<z.output<S>>(), {
+        decode: (source) => mapStream(source, (value) => schema.parse(value)),
+        encode: (source) => mapStream(source, (value) => schema.encode(value)),
+    });
 
-                      return input.done ? input : {value: schema.parse(input.value), done: input.done};
-                  }
-                : undefined;
-
-            const $throw = _throw
-                ? async (e?: any) => {
-                      const input = await _throw(e);
-
-                      return input.done ? input : {value: schema.parse(input.value), done: input.done};
-                  }
-                : undefined;
-
-            return {
-                throw: $throw,
-                return: $return,
-                next: async (...[value]: [] | [unknown]): Promise<IteratorResult<z.output<S>>> => {
-                    const input = await iterator.next(...(value ? [value] : []));
-
-                    return input.done ? input : {value: schema.parse(input.value), done: input.done};
-                },
-                [Symbol.asyncIterator](): AsyncIterableIterator<z.output<S>> {
-                    return this;
-                },
-            } satisfies AsyncIterableIterator<z.output<S>>;
-        });
+    return Object.assign(codec, {subscriptionItem: schema});
 }

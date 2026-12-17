@@ -23,7 +23,7 @@ describe("Heartbeat.watch", () => {
         expect(() => heartbeat.watch()).toThrow(ReferenceError);
     });
 
-    it("detaches one watch without settling the others", async () => {
+    it("resolves the detached watch and leaves the other watch pending", async () => {
         await using controller = new TestController();
         const heartbeat = new Heartbeat(controller);
         const detached = heartbeat.watch("first");

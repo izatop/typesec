@@ -15,6 +15,14 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-17 — MRPC subscriptions and nested local results
+
+`Backend.query` now returns nested results as declared by `ClientResult`. Replace flat lookups such as
+`result["strings.count"]` with `result.strings.count`. For subscription queries, pass a stream registration
+callback to `Backend.execute` and implement `subscribe(id)` on the transport. Ordinary encoded queries
+still use the same two arguments. See the [MRPC transport notes](../packages/mrpc/README.md).
+Check with `bun test packages/mrpc` and run the consuming project's query tests.
+
 ## 2026-12-10 — Braces for all for loops
 
 Run `typesec sync` and accept the updated `.oxlintrc.json` to enable the

@@ -1,6 +1,6 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`iterator test 1`] = `
+exports[`iterator yields ten strings before reporting a validation error for a number 1`] = `
 [
   "n 1",
   "n 2",

@@ -6,7 +6,7 @@ import {use} from "../../runtime.mts";
 import {createHost} from "../factory.mts";
 
 describe("DevelopmentHost", () => {
-    it("keeps the process and controller running after watch and close", async () => {
+    it("disposes the controller and calls process.exit(0) on successful close", async () => {
         using exit = spyOn(process, "exit").mockImplementation(fn.stub());
         const controller = use();
         const host = createHost(controller, "development");

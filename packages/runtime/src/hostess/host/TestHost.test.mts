@@ -4,7 +4,7 @@ import {TestController} from "../../test/TestController.mts";
 import {TestHost} from "./TestHost.mts";
 
 describe("TestHost", () => {
-    it("resolves a successful close with no return value", () => {
+    it("resolves close(0) with undefined and leaves the controller open", () => {
         const controller = new TestController();
         const host = new TestHost(controller);
         const pending = host.close(0, "Normal");

@@ -17,7 +17,7 @@ describe("TaskController", () => {
         expect(child.stack).toEqual({level: 1, serial: 0, label: "Report"});
     });
 
-    it("numbers siblings until the last child leaves and counts only direct children", async () => {
+    it("counts direct children and resets sibling numbers when the last child leaves", async () => {
         await using root = new TestController();
         expect(root.stack).toEqual({level: 0, serial: 0, label: "Runtime"});
 
@@ -44,7 +44,7 @@ describe("TaskController", () => {
         expect(next.stack).toEqual({level: 1, serial: 0});
     });
 
-    it("tracks a running child until disposal and identifies the self-parented root", async () => {
+    it("tracks the child during run and reports hasParent() as true only for the root", async () => {
         await using root = new TestController();
         expect(root.hasParent()).toBeTrue();
 

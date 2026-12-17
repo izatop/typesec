@@ -42,7 +42,7 @@ export class ProcedureFactory<TContext, TIn extends z.ZodType, TOut extends z.Zo
      */
     public create<TSubOut extends z.ZodType, TSub extends ZodSubscription<TSubOut>>(
         this: ProcedureFactory<TContext, TIn, TSub>,
-        handler: ProcedureHandler<TContext, TIn, z.output<TSubOut>>,
+        handler: ProcedureHandler<TContext, TIn, z.output<TSub>>,
     ): ProcedureAsyncGenerator<TContext, TIn, TSubOut, TSub>;
     public create(
         handler: ProcedureHandler<TContext, TIn, Promise<z.output<TOut>>>,
@@ -52,10 +52,18 @@ export class ProcedureFactory<TContext, TIn extends z.ZodType, TOut extends z.Zo
         const contract = this.#contract;
         const use = this.#use;
 
-        handler = use ? async (args) => handler({...args, context: await use(args.context)}) : handler;
+        if ("subscriptionItem" in contract.config.output) {
+            if (!use) {
+                return new ProcedureAsyncGenerator(contract, handler);
+            }
 
-        if (async.isAsyncGeneratorFunction(handler)) {
-            return new ProcedureAsyncGenerator(contract, handler);
+            return new ProcedureAsyncGenerator(contract, async function* (args) {
+                yield* handler({...args, context: await use(args.context)});
+            });
+        }
+
+        if (use) {
+            return new ProcedureAsync(contract, async (args) => handler({...args, context: await use(args.context)}));
         }
 
         return async.isAsyncFunction(handler)

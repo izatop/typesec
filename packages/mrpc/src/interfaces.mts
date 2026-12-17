@@ -151,5 +151,6 @@ export type ProtocolResponse = {
  */
 export interface IClientProtocol {
     query(request: ProtocolRequest): Promise<ProtocolResponse>;
+    /** Opens the encoded stream for a subscription ID from the query response. */
     subscribe?: (id: string) => AsyncIterable<unknown>;
 }

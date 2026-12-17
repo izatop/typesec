@@ -4,7 +4,7 @@ import {TaskController} from "../../controller/TaskController.mts";
 import {TestController} from "../TestController.mts";
 
 describe("TaskController error paths", () => {
-    it("keeps the deepest path once across nested tasks and overlapping siblings", async () => {
+    it("records the deepest task path without changing the original error stack", async () => {
         await using root = new TestController();
         const failure = new Error("PDF failed");
         const stack = failure.stack;
@@ -44,7 +44,7 @@ describe("TaskController error paths", () => {
         expect(TaskController.getPath(failure)).toBe("Runtime [0, 0] -> [1, 0] -> Query [2, 0]");
     });
 
-    it("tracks frozen objects and leaves non-weak reasons unchanged", async () => {
+    it("records paths for frozen objects and skips invalid WeakMap keys", async () => {
         await using root = new TestController();
         const reason = Object.freeze({code: 42});
         expect(TaskController.getPath(reason)).toBeUndefined();

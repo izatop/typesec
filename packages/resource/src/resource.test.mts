@@ -7,7 +7,7 @@ import {resolve, resource} from "./resource.mjs";
 import {ResourceRegistry} from "./resource/ResourceRegistry.mjs";
 
 describe("resource()", () => {
-    it("shares the first result across the factory and its container", async () => {
+    it("runs the default factory lazily and shares its result across both lookup keys", async () => {
         let calls = 0;
         const create = () => ++calls;
         const counter = resource(create);
@@ -49,7 +49,7 @@ describe("resource()", () => {
         expect(await resolve(container)).toBe(2);
     });
 
-    it("calls a factory on each resolution even after a rejection", async () => {
+    it("retries a rejected factory and creates a fresh result on each resolution", async () => {
         const error = new Error("offline");
         let calls = 0;
         const counter = resource(async () => {
@@ -62,7 +62,7 @@ describe("resource()", () => {
         expect(await resolve(counter)).toBe(3);
     });
 
-    it("uses the static persist method once", async () => {
+    it("shares the instance from static persist between class and container lookups", async () => {
         class Session {
             static persist() {
                 return new this();
@@ -76,7 +76,7 @@ describe("resource()", () => {
         expect(await resolve(container)).toBe(session);
     });
 
-    it("calls the static factory method for each request", async () => {
+    it("returns a distinct instance on each lookup with a static factory", async () => {
         class Session {
             static async factory() {
                 return new this();
@@ -119,7 +119,7 @@ describe("resource()", () => {
 });
 
 describe("ResourceRegistry", () => {
-    it("isolates task registrations and keeps the helpers bound to the runtime", async () => {
+    it("resolves the same factory separately in the task and runtime registries", async () => {
         await using task = runtime().spawn();
         const registry = ResourceRegistry.use(task);
         const create = () => ({});
@@ -156,7 +156,7 @@ describe("ResourceRegistry", () => {
         expect(releases).toBe(1);
     });
 
-    it("disposes each distinct result once when the controller closes", async () => {
+    it("disposes each distinct sync and async resource once when the task closes", async () => {
         const disposed: string[] = [];
         const shared = {
             [Symbol.dispose]() {
