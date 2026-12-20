@@ -65,6 +65,7 @@ export type WithDisposable<T extends Rec> = T & Disposable;
  * Adds synchronous cleanup to an object or function for use with `using`.
  * With one argument, the function itself becomes the resource and runs on disposal.
  * With two arguments, the cleanup function receives the target as `this` on disposal.
+ * Without `Symbol.dispose`, the target stays unchanged. Call the cleanup function directly.
  *
  * @category lib
  */
@@ -72,6 +73,8 @@ export function withDisposable<T extends Fn>(disposer: Fn): WithDisposable<T>;
 export function withDisposable<T extends Rec>(target: T, disposer: Fn): WithDisposable<T>;
 export function withDisposable(...args: any[]): WithDisposable<any> {
     const [a, b] = args;
+    if (!Symbol.dispose) return a;
+
     return Object.assign(a, toDisposable(b ?? a));
 }
 

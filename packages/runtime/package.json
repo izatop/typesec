@@ -9,6 +9,9 @@
   "exports": {
     ".": {
       "import": "./src/index.mts"
+    },
+    "./dispatcher": {
+      "import": "./src/Dispatcher.mts"
     }
   },
   "dependencies": {

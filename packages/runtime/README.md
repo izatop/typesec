@@ -12,6 +12,77 @@ Manage the application lifecycle from startup to shutdown. Coordinate task execu
 
 ### API runtime
 
+#### `Dispatcher.adopt`
+
+Module: `@typesec/runtime/dispatcher`
+
+Registers a cleanup function for a value and returns the value.
+
+```text
+Dispatcher.adopt<T>(value: T, onDispose: (value: T) => void): T
+```
+
+#### `Dispatcher.defer`
+
+Module: `@typesec/runtime/dispatcher`
+
+Registers a function to run when the stack closes.
+
+```text
+Dispatcher.defer(onDispose: () => void): void
+```
+
+#### `Dispatcher.dispose`
+
+Module: `@typesec/runtime/dispatcher`
+
+Removes all listeners, then releases resources in reverse registration order.
+
+```text
+Dispatcher.dispose(): void
+```
+
+#### `Dispatcher.move`
+
+Module: `@typesec/runtime/dispatcher`
+
+Transfers resource cleanup to a new stack and closes the dispatcher.
+Event subscriptions end immediately. Dispose the returned stack to release the resources.
+
+```text
+Dispatcher.move(): DisposableStack
+```
+
+#### `Dispatcher.use`
+
+Module: `@typesec/runtime/dispatcher`
+
+Registers a resource for cleanup and returns it. Null and undefined pass through.
+
+```text
+Dispatcher.use<T extends Disposable | null | undefined>(value: T): T
+```
+
+#### `Dispatcher`
+
+Module: `@typesec/runtime/dispatcher`
+
+A typed event dispatcher that also manages server resources in a `DisposableStack`.
+Use `@typesec/the/dispatcher` if you only need event subscriptions.
+Import `@typesec/runtime/dispatcher` to use this class without starting the host manager.
+
+```text
+class Dispatcher<E extends Rec<string, unknown[]>> extends EventDispatcher<E> implements DisposableStack
+```
+
+**Example**
+
+```ts
+using events = new Dispatcher<{ready: []}>();
+events.defer(() => console.log("closed"));
+events.once("ready", () => console.log("ready")).fire("ready");
+```
+
 #### `NodeEnvSchema`
 
 Module: `@typesec/runtime`

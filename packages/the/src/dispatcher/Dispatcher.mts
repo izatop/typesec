@@ -1,6 +1,8 @@
-import {assert, AssertionException} from "../assert.mts";
-import {type WithDisposable, withDisposable} from "../disposable.mts";
-import type {Fn, KeyOf, Promisify, Rec} from "../type.mts";
+import {assert, AssertionException} from "../assert.mjs";
+import {type WithDisposable, withDisposable} from "../disposable.mjs";
+import type {Fn, KeyOf, Promisify, Rec} from "../type.mjs";
+
+const disposeSymbol: typeof Symbol.dispose = Symbol.dispose ?? Symbol("dispose");
 
 /**
  * A synchronous or asynchronous listener.
@@ -16,18 +18,33 @@ export type DispatcherListener<E extends Rec<string, unknown[]>, K extends KeyOf
 /**
  * A typed event emitter that removes all listeners on disposal.
  * Map each event name to its argument tuple.
+ * Call `dispose()` directly or use `using` where `Symbol.dispose` is available.
+ * The dispatcher does not require a `DisposableStack`.
  *
  * @category event
- * @example using events = new Dispatcher<{progress: [number]}>()
+ * @example
+ * const events = new Dispatcher<{progress: [number]}>()
+ * events.once("progress", console.log).fire("progress", 50)
+ * events.dispose()
  */
-export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStack {
-    readonly #registry = new Map<KeyOf<E, string>, Map<Fn<any[], void>, DisposableStack | undefined>>();
+export class Dispatcher<E extends Rec<string, unknown[]>> implements Disposable {
+    readonly #registry = new Map<KeyOf<E, string>, Map<Fn<any[], void>, {dispose(): void} | undefined>>();
+    #disposed = false;
 
     /**
-     * Adds an event listener and returns a disposable unsubscribe function.
-     * To remove the listener, call the function or use `using`.
-     * If you pass a stack, the dispatcher disposes it before calling the listener.
-     * Registering the same listener for the same event replaces its previous stack.
+     * Reports whether the dispatcher has closed registration and removed all listeners.
+     *
+     * @category event
+     */
+    public get disposed(): boolean {
+        return this.#disposed;
+    }
+
+    /**
+     * Adds an event listener and returns an unsubscribe function.
+     * Call the function directly or use `using` where `Symbol.dispose` is available.
+     * If you pass a remover, the dispatcher calls its `dispose()` before each listener call.
+     * Registering the same listener for the same event replaces its previous remover.
      *
      * @category event
      * @example using subscription = events.listen("progress", console.log)
@@ -35,16 +52,19 @@ export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStac
     public listen<K extends KeyOf<E, string>>(
         event: K,
         listener: DispatcherListener<E, K>,
-        remover?: DisposableStack,
+        remover?: {dispose(): void},
     ): WithDisposable<Fn<[], void>> {
         assert(!this.disposed, new AssertionException("Unexpected use: dispatcher has been disposed"));
 
-        const listeners = this.#ensure(event);
+        let listeners = this.#registry.get(event);
+        if (!listeners) {
+            listeners = new Map();
+            this.#registry.set(event, listeners);
+        }
+
         listeners.set(listener, remover);
 
-        const disposer = () => listeners.delete(listener);
-
-        return withDisposable(disposer);
+        return withDisposable(() => listeners.delete(listener));
     }
 
     /**
@@ -61,17 +81,19 @@ export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStac
     public off(...args: any[]): this {
         const [event, listener] = args;
         if (listener) {
-            const listeners = this.#ensure(event);
-            listeners.delete(listener);
+            this.#registry.get(event)?.delete(listener);
 
             return this;
         }
 
         if (event) {
-            const listeners = this.#ensure(event);
-            listeners.clear();
+            this.#registry.get(event)?.clear();
 
             return this;
+        }
+
+        for (const listeners of this.#registry.values()) {
+            listeners.clear();
         }
 
         this.#registry.clear();
@@ -100,8 +122,7 @@ export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStac
      * @example events.once("progress", console.log)
      */
     public once<K extends KeyOf<E, string>>(event: K, listener: DispatcherListener<E, K>): this {
-        const stack = new DisposableStack();
-        stack.use(this.listen(event, listener, stack));
+        this.listen(event, listener, {dispose: () => this.off(event, listener)});
 
         return this;
     }
@@ -114,19 +135,29 @@ export class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStac
      * @example events.fire("progress", 50)
      */
     public fire<K extends KeyOf<E, string>>(event: K, ...args: E[K]) {
-        const listeners = this.#ensure(event);
+        const listeners = this.#registry.get(event);
+        if (!listeners) return;
+
         for (const [listener, disposer] of listeners.entries()) {
             disposer?.dispose();
             listener(...args);
         }
     }
 
-    #ensure<K extends KeyOf<E, string>>(event: K): Map<Fn<E[K], void>, DisposableStack | undefined> {
-        return this.#registry.getOrInsertComputed(event, () => new Map());
+    /**
+     * Removes all listeners and prevents new subscriptions.
+     * After disposal, `listen`, `on` and `once` throw. Repeated disposal has no effect.
+     *
+     * @category event
+     */
+    public dispose(): void {
+        if (this.#disposed) return;
+
+        this.#disposed = true;
+        this.off();
     }
 
-    public override [Symbol.dispose]() {
-        super[Symbol.dispose]();
-        this.#registry.clear();
+    public [disposeSymbol](): void {
+        this.dispose();
     }
 }

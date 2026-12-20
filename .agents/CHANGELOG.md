@@ -15,6 +15,22 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-20 — Dispatcher and resource cleanup
+
+`Dispatcher` from `@typesec/the/dispatcher` and its subclass `Ref` no longer extend
+`DisposableStack`. They support `dispose()` and `disposed` in browsers without the stack.
+Call the function from `listen` to unsubscribe. You can still use `using` where supported.
+The optional third argument to `listen` accepts any object with a `dispose()` method.
+
+If your server calls `use`, `defer`, `adopt` or `move` on a dispatcher, import `Dispatcher`
+from `@typesec/runtime/dispatcher`. This version and `Hostess` own a native stack.
+`move()` closes event subscriptions and transfers resource cleanup to the returned stack.
+For a `Ref`, manage extra resources in a separate stack. Replace `instanceof DisposableStack`
+checks with a check for the operation you need. Neither dispatcher inherits from the stack.
+
+Run your type checks and test subscription cleanup. For browser clients, check that the
+MRPC bundle loads without `DisposableStack`, `Symbol.dispose` or `Map.prototype.getOrInsertComputed`.
+
 ## 2026-12-17 — MRPC subscriptions and nested local results
 
 `Backend.query` now returns nested results as declared by `ClientResult`. Replace flat lookups such as

@@ -217,13 +217,15 @@ The function returns the original constructor with its inferred type.
 For each event name, specify the argument types in a tuple.
 `Dispatcher` uses this tuple to check the listener arguments at compile time.
 
-To remove a listener at the end of a scope, use `using` with the result of `Dispatcher.listen`.
-To remove the listener earlier, call the function directly.
+Call the function from `listen` to unsubscribe. Call `dispose()` to remove all listeners
+and prevent new subscriptions. Both calls work without `DisposableStack` or `Symbol.dispose`.
+Where `Symbol.dispose` and `using` are available, you can use `using` with the dispatcher
+or with a single subscription to release it at the end of the scope.
 
 ```ts
 import {Dispatcher} from "@typesec/the/dispatcher";
 
-using events = new Dispatcher<{progress: [number]}>();
+const events = new Dispatcher<{progress: [number]}>();
 const seen: number[] = [];
 const unsubscribe = events.listen("progress", (value) => {
     seen.push(value);
@@ -231,6 +233,7 @@ const unsubscribe = events.listen("progress", (value) => {
 events.fire("progress", 25);
 unsubscribe();
 events.fire("progress", 50);
+events.dispose();
 console.log(seen.join(", ")); // 25
 ```
 

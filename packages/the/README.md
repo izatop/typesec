@@ -278,13 +278,15 @@ The function returns the original constructor with its inferred type.
 For each event name, specify the argument types in a tuple.
 `Dispatcher` uses this tuple to check the listener arguments at compile time.
 
-To remove a listener at the end of a scope, use `using` with the result of `Dispatcher.listen`.
-To remove the listener earlier, call the function directly.
+Call the function from `listen` to unsubscribe. Call `dispose()` to remove all listeners
+and prevent new subscriptions. Both calls work without `DisposableStack` or `Symbol.dispose`.
+Where `Symbol.dispose` and `using` are available, you can use `using` with the dispatcher
+or with a single subscription to release it at the end of the scope.
 
 ```ts
 import {Dispatcher} from "@typesec/the/dispatcher";
 
-using events = new Dispatcher<{progress: [number]}>();
+const events = new Dispatcher<{progress: [number]}>();
 const seen: number[] = [];
 const unsubscribe = events.listen("progress", (value) => {
     seen.push(value);
@@ -292,6 +294,7 @@ const unsubscribe = events.listen("progress", (value) => {
 events.fire("progress", 25);
 unsubscribe();
 events.fire("progress", 50);
+events.dispose();
 console.log(seen.join(", ")); // 25
 ```
 
@@ -1147,6 +1150,27 @@ function detectRuntime(): RuntimeEnv
 
 ### API event
 
+#### `Dispatcher.dispose`
+
+Module: `@typesec/the/dispatcher`
+
+Removes all listeners and prevents new subscriptions.
+After disposal, `listen`, `on` and `once` throw. Repeated disposal has no effect.
+
+```text
+Dispatcher.dispose(): void
+```
+
+#### `Dispatcher.disposed`
+
+Module: `@typesec/the/dispatcher`
+
+Reports whether the dispatcher has closed registration and removed all listeners.
+
+```text
+Dispatcher.disposed: boolean
+```
+
 #### `Dispatcher.fire`
 
 Module: `@typesec/the/dispatcher`
@@ -1168,13 +1192,13 @@ events.fire("progress", 50);
 
 Module: `@typesec/the/dispatcher`
 
-Adds an event listener and returns a disposable unsubscribe function.
-To remove the listener, call the function or use `using`.
-If you pass a stack, the dispatcher disposes it before calling the listener.
-Registering the same listener for the same event replaces its previous stack.
+Adds an event listener and returns an unsubscribe function.
+Call the function directly or use `using` where `Symbol.dispose` is available.
+If you pass a remover, the dispatcher calls its `dispose()` before each listener call.
+Registering the same listener for the same event replaces its previous remover.
 
 ```text
-Dispatcher.listen<K extends KeyOf<E, string>>( event: K, listener: DispatcherListener<E, K>, remover?: DisposableStack, ): WithDisposable<Fn<[], void>>
+Dispatcher.listen<K extends KeyOf<E, string>>( event: K, listener: DispatcherListener<E, K>, remover?: {dispose(): void}, ): WithDisposable<Fn<[], void>>
 ```
 
 **Example**
@@ -1249,15 +1273,19 @@ Module: `@typesec/the/dispatcher`
 
 A typed event emitter that removes all listeners on disposal.
 Map each event name to its argument tuple.
+Call `dispose()` directly or use `using` where `Symbol.dispose` is available.
+The dispatcher does not require a `DisposableStack`.
 
 ```text
-class Dispatcher<E extends Rec<string, unknown[]>> extends DisposableStack
+class Dispatcher<E extends Rec<string, unknown[]>> implements Disposable
 ```
 
 **Example**
 
 ```ts
-using events = new Dispatcher<{progress: [number]}>();
+const events = new Dispatcher<{progress: [number]}>();
+events.once("progress", console.log).fire("progress", 50);
+events.dispose();
 ```
 
 ### API exception
@@ -1968,6 +1996,7 @@ Module: `@typesec/the/disposable`
 Adds synchronous cleanup to an object or function for use with `using`.
 With one argument, the function itself becomes the resource and runs on disposal.
 With two arguments, the cleanup function receives the target as `this` on disposal.
+Without `Symbol.dispose`, the target stays unchanged. Call the cleanup function directly.
 
 ```text
 function withDisposable<T extends Fn>(disposer: Fn): WithDisposable<T>

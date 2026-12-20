@@ -1,8 +1,8 @@
-import {Dispatcher} from "@typesec/the";
 import {Ref} from "@typesec/the/async";
 import {ctor} from "@typesec/the/classes";
 
 import {RuntimeController} from "../controller/RuntimeController.mts";
+import {Dispatcher} from "../Dispatcher.mjs";
 import type {HostAbstract} from "./HostAbstract.mts";
 import {RuntimeReleaseController} from "./RuntimeReleaseController.mts";
 
