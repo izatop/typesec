@@ -34,9 +34,9 @@ export default web.pipe((request) => new Response(request.url));
 
 Module: `@unit/web`
 
-Starts an HTTP server for the routes and stops it when the current task ends.
-If a route file has an invalid name or conflicts with another file, the promise rejects.
-The unit loads each route module on its first request.
+Loads all routes, starts an HTTP server for them and stops it when the current task ends.
+The promise rejects before the server starts if a file name is invalid, two files handle the same requests,
+a module fails to load, or its default export was not created with `pipe`.
 
 ```text
 WebUnit.run(context: RunningContext): Promise<TaskResult>

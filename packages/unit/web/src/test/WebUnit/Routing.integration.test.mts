@@ -9,7 +9,7 @@ describe("WebUnit routing", () => {
     const controller = runtime().spawn("Web");
     let finished: Promise<unknown>;
 
-    beforeAll(() => {
+    beforeAll(async () => {
         finished = controller.with(() =>
             web.run({
                 package: packageJson,
@@ -17,6 +17,8 @@ describe("WebUnit routing", () => {
                 path: "./",
             }),
         );
+
+        await web.started;
     });
 
     afterAll(async () => {

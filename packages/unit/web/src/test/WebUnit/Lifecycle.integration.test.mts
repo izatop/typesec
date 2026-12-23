@@ -16,6 +16,7 @@ describe("WebUnit lifecycle", () => {
             }),
         );
 
+        await web.started;
         const response = await fetch(web.url);
         expect(response.status).toBe(200);
         expect(Bun.peek.status(finished)).toBe("pending");

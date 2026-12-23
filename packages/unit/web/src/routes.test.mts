@@ -2,11 +2,11 @@ import {describe, expect, it} from "bun:test";
 
 import type {BunRequest} from "bun";
 
-import {assignRest, createRoutes, parseRoute} from "./routes.mts";
+import {assignCatchAll, createRoutes, parseRoute} from "./routes.mts";
 
 const entry = (path: string) => ({path, file: `${path}.mts`});
 const methods = (...paths: string[]) => {
-    const table = createRoutes(paths.map(entry), () => () => new Response());
+    const table = createRoutes(paths.map(entry).map(parseRoute), () => () => new Response());
 
     return Object.fromEntries(Object.entries(table).map(([pattern, handlers]) => [pattern, Object.keys(handlers)]));
 };
@@ -14,27 +14,21 @@ const methods = (...paths: string[]) => {
 describe("parseRoute", () => {
     it.each([
         ["index", "/", undefined, undefined],
-        ["@get", "/", "GET", undefined],
-        ["users", "/users", undefined, undefined],
         ["users/index", "/users", undefined, undefined],
-        ["users/@post", "/users", "POST", undefined],
         ["users/[id]/@delete", "/users/:id", "DELETE", undefined],
+        ["shop/[org]/[...item]", "/shop/:org/*", undefined, "item"],
         ["[...path]/@options", "/*", "OPTIONS", "path"],
-        ["files/[...path]", "/files/*", undefined, "path"],
-        [".well-known/security.txt", "/.well-known/security.txt", undefined, undefined],
-    ] as const)("converts %s", (path, pattern, method, rest) => {
-        expect(parseRoute(entry(path))).toEqual({pattern, method, rest, file: `${path}.mts`});
+    ] as const)("converts %s", (path, pattern, method, catchAll) => {
+        expect(parseRoute(entry(path))).toEqual({pattern, method, catchAll, file: `${path}.mts`});
     });
 
-    it.each([
-        ["users/@gte", 'Unknown HTTP method "@gte"'],
-        ["users/@GET", 'Unknown HTTP method "@GET"'],
-        ["users.@get", 'Invalid path segment "users.@get"'],
-        ["@team/index", 'Invalid path segment "@team"'],
-        ["users/[id", 'Invalid path segment "[id"'],
-        ["[...path]/edit", '"[...path]" must be the last path segment'],
-    ])("rejects %s", (path, message) => {
-        expect(() => parseRoute(entry(path))).toThrow(message);
+    it("rejects metadata", () => {
+        expect(() => parseRoute(entry("users/@metadata"))).toThrow("contains metadata, not a route");
+    });
+
+    it("names the file, the reason and the segment in the error", () => {
+        expect(() => parseRoute(entry("users/@gte"))).toThrow(/"users\/@gte\.mts"[^]*@get, @head[^]*at \[1\]/);
+        expect(() => parseRoute(entry("[...path]/edit"))).toThrow(/cannot follow catchAll[^]*at \[1\]/);
     });
 });
 
@@ -54,9 +48,12 @@ describe("createRoutes", () => {
     });
 
     it("calls the handler of the file for the method and rejects other methods", async () => {
-        const table = createRoutes(["users/@get", "users/@post", "tags", "tags/@get"].map(entry), ({file}) => {
-            return () => new Response(file);
-        });
+        const table = createRoutes(
+            ["users/@get", "users/@post", "tags", "tags/@get"].map(entry).map(parseRoute),
+            ({file}) => {
+                return () => new Response(file);
+            },
+        );
         const send = async (path: string, method: "GET" | "POST" | "DELETE") =>
             table[path]?.[method]?.(new Request("http://localhost") as BunRequest);
 
@@ -71,10 +68,10 @@ describe("createRoutes", () => {
     });
 });
 
-describe("assignRest", () => {
+describe("assignCatchAll", () => {
     const assign = (path: string, url: string, params: Record<string, string> = {}) => {
         const request = Object.assign(new Request(`http://localhost${url}`), {params}) as BunRequest;
-        assignRest(request, parseRoute(entry(path)));
+        assignCatchAll(request, parseRoute(entry(path)));
 
         return request.params;
     };

@@ -1,15 +1,10 @@
-import {assert, AssertionException} from "@typesec/the";
+import {assert, AssertionException, object} from "@typesec/the";
 import type {PathEntry} from "@typesec/unit";
 import type {BunRequest} from "bun";
+import z from "zod";
 
-const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;
-
-/**
- * An HTTP method that a route file can select.
- *
- * @category routing
- */
-export type Method = (typeof METHODS)[number];
+import {inout} from "./pipelines.mts";
+import {type Method, MethodSchema, RoutePathSchema} from "./schema.mts";
 
 /**
  * Answers one request.
@@ -36,8 +31,26 @@ export type Route = {
     /** `undefined` means every method without a file of its own, except OPTIONS. */
     readonly method: Method | undefined;
     /** The name of the `[...name]` parameter. `Bun.serve` does not supply its value. */
-    readonly rest: string | undefined;
+    readonly catchAll: string | undefined;
     readonly file: string;
+};
+
+/**
+ * A pipeline that handles the requests of a route.
+ *
+ * @category routing
+ */
+export type RoutePipeline = {
+    run(request: BunRequest): Response | Promise<Response>;
+};
+
+/**
+ * A route with the pipeline from its file.
+ *
+ * @category routing
+ */
+export type LoadedRoute = Route & {
+    readonly pipeline: RoutePipeline;
 };
 
 /**
@@ -46,43 +59,63 @@ export type Route = {
  * @category routing
  */
 export function parseRoute({path, file}: PathEntry): Route {
-    const segments = path.split("/");
-    const last = segments.at(-1);
-    let method: Method | undefined;
-    let rest: string | undefined;
+    const {data, error} = RoutePathSchema.safeParse(path);
+    assert(data, new AssertionException(`Invalid route path in "${file}"\n${error && z.prettifyError(error)}`));
 
-    if (last?.startsWith("@")) {
-        method = METHODS.find((name) => name.toLowerCase() === last.slice(1));
-        assert(method, new AssertionException(`Unknown HTTP method "${last}" in "${file}"`));
-        segments.pop();
-    } else if (last === "index") {
-        segments.pop();
+    const pattern: string[] = [];
+    let method: Method | undefined;
+    let catchAll: string | undefined;
+
+    for (const segment of data) {
+        switch (segment.type) {
+            case "static":
+                pattern.push(segment.name);
+                break;
+            case "parameter":
+                pattern.push(`:${segment.name}`);
+                break;
+            case "catchAll":
+                pattern.push("*");
+                catchAll = segment.name;
+                break;
+            case "method":
+                method = segment.method;
+                break;
+            case "index":
+                break;
+            case "metadata":
+                throw new AssertionException(`"${file}" contains metadata, not a route`);
+        }
     }
 
-    const pattern = segments.map((segment, position) => {
-        const [, dots, name] = /^\[(\.{3})?(\w+)\]$/.exec(segment) ?? [];
+    return {pattern: `/${pattern.join("/")}`, method, catchAll, file};
+}
 
-        if (!name) {
-            assert(!/[@[\]:*]/.test(segment), new AssertionException(`Invalid path segment "${segment}" in "${file}"`));
+/**
+ * Loads the module of each entry and checks that its default export is a route pipeline.
+ * The function checks all file names before it loads the first module.
+ *
+ * @category routing
+ */
+export async function loadRoutes(entries: PathEntry[]): Promise<LoadedRoute[]> {
+    const routes = entries.map(parseRoute);
 
-            return segment;
-        }
+    return Promise.all(routes.map(async (route) => ({...route, pipeline: await loadPipeline(route.file)})));
+}
 
-        if (!dots) {
-            return `:${name}`;
-        }
+async function loadPipeline(file: string): Promise<RoutePipeline> {
+    const module: unknown = await import(file);
+    assert(
+        object.is(module) && object.has(module, "default"),
+        new AssertionException(`Route module "${file}" has no default export`),
+    );
 
-        assert(
-            position === segments.length - 1,
-            new AssertionException(`"${segment}" must be the last path segment in "${file}"`),
-        );
+    assert(
+        inout.isOriginOf(module.default),
+        new AssertionException(`Default export of route module "${file}" was not created with WebUnit.pipe`),
+    );
 
-        rest = name;
-
-        return "*";
-    });
-
-    return {pattern: `/${pattern.join("/")}`, method, rest, file};
+    return module.default;
 }
 
 /**
@@ -91,21 +124,21 @@ export function parseRoute({path, file}: PathEntry): Route {
  *
  * @category routing
  */
-export function createRoutes(
-    entries: PathEntry[],
-    handle: (route: Route) => RouteHandler,
+export function createRoutes<TRoute extends Route>(
+    routes: TRoute[],
+    handle: (route: TRoute) => RouteHandler,
 ): Record<string, RouteHandlers> {
     const table: Record<string, RouteHandlers> = {};
     // Parameter names do not distinguish routes: `/users/:id` and `/users/:name` match the same requests.
-    const groups = Map.groupBy(entries.map(parseRoute), ({pattern}) => pattern.replace(/:\w+/g, ":"));
+    const groups = Map.groupBy(routes, ({pattern}) => pattern.replace(/:\w+/g, ":"));
 
-    for (const routes of groups.values()) {
-        const [first] = routes;
-        const files = new Map<Method | undefined, Route>();
+    for (const group of groups.values()) {
+        const [first] = group;
+        const files = new Map<Method | undefined, TRoute>();
 
-        for (const route of routes) {
+        for (const route of group) {
             assert(
-                route.pattern === first?.pattern && route.rest === first.rest,
+                route.pattern === first?.pattern && route.catchAll === first.catchAll,
                 new AssertionException(`"${first?.file}" and "${route.file}" use different names for one parameter`),
             );
 
@@ -128,10 +161,10 @@ export function createRoutes(
     return table;
 }
 
-function createHandlers(
+function createHandlers<TRoute extends Route>(
     pattern: string,
-    files: Map<Method | undefined, Route>,
-    handle: (route: Route) => RouteHandler,
+    files: Map<Method | undefined, TRoute>,
+    handle: (route: TRoute) => RouteHandler,
 ): RouteHandlers {
     const handlers: RouteHandlers = {};
     const fallback = files.get(undefined);
@@ -140,11 +173,13 @@ function createHandlers(
     if (fallback) {
         other = handle(fallback);
     } else if (!pattern.endsWith("*")) {
-        const allow = METHODS.filter((name) => files.has(name) || (name === "HEAD" && files.has("GET"))).join(", ");
+        const allow = [...MethodSchema.values]
+            .filter((name) => files.has(name) || (name === "HEAD" && files.has("GET")))
+            .join(", ");
         other = () => new Response(null, {status: 405, headers: {allow}});
     }
 
-    for (const name of METHODS) {
+    for (const name of MethodSchema.values) {
         const route = files.get(name);
 
         if (route) {
@@ -168,11 +203,11 @@ function createHandlers(
  *
  * @category routing
  */
-export function assignRest(request: BunRequest, {pattern, rest}: Route): void {
-    if (rest) {
+export function assignCatchAll(request: BunRequest, {pattern, catchAll}: Route): void {
+    if (catchAll) {
         const position = pattern.split("/").length - 1;
         const segments = new URL(request.url).pathname.split("/").slice(position);
 
-        Object.assign(request.params, {[rest]: segments.map((segment) => decodeURIComponent(segment)).join("/")});
+        Object.assign(request.params, {[catchAll]: segments.map((segment) => decodeURIComponent(segment)).join("/")});
     }
 }

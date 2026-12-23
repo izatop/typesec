@@ -1,11 +1,16 @@
-import {describe, expect, it} from "bun:test";
+import {afterEach, beforeEach, describe, expect, it} from "bun:test";
+import {mkdtemp, rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 
 import {isXEqualToY} from "@typesec/the/test";
+import {PathIndexer, unit} from "@typesec/unit";
 import {type BunRequest, CookieMap} from "bun";
 import z from "zod";
 
 import {inout} from "./pipelines.mts";
 import {web} from "./test/web.mts";
+import {WebUnit} from "./WebUnit.mts";
 
 const plain = new Request("http://localhost/users");
 
@@ -46,5 +51,41 @@ describe("WebUnit", () => {
         expect(() => handle.parse({url: "http://localhost/users"})).toThrow(z.ZodError);
         expect(() => handle.parse(plain)).toThrow(z.ZodError);
         expect(() => incomplete.run(request)).toThrow(z.ZodError);
+    });
+});
+
+describe("WebUnit.run", () => {
+    let dir: string;
+
+    beforeEach(async () => {
+        dir = await mkdtemp(join(tmpdir(), "web-unit-"));
+    });
+
+    afterEach(async () => {
+        await rm(dir, {recursive: true, force: true});
+    });
+
+    const valid = `import {pipe} from ${JSON.stringify(import.meta.resolve("./pipelines.mts"))};
+        export default pipe(() => new Response());`;
+
+    it.each([
+        ["has no default export", {"a.mts": "export const a = 1;"}, 'a.mts" has no default export'],
+        [
+            "exports another value",
+            {"a.mts": "export default () => new Response();"},
+            "was not created with WebUnit.pipe",
+        ],
+        ["throws while it loads", {"a.mts": 'throw new Error("Broken module");'}, "Broken module"],
+        ["has an unknown method", {"@gte.mts": valid}, '@gte.mts"'],
+        ["repeats another file", {"a.mts": valid, "a/index.mts": valid}, "handle the same requests"],
+    ])("rejects before the server starts if a route %s", async (_case, files, message) => {
+        for (const [name, source] of Object.entries(files)) {
+            await Bun.write(join(dir, name), source);
+        }
+
+        const indexer = new PathIndexer({dir, path: join(dir, "@indexer.mts")} as ImportMeta);
+        const broken = unit(WebUnit, {indexer, environment: {}});
+
+        await expect(broken.run({package: {}, path: dir, environment: {}})).rejects.toThrow(message);
     });
 });

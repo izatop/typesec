@@ -1,11 +1,11 @@
 import {heartbeat, use} from "@typesec/runtime";
-import {ApplicationException, assert, AssertionException, object, type TaskResult} from "@typesec/the";
+import {ApplicationException, type TaskResult} from "@typesec/the";
 import {wrap} from "@typesec/tracer";
 import {RunnableAbstract, type RunnableMeta, type RunningContext} from "@typesec/unit";
 import type {BunRequest} from "bun";
 
-import {inout, pipe} from "./pipelines.mts";
-import {assignRest, createRoutes, type Route} from "./routes.mts";
+import {pipe} from "./pipelines.mts";
+import {assignCatchAll, createRoutes, type LoadedRoute, loadRoutes} from "./routes.mts";
 
 /**
  * Describes a web unit and creates pipelines for its requests.
@@ -35,26 +35,28 @@ export class WebUnit extends RunnableAbstract<RunnableMeta> {
     public readonly pipe = pipe;
 
     /**
-     * Starts an HTTP server for the routes and stops it when the current task ends.
-     * If a route file has an invalid name or conflicts with another file, the promise rejects.
-     * The unit loads each route module on its first request.
+     * Loads all routes, starts an HTTP server for them and stops it when the current task ends.
+     * The promise rejects before the server starts if a file name is invalid, two files handle the same requests,
+     * a module fails to load, or its default export was not created with `pipe`.
      *
      * @category unit
      */
     public async run(context: RunningContext): Promise<TaskResult> {
+        const routes = await loadRoutes(this.meta.indexer.entries());
+
         const hb = heartbeat();
-        hb.use(this.createServer(context));
+        hb.use(this.createServer(context, routes));
 
         return hb.watch(null);
     }
 
-    protected createServer(_context: RunningContext): Bun.Server<unknown> {
-        const routes = createRoutes(this.meta.indexer.entries(), (route) => (request) => this.handle(route, request));
-
-        return Bun.serve({routes});
+    protected createServer(_context: RunningContext, routes: LoadedRoute[]): Bun.Server<unknown> {
+        return Bun.serve({
+            routes: createRoutes(routes, (route) => (request) => this.handle(route, request)),
+        });
     }
 
-    private async handle(route: Route, request: BunRequest): Promise<Response> {
+    private async handle(route: LoadedRoute, request: BunRequest): Promise<Response> {
         const date = new Date().toISOString();
         const uuid = Bun.randomUUIDv7();
         const requestId = `${date}: ${request.method} ${request.url} [${uuid}]`;
@@ -63,27 +65,9 @@ export class WebUnit extends RunnableAbstract<RunnableMeta> {
         try {
             await using controller = use().spawn(requestId);
             const result = await controller.with(async () => {
-                const tryDefault = await import(route.file);
-                assert(
-                    object.is(tryDefault),
-                    new AssertionException(`Route module "${route.file}" did not load as an object`),
-                );
+                assignCatchAll(request, route);
 
-                assert(
-                    object.has(tryDefault, "default"),
-                    new AssertionException(`Route module "${route.file}" has no default export`),
-                );
-
-                assert(
-                    inout.isOriginOf(tryDefault.default),
-                    new AssertionException(
-                        `Default export of route module "${route.file}" was not created with WebUnit.pipe`,
-                    ),
-                );
-
-                assignRest(request, route);
-
-                return tryDefault.default.run(request);
+                return route.pipeline.run(request);
             });
 
             return result;
