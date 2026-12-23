@@ -10,23 +10,207 @@ Unit declaration framework.
 
 ## API reference
 
-### API unit
+- [indexer](#api-indexer)
+- [unit](#api-unit)
 
-#### `UnitAbstract.description`
+### API indexer
+
+#### `PathEntry`
 
 Module: `@typesec/unit`
 
-Returns the description that the unit received at creation.
+A module that `PathIndexer` found.
 
 ```text
-UnitAbstract.description: T
+type PathEntry = { /** The path relative to the indexed directory, with directory aliases and without the extension. */ readonly path: string; /** The absolute path of the module. */ readonly file: string; }
+```
+
+See also: PathIndexer.entries
+
+#### `PathIndexer.entries`
+
+Module: `@typesec/unit`
+
+Finds the modules and applies the directory aliases.
+The result does not include the module that created the indexer, `@metadata` files, type declarations, tests
+and names that start with a dot.
+The method loads only the `@metadata` files. They cannot use top-level `await`.
+
+```text
+PathIndexer.entries(): PathEntry[]
+```
+
+#### `PathIndexer.meta`
+
+Module: `@typesec/unit`
+
+Creates the settings of a subdirectory.
+Export the result by default from the file `@metadata.mts` in that subdirectory.
+
+```text
+PathIndexer.meta(options: PathMetadataOptions): PathMetadata
+```
+
+**Example**
+
+```ts
+export default indexer.meta({alias: ".well-known"});
+```
+
+#### `PathIndexer.path`
+
+Module: `@typesec/unit`
+
+Returns the absolute path of the indexed directory.
+
+```text
+PathIndexer.path: string
+```
+
+#### `PathIndexer`
+
+Module: `@typesec/unit`
+
+Finds the modules of a unit in a directory and its subdirectories.
+To create an indexer for the current directory, call `index`.
+
+```text
+class PathIndexer
+```
+
+See also: index
+
+#### `PathMetadata.alias`
+
+Module: `@typesec/unit`
+
+Returns the path segment that replaces the directory name.
+
+```text
+PathMetadata.alias: string
+```
+
+#### `PathMetadataOptions`
+
+Module: `@typesec/unit`
+
+The settings of a directory with modules.
+
+```text
+type PathMetadataOptions = { /** The path segment that replaces the directory name. */ readonly alias: string; }
+```
+
+See also: PathIndexer.meta
+
+#### `PathMetadata`
+
+Module: `@typesec/unit`
+
+Stores the settings of a directory.
+To create the settings, call `indexer.meta` and export the result by default from the `@metadata` file.
+
+```text
+class PathMetadata
+```
+
+See also: PathIndexer.meta
+
+#### `index`
+
+Module: `@typesec/unit`
+
+Creates an indexer for the directory of the current module.
+
+```text
+function index(meta: ImportMeta): PathIndexer
+```
+
+**Example**
+
+```ts
+export default index(import.meta);
+```
+
+### API unit
+
+#### `EnvironmentMap`
+
+Module: `@typesec/unit`
+
+The environment entries that a runnable unit declares.
+Each entry is a pair of a string and an `EnvironmentValue`.
+
+```text
+type EnvironmentMap = Rec<string, [string, EnvironmentValue]>
+```
+
+See also: RunnableMeta
+
+#### `EnvironmentValue`
+
+Module: `@typesec/unit`
+
+A value of an environment entry or a function that creates it from a string.
+
+```text
+type EnvironmentValue<T = unknown> = T | Fn<[value: string], T>
+```
+
+See also: EnvironmentMap
+
+#### `RunnableAbstract`
+
+Module: `@typesec/unit`
+
+Stores the meta of a unit that can run as a task.
+Extend this class and implement `run` to define a kind of runnable unit.
+If the unit only describes something and does not run, extend `UnitAbstract`.
+
+```text
+class RunnableAbstract<T extends RunnableMeta> extends UnitAbstract<T>
+```
+
+See also: UnitAbstract
+
+#### `RunnableMeta`
+
+Module: `@typesec/unit`
+
+The meta of a runnable unit: an indexer for its modules and its environment entries.
+
+```text
+type RunnableMeta = { indexer: PathIndexer; environment: EnvironmentMap; }
+```
+
+See also: RunnableAbstract
+
+#### `RunningContext`
+
+Module: `@typesec/unit`
+
+The package data, path and environment variables that a unit receives when it starts.
+
+```text
+type RunningContext = { package: Rec<string, unknown>; path: string; environment: Bun.Env; }
+```
+
+See also: RunnableAbstract.run
+
+#### `UnitAbstract.meta`
+
+Module: `@typesec/unit`
+
+Returns the meta that the unit received at creation.
+
+```text
+UnitAbstract.meta: T
 ```
 
 #### `UnitAbstract`
 
 Module: `@typesec/unit`
 
-Stores the description of a unit.
+Stores the meta of a unit.
 Extend this class to define a kind of unit.
 
 ```text
@@ -42,7 +226,7 @@ Module: `@typesec/unit`
 The constructor arguments of a unit class.
 
 ```text
-type UnitConstructorArgs<T extends Rec> = [description: T]
+type UnitConstructorArgs<T extends Rec> = [meta: T]
 ```
 
 #### `Unit`
@@ -68,7 +252,7 @@ function unit<T extends Rec, TUnit extends UnitAbstract<T>>( ctor: Constructor<T
 **Example**
 
 ```ts
-unit(WebUnit, {port: 3000});
+unit(WebUnit, {indexer, environment: {}});
 ```
 
 See also: UnitAbstract

@@ -1,0 +1,8 @@
+{
+  "name": "web-test",
+  "exports": {
+    ".": {
+      "default": "./web.mts"
+    }
+  }
+}

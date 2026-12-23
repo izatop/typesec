@@ -12,6 +12,85 @@ const loadUser = pipeline(schema(z.string()))
     .pipe((user) => ({...user, displayName: user.name.trim()}));
 ```
 
+### Narrow a value with a schema
+
+A `schema` step can also follow other steps. It validates the current value, and the next step receives the output of
+the schema. The input type of the schema can be narrower than the current type:
+
+```ts
+const params = pipeline<Record<string, string>>();
+
+params.pipe(schema(z.object({id: z.string()}))).pipe(({id}) => users.get(id));
+params.pipe(schema(z.string())); // Type error: a string is not a Record<string, string>
+```
+
+The input type of `z.coerce.number()` is `unknown`, which does not narrow a string. Specify the input type:
+
+```ts
+params.pipe(schema(z.object({page: z.coerce.number<string>()})));
+```
+
+### Declared output
+
+By default, a pipeline infers its output from the last step. Declare the output first when the result is a
+contract that the steps must meet. Two forms are available:
+
+```ts
+// Type only. The pipeline does not validate the result.
+const handle = pipeline<Request, Response>()
+    .pipe((request) => new URL(request.url).pathname)
+    .pipe((path) => new Response(path));
+
+// Schema. The pipeline validates the result of the last step.
+const loadUser = pipeline(schema(UserIdSchema), schema(UserSchema)).pipe((id) => users.get(id));
+```
+
+The declaration does not constrain `pipe`. The first step receives the input, and each later step receives the
+result of the previous step. `run` and `parse` require a compatible final result:
+
+```ts
+const incomplete = pipeline<Request, Response>().pipe((request) => request.url);
+
+incomplete.run(request);
+// Type error: Type 'OutputMismatch<string, Response>' has no call signatures.
+```
+
+`run` and `parse` return the declared type, even if the last step returns a narrower type. After an asynchronous
+step or with an asynchronous context, they return a promise of the declared type. Declare the resolved value:
+`Response`, not `Promise<Response>`.
+
+The output schema runs once for each run, after the last step. It receives the resolved value. The last step must return
+the input type of the schema, and the pipeline returns the output type of the schema. Thus, the schema can contain
+defaults and transforms. The schema must be synchronous.
+
+To validate the output of a typed input, start with `trust`. To replace the error of the output schema, use `issue`:
+
+```ts
+const respond = pipeline(trust<Request>(), issue(schema(ResponseSchema), "Invalid response")).pipe(handler);
+```
+
+To check that a value of unknown type comes from a specific pipeline, call `isOriginOf`. It accepts the pipeline itself
+and every pipeline created from it with `pipe`:
+
+```ts
+const origin = pipeline(schema(RequestSchema), schema(ResponseSchema));
+const {default: handler}: {default?: unknown} = await import(path);
+
+if (origin.isOriginOf(handler)) {
+    await handler.run(request); // Response | Promise<Response>
+}
+```
+
+The check compares references, so a separate pipeline with the same schemas does not pass. It does not check the last
+step: with an output schema, `run` throws if the result is invalid. Without a schema, the result is not checked.
+
+A context starter accepts the same forms:
+
+```ts
+withStore<Request, Response>().pipe((request, store) => store.handle(request));
+withStore(schema(UserIdSchema), schema(UserSchema)).pipe((id, store) => store.users.get(id));
+```
+
 ### Context
 
 `context(...)` starts pipelines whose steps take a second argument. The first argument is still the value
@@ -463,16 +542,18 @@ A context factory is resolved before the first stage, so an error it raises leav
 ```ts
 export {context, issue, match, pipeline, refine, schema, transform, transitions, trust};
 
+export {ParsedPipeline, Pipeline, Transitions};
+
 export {RefinementError, TransitionError};
 
 export type {
     AllowedStateChange,
     ContextSource,
     ContextualPipeline,
-    ParsedPipeline,
+    DeclaredPipeline,
+    ParsedDeclaredPipeline,
     ParserStep,
     PatternStep,
-    Pipeline,
     StateChange,
     Step,
     TransitionDefinition,
@@ -480,11 +561,22 @@ export type {
     TransitionKey,
     TransitionState,
     TransitionStateDefinition,
-    Transitions,
 };
 ```
 
 `Transitions` names the runtime object because it owns the state graph. A transition is one edge in that graph; v1 does not need a public `Transition` class.
+
+`Pipeline` and `ParsedPipeline` are classes. Use them as types, or to recognize a pipeline in a value of unknown type, such as the default export of a loaded module:
+
+```ts
+const {default: handler}: {default?: unknown} = await import(path);
+
+if (handler instanceof Pipeline) {
+    await handler.run(request);
+}
+```
+
+After the check, the input and output types are `any`. To keep them, use `isOriginOf` of the original pipeline. Create pipelines with `pipeline` or `context`, because the constructor does not check the step types. A pipeline with a declared output is also an instance of `Pipeline`, but its type `DeclaredPipeline` is not assignable to `Pipeline`. To accept both in a function, ask for the method you call: `{run(value: Request): Response}`.
 
 Every type a public function returns or asks for is exported, so a caller can write it down instead of only obtaining it through inference:
 
@@ -506,7 +598,7 @@ const created: TransitionStateDefinition<Payment, TransitionKey<typeof states>> 
 const change: Step<StateChange<Payment>, AllowedStateChange<Payment, typeof states>> = refine(payments);
 ```
 
-The inference machinery stays internal. `CompatiblePattern`, `NarrowByPattern`, `PipeResult`, `RegularStep`, `StatePattern` and `ValidateTransitionDefinition` constrain parameters and never appear in code a caller writes. The `parserStep` and `patternStep` symbols stay internal for the same reason: a parser step comes from `schema(...)` and a pattern step from `refine(...)`, never from a literal.
+The inference machinery stays internal. `ChainStep`, `CompatiblePattern`, `DeclaredRun`, `NarrowByPattern`, `OutputMismatch`, `PipeResult`, `RegularStep`, `StatePattern` and `ValidateTransitionDefinition` constrain parameters and never appear in code a caller writes. The `parserStep` and `patternStep` symbols stay internal for the same reason: a parser step comes from `schema(...)` and a pattern step from `refine(...)`, never from a literal.
 
 ### Non-goals
 

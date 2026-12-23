@@ -1,3 +1,5 @@
+export * from "./class/Pipeline.mjs";
+export * from "./class/Transitions.mjs";
 export {RefinementError, TransitionError} from "./errors.mjs";
 export {context} from "./context.mjs";
 export {issue} from "./issue.mjs";
@@ -9,21 +11,24 @@ export {transform} from "./transform.mjs";
 export {transitions} from "./transitions.mjs";
 export {trust} from "./trust.mjs";
 export type {TransitionErrorCode} from "./errors.mjs";
-export type {Transitions} from "./class/Transitions.mjs";
+
 export type {
     AllowedStateChange,
     CompatiblePattern,
     ContextSource,
     ContextualPipeline,
+    DeclaredPipeline,
+    DeclaredRun,
     IssueResult,
     MapDefinition,
     MapMatchHandlers,
     MapState,
     NarrowByPattern,
-    ParsedPipeline,
+    NarrowingStep,
+    OutputMismatch,
+    ParsedDeclaredPipeline,
     ParserStep,
     PatternStep,
-    Pipeline,
     PipeResult,
     RegularStep,
     StateChange,

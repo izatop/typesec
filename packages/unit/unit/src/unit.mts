@@ -13,7 +13,7 @@ export type Unit<T> = {args: T};
  * Creates a unit of the specified class from its description.
  *
  * @category unit
- * @example unit(WebUnit, {port: 3000})
+ * @example unit(WebUnit, {indexer, environment: {}})
  * @see UnitAbstract
  */
 export function unit<T extends Rec, TUnit extends UnitAbstract<T>>(

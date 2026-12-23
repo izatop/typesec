@@ -4,7 +4,8 @@ import type {ParserStep} from "./interfaces.mjs";
 import {parserStep} from "./interfaces.mjs";
 
 /**
- * Turns a Zod schema into a validating first stage.
+ * Creates a step that validates a value with a Zod schema.
+ * As the first step, it gives the pipeline a `parse` method. After other steps, it narrows the current value.
  *
  * @category pipeline
  */

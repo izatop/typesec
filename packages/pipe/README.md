@@ -32,6 +32,15 @@ const normalizeName = pipeline<string>()
 
 `run(value)` accepts the pipeline's `TInput`. On a schema-rooted pipeline, `parse(value)` accepts `unknown`, validates it with the root schema, and runs the remaining steps. Pipelines without a root schema do not expose `parse`.
 
+To validate the final result, pass an output schema as the second argument:
+
+```ts
+const measure = pipeline(schema(z.string()), schema(z.number().positive())).pipe((value) => value.length);
+
+measure.parse("hello"); // 5
+measure.parse(""); // throws ZodError: the result 0 is not positive
+```
+
 ## Architecture and concepts
 
 State Action Model (SAM) builds typed pipelines that combine validation, actions, transforms, refinements, and state transition selection.
@@ -61,6 +70,85 @@ const loadUser = pipeline(schema(z.string()))
         return user;
     })
     .pipe((user) => ({...user, displayName: user.name.trim()}));
+```
+
+### Narrow a value with a schema
+
+A `schema` step can also follow other steps. It validates the current value, and the next step receives the output of
+the schema. The input type of the schema can be narrower than the current type:
+
+```ts
+const params = pipeline<Record<string, string>>();
+
+params.pipe(schema(z.object({id: z.string()}))).pipe(({id}) => users.get(id));
+params.pipe(schema(z.string())); // Type error: a string is not a Record<string, string>
+```
+
+The input type of `z.coerce.number()` is `unknown`, which does not narrow a string. Specify the input type:
+
+```ts
+params.pipe(schema(z.object({page: z.coerce.number<string>()})));
+```
+
+### Declared output
+
+By default, a pipeline infers its output from the last step. Declare the output first when the result is a
+contract that the steps must meet. Two forms are available:
+
+```ts
+// Type only. The pipeline does not validate the result.
+const handle = pipeline<Request, Response>()
+    .pipe((request) => new URL(request.url).pathname)
+    .pipe((path) => new Response(path));
+
+// Schema. The pipeline validates the result of the last step.
+const loadUser = pipeline(schema(UserIdSchema), schema(UserSchema)).pipe((id) => users.get(id));
+```
+
+The declaration does not constrain `pipe`. The first step receives the input, and each later step receives the
+result of the previous step. `run` and `parse` require a compatible final result:
+
+```ts
+const incomplete = pipeline<Request, Response>().pipe((request) => request.url);
+
+incomplete.run(request);
+// Type error: Type 'OutputMismatch<string, Response>' has no call signatures.
+```
+
+`run` and `parse` return the declared type, even if the last step returns a narrower type. After an asynchronous
+step or with an asynchronous context, they return a promise of the declared type. Declare the resolved value:
+`Response`, not `Promise<Response>`.
+
+The output schema runs once for each run, after the last step. It receives the resolved value. The last step must return
+the input type of the schema, and the pipeline returns the output type of the schema. Thus, the schema can contain
+defaults and transforms. The schema must be synchronous.
+
+To validate the output of a typed input, start with `trust`. To replace the error of the output schema, use `issue`:
+
+```ts
+const respond = pipeline(trust<Request>(), issue(schema(ResponseSchema), "Invalid response")).pipe(handler);
+```
+
+To check that a value of unknown type comes from a specific pipeline, call `isOriginOf`. It accepts the pipeline itself
+and every pipeline created from it with `pipe`:
+
+```ts
+const origin = pipeline(schema(RequestSchema), schema(ResponseSchema));
+const {default: handler}: {default?: unknown} = await import(path);
+
+if (origin.isOriginOf(handler)) {
+    await handler.run(request); // Response | Promise<Response>
+}
+```
+
+The check compares references, so a separate pipeline with the same schemas does not pass. It does not check the last
+step: with an output schema, `run` throws if the result is invalid. Without a schema, the result is not checked.
+
+A context starter accepts the same forms:
+
+```ts
+withStore<Request, Response>().pipe((request, store) => store.handle(request));
+withStore(schema(UserIdSchema), schema(UserSchema)).pipe((id, store) => store.users.get(id));
 ```
 
 ### Context
@@ -514,16 +602,18 @@ A context factory is resolved before the first stage, so an error it raises leav
 ```ts
 export {context, issue, match, pipeline, refine, schema, transform, transitions, trust};
 
+export {ParsedPipeline, Pipeline, Transitions};
+
 export {RefinementError, TransitionError};
 
 export type {
     AllowedStateChange,
     ContextSource,
     ContextualPipeline,
-    ParsedPipeline,
+    DeclaredPipeline,
+    ParsedDeclaredPipeline,
     ParserStep,
     PatternStep,
-    Pipeline,
     StateChange,
     Step,
     TransitionDefinition,
@@ -531,11 +621,22 @@ export type {
     TransitionKey,
     TransitionState,
     TransitionStateDefinition,
-    Transitions,
 };
 ```
 
 `Transitions` names the runtime object because it owns the state graph. A transition is one edge in that graph; v1 does not need a public `Transition` class.
+
+`Pipeline` and `ParsedPipeline` are classes. Use them as types, or to recognize a pipeline in a value of unknown type, such as the default export of a loaded module:
+
+```ts
+const {default: handler}: {default?: unknown} = await import(path);
+
+if (handler instanceof Pipeline) {
+    await handler.run(request);
+}
+```
+
+After the check, the input and output types are `any`. To keep them, use `isOriginOf` of the original pipeline. Create pipelines with `pipeline` or `context`, because the constructor does not check the step types. A pipeline with a declared output is also an instance of `Pipeline`, but its type `DeclaredPipeline` is not assignable to `Pipeline`. To accept both in a function, ask for the method you call: `{run(value: Request): Response}`.
 
 Every type a public function returns or asks for is exported, so a caller can write it down instead of only obtaining it through inference:
 
@@ -557,7 +658,7 @@ const created: TransitionStateDefinition<Payment, TransitionKey<typeof states>> 
 const change: Step<StateChange<Payment>, AllowedStateChange<Payment, typeof states>> = refine(payments);
 ```
 
-The inference machinery stays internal. `CompatiblePattern`, `NarrowByPattern`, `PipeResult`, `RegularStep`, `StatePattern` and `ValidateTransitionDefinition` constrain parameters and never appear in code a caller writes. The `parserStep` and `patternStep` symbols stay internal for the same reason: a parser step comes from `schema(...)` and a pattern step from `refine(...)`, never from a literal.
+The inference machinery stays internal. `ChainStep`, `CompatiblePattern`, `DeclaredRun`, `NarrowByPattern`, `OutputMismatch`, `PipeResult`, `RegularStep`, `StatePattern` and `ValidateTransitionDefinition` constrain parameters and never appear in code a caller writes. The `parserStep` and `patternStep` symbols stay internal for the same reason: a parser step comes from `schema(...)` and a pattern step from `refine(...)`, never from a literal.
 
 ### Non-goals
 
@@ -573,6 +674,18 @@ A context is fixed for the whole pipeline. SAM does not replace it at the call s
 - [state](#api-state)
 
 ### API pipeline
+
+#### `ChainStep`
+
+Module: `@typesec/pipe`
+
+The untyped step that the `Pipeline` constructor accepts.
+It takes the input first and the context second.
+TypeScript cannot resolve the conditional type `Step` until it knows `TContext`, so `pipe` keeps the exact types.
+
+```text
+type ChainStep = Fn<[input: any, context: any], any>
+```
 
 #### `CompatiblePattern`
 
@@ -604,8 +717,36 @@ If the context is asynchronous, the pipeline returns a promise.
 Each step receives the resolved context.
 
 ```text
-type ContextualPipeline<TContext> = { <TInput, TOutput>( step: ParserStep<TInput, TOutput>, ): ParsedPipeline<TInput, PipeResult<TContext, TOutput>, Awaited<TContext>>; <TInput>(): Pipeline<TInput, PipeResult<TContext, TInput>, Awaited<TContext>>; <TInput, TOutput>( step: Step<TInput, TOutput, Awaited<TContext>>, ): Pipeline<TInput, PipeResult<TContext, TOutput>, Awaited<TContext>>; /** An alias for the context factory. The calls `pipe(step)` and `withContext(step)` are equivalent. */ readonly pipe: ContextualPipeline<TContext>; }
+type ContextualPipeline<TContext> = { <TInput, TCurrent, TAccepted, TOutput>( step: ParserStep<TInput, TCurrent>, output: ParserStep<TAccepted, TOutput>, ): ParsedDeclaredPipeline<TInput, TOutput, Awaited<TContext>, PipeResult<TContext, TCurrent>, TAccepted>; <TInput, TCurrent, TAccepted, TOutput>( step: Step<TInput, TCurrent, Awaited<TContext>>, output: ParserStep<TAccepted, TOutput>, ): DeclaredPipeline<TInput, TOutput, Awaited<TContext>, PipeResult<TContext, TCurrent>, TAccepted>; <TInput, TOutput>( step: ParserStep<TInput, TOutput>, ): ParsedPipeline<TInput, PipeResult<TContext, TOutput>, Awaited<TContext>>; <TInput>(): Pipeline<TInput, PipeResult<TContext, TInput>, Awaited<TContext>>; <TInput, TOutput>(): DeclaredPipeline<TInput, TOutput, Awaited<TContext>, PipeResult<TContext, TInput>>; <TInput, TOutput>( step: Step<TInput, TOutput, Awaited<TContext>>, ): Pipeline<TInput, PipeResult<TContext, TOutput>, Awaited<TContext>>; /** An alias for the context factory. The calls `pipe(step)` and `withContext(step)` are equivalent. */ readonly pipe: ContextualPipeline<TContext>; }
 ```
+
+#### `DeclaredPipeline`
+
+Module: `@typesec/pipe`
+
+A pipeline with an output type declared before its steps.
+Each step receives the result of the previous step, and intermediate results can have any type.
+You can call `run` only when the last step returns a value that the output accepts.
+
+`TCurrent` is the result of the last step.
+`TAccepted` is the type that the output schema accepts. Without a schema, it is the same as `TOutput`.
+
+```text
+interface DeclaredPipeline<TInput, TOutput, TContext = void, TCurrent = TInput, TAccepted = TOutput>
+```
+
+#### `DeclaredRun`
+
+Module: `@typesec/pipe`
+
+The type of `run` and `parse` in a pipeline with a declared output.
+It is a function only if the last step returns an accepted value.
+
+```text
+type DeclaredRun<TValue, TOutput, TCurrent, TAccepted> = [Awaited<TCurrent>] extends [TAccepted] ? (value: TValue) => PipeResult<TCurrent, TOutput> : OutputMismatch<Awaited<TCurrent>, TAccepted>
+```
+
+See also: DeclaredPipeline
 
 #### `IssueResult`
 
@@ -629,6 +770,68 @@ The input narrowed to the members a pattern can match.
 type NarrowByPattern<TInput, TPattern> = TInput extends unknown ? TPattern extends Partial<TInput> ? Exclude<keyof TPattern, keyof TInput> extends never ? TInput & Mutable<TPattern> : never : never : never
 ```
 
+#### `NarrowingStep`
+
+Module: `@typesec/pipe`
+
+A schema step that narrows the current value.
+The input type of the schema must be a subtype of the current type. For example, a schema for `{id: string}` can
+follow a `Record<string, string>`, but a schema for a string cannot follow a number.
+Only steps from `schema`, also inside `issue`, can narrow the value.
+
+```text
+type NarrowingStep<TCurrent, TInput, TOutput> = ParserStep<TInput, TOutput> & ([TInput] extends [TCurrent] ? unknown : never)
+```
+
+See also: schema
+
+#### `OutputMismatch`
+
+Module: `@typesec/pipe`
+
+The type of `run` and `parse` while the last step does not return the declared output.
+It has no call signature, so a call is a type error that names both types.
+
+```text
+type OutputMismatch<TCurrent, TAccepted> = { readonly current: TCurrent; readonly expected: TAccepted; }
+```
+
+See also: DeclaredPipeline
+
+#### `ParsedDeclaredPipeline`
+
+Module: `@typesec/pipe`
+
+A pipeline with a declared output and a schema for the first step.
+Its `parse` method accepts unknown input under the same condition as `run`.
+
+```text
+interface ParsedDeclaredPipeline< TInput, TOutput, TContext = void, TCurrent = TInput, TAccepted = TOutput, > extends DeclaredPipeline<TInput, TOutput, TContext, TCurrent, TAccepted>
+```
+
+#### `ParsedPipeline.parse`
+
+Module: `@typesec/pipe`
+
+Validates unknown input with the root schema and runs the remaining stages.
+
+```text
+ParsedPipeline.parse(value: unknown): TOutput
+```
+
+#### `ParsedPipeline.pipe`
+
+Module: `@typesec/pipe`
+
+Adds a step and keeps the `parse` method.
+The step receives the result of the previous step and the pipeline context.
+
+```text
+ParsedPipeline.pipe<TNext>( step: RegularStep<Awaited<TOutput>, TNext, TContext>, ): ParsedPipeline<TInput, PipeResult<TOutput, TNext>, TContext>
+ParsedPipeline.pipe<const TPattern extends object>( step: PatternStep<TPattern> & CompatiblePattern<Awaited<TOutput>, TPattern>, ): ParsedPipeline<TInput, PipeResult<TOutput, NarrowByPattern<Awaited<TOutput>, TPattern>>, TContext>
+ParsedPipeline.pipe<TStepInput, TNext>( step: NarrowingStep<Awaited<TOutput>, TStepInput, TNext>, ): ParsedPipeline<TInput, PipeResult<TOutput, TNext>, TContext>
+```
+
 #### `ParsedPipeline`
 
 Module: `@typesec/pipe`
@@ -637,7 +840,7 @@ A pipeline with a schema for the first step.
 Its `parse` method accepts unknown input.
 
 ```text
-interface ParsedPipeline<TInput, TOutput, TContext = void> extends Pipeline<TInput, TOutput, TContext>
+class ParsedPipeline<TInput, TOutput, TContext = void> extends Pipeline<TInput, TOutput, TContext>
 ```
 
 #### `ParserStep`
@@ -671,17 +874,71 @@ The first step that returns a thenable makes the remaining results asynchronous.
 type PipeResult<TCurrent, TNext> = TCurrent extends PromiseLike<unknown> ? Promise<Awaited<TNext>> : TNext
 ```
 
+#### `Pipeline.isOriginOf`
+
+Module: `@typesec/pipe`
+
+Checks that a value is this pipeline or was created from it with `pipe`.
+Such a value has the same input, context and output schema.
+Use it for a pipeline from an untyped source, such as the default export of a loaded module.
+
+```text
+Pipeline.isOriginOf(value: unknown): value is Pipeline<TInput, any, TContext>
+```
+
+**Example**
+
+```ts
+origin.isOriginOf(value) && value.run(input);
+```
+
+#### `Pipeline.pipe`
+
+Module: `@typesec/pipe`
+
+Adds a step to the pipeline.
+The step receives the result of the previous step and the pipeline context.
+
+```text
+Pipeline.pipe<TNext>( step: RegularStep<Awaited<TOutput>, TNext, TContext>, ): Pipeline<TInput, PipeResult<TOutput, TNext>, TContext>
+Pipeline.pipe<const TPattern extends object>( step: PatternStep<TPattern> & CompatiblePattern<Awaited<TOutput>, TPattern>, ): Pipeline<TInput, PipeResult<TOutput, NarrowByPattern<Awaited<TOutput>, TPattern>>, TContext>
+Pipeline.pipe<TStepInput, TNext>( step: NarrowingStep<Awaited<TOutput>, TStepInput, TNext>, ): Pipeline<TInput, PipeResult<TOutput, TNext>, TContext>
+```
+
+#### `Pipeline.run`
+
+Module: `@typesec/pipe`
+
+Runs the pipeline with a typed input.
+The pipeline gets the context once for each run.
+If the pipeline has an output schema, the schema validates the result of the last step.
+
+```text
+Pipeline.run(value: TInput): TOutput
+```
+
 #### `Pipeline`
 
 Module: `@typesec/pipe`
 
 A sequence of steps.
 Use `pipe` to add a step.
-Use `run` to start the sequence.
+Use `run` to start the sequence. The steps run synchronously until a step returns a thenable.
+
+To create a pipeline, call `pipeline` or `context`: the constructor does not check the step types.
+Use the class as a type or to recognize a pipeline with `instanceof`.
 
 ```text
-interface Pipeline<TInput, TOutput, TContext = void>
+class Pipeline<TInput, TOutput, TContext = void>
 ```
+
+**Example**
+
+```ts
+value instanceof Pipeline;
+```
+
+See also: pipeline
 
 #### `RefinementError.name`
 
@@ -734,6 +991,8 @@ Use a fixed value for shared dependencies such as a service or a clock.
 For a separate context per request, supply a factory.
 The pipeline calls the factory once for each `run` or `parse`.
 
+To declare the output, supply both type arguments or pass a schema as the second argument, as in `pipeline`.
+
 Call the result directly or use its `pipe` method.
 All steps in one run share the context.
 This includes callbacks in `match`, `transform`, `refine` and `issue`.
@@ -783,17 +1042,24 @@ Creates a pipeline for typed input.
 To accept unknown input through `parse`, start with `schema`.
 If the steps need shared dependencies, use `context`.
 
+To declare the output before the steps, supply both type arguments or pass a schema as the second argument.
+The steps can return any intermediate type, but `run` and `parse` require a compatible final result.
+The output schema validates the result of the last step. The type arguments alone add no runtime check.
+
 ```text
-function pipeline<TInput, TOutput>(step: ParserStep<TInput, TOutput>): ParsedPipelineContract<TInput, TOutput>
-function pipeline<TInput>(): PipelineContract<TInput, TInput>
-function pipeline<TInput, TOutput>(): PipelineContract<TInput, TOutput>
-function pipeline<TInput, TOutput>(step: Step<TInput, TOutput>): PipelineContract<TInput, TOutput>
+function pipeline<TInput, TCurrent, TAccepted, TOutput>( step: ParserStep<TInput, TCurrent>, output: ParserStep<TAccepted, TOutput>, ): ParsedDeclaredPipeline<TInput, TOutput, void, TCurrent, TAccepted>
+function pipeline<TInput, TCurrent, TAccepted, TOutput>( step: Step<TInput, TCurrent>, output: ParserStep<TAccepted, TOutput>, ): DeclaredPipeline<TInput, TOutput, void, TCurrent, TAccepted>
+function pipeline<TInput, TOutput>(step: ParserStep<TInput, TOutput>): ParsedPipeline<TInput, TOutput>
+function pipeline<TInput>(): Pipeline<TInput, TInput>
+function pipeline<TInput, TOutput>(): DeclaredPipeline<TInput, TOutput>
+function pipeline<TInput, TOutput>(step: Step<TInput, TOutput>): Pipeline<TInput, TOutput>
 ```
 
 **Example**
 
 ```ts
 pipeline(schema(z.string())).pipe((value) => value.length);
+pipeline(schema(IdSchema), schema(UserSchema)).pipe((id) => users.get(id));
 ```
 
 See also: context
@@ -830,7 +1096,8 @@ See also: RefinementError
 
 Module: `@typesec/pipe`
 
-Turns a Zod schema into a validating first stage.
+Creates a step that validates a value with a Zod schema.
+As the first step, it gives the pipeline a `parse` method. After other steps, it narrows the current value.
 
 ```text
 function schema<TOutput, TInput = unknown>(schema: z.ZodType<TOutput, TInput>): ParserStep<TInput, TOutput>

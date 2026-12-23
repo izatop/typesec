@@ -174,15 +174,16 @@ build configuration require separate agreement from a documentation-only task.
 
 ## Tests
 
-- Place the primary tests of a module beside its source: `context.mts` is tested by
-  `context.test.mts`, or by `context.integration.test.mts` if the suite uses real external services.
-- Place additional suites for a separate behavior in `test/<ModuleName>/<TestCaseName>.unit.test.mts` or
-  `test/<ModuleName>/<TestCaseName>.integration.test.mts`, relative to the directory containing the
+- Place the primary unit tests of a module beside its source: `context.mts` is tested by
+  `context.test.mts`. Do not place integration tests there.
+- Place every integration test in `test/<ModuleName>/<TestCaseName>.integration.test.mts`, and additional unit
+  suites for a separate behavior in `test/<ModuleName>/<TestCaseName>.unit.test.mts`, relative to the directory containing the
   source module. `ModuleName` matches the source filename without its extension, preserving case;
   `TestCaseName` describes the tested behavior in PascalCase. Use `.tsx` for tests containing JSX.
   For example, `controller/test/RuntimeController/Ownership.unit.test.mts` tests
   `controller/RuntimeController.mts`. Keep tests within the package's type-checking scope.
-- Do not name a suite `Behavior`: that is the primary suite and belongs beside the source. Do not split
+- Do not name a suite `Behavior`: a primary unit suite belongs beside the source, and an integration suite needs
+  the name of the behavior it tests. Do not split
   every `test()` into a separate file. Shared fixtures stay in `test/`. A mixed suite that uses real external services
   is integration until its independent cases are separated.
 - Unit tests run independently of real external services; isolated temporary filesystem fixtures
@@ -190,10 +191,11 @@ build configuration require separate agreement from a documentation-only task.
   servers serving synthetic fixtures.
 - Plain `bun test` runs unit tests only; do not introduce a `test:unit` script. The shared `[test]`
   configuration is `pathIgnorePatterns = ["vendor/**", "**/*.integration.test.*"]`. Watch and coverage
-  commands inherit these exclusions. Integration and full-suite runs override them explicitly:
+  commands inherit these exclusions. Integration and full-suite runs override them explicitly;
+  `typesec sync` adds the `test:integration` script:
 
     ```sh
-    bun test --path-ignore-patterns 'vendor/**' .integration.test. # integration only
+    bun run test:integration                      # integration only
     bun test --path-ignore-patterns 'vendor/**'                   # full suite
     ```
 
@@ -336,7 +338,7 @@ they cache.
 ```sh
 bun run check       # types, bun check
 bun test            # unit tests
-bun test --path-ignore-patterns 'vendor/**' .integration.test. # integration tests
+bun run test:integration # integration tests
 bun run lint        # oxlint
 bun fmt             # bun fmt, then re-run check
 ```

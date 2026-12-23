@@ -83,6 +83,7 @@ const SCRIPTS: Record<string, string> = {
     "check:tsc": "bun tsc -b packages",
     "check:tsc:watch": "bun tsc -b packages -w",
     test: "bun test",
+    "test:integration": "bun test --path-ignore-patterns 'vendor/**' .integration.test.",
     "test:watch": "bun --watch test",
     "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov",
     audit: "bun audit --audit-level=high",

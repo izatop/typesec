@@ -1,5 +1,4 @@
 import type {Step} from "./interfaces.mjs";
-import {parserStep} from "./interfaces.mjs";
 
 /**
  * Changes a value and checks the result in one step.
@@ -15,7 +14,5 @@ export function transform<TInput, TNext, TOut, TContext = void>(
     validator: Step<TNext, TOut>,
     mutator: (input: TInput, context: TContext) => TNext,
 ): Step<TInput, TOut, TContext> {
-    return Object.assign((input: TInput, context: TContext) => validator(mutator(input, context)), {
-        [parserStep]: true as const,
-    }) as unknown as Step<TInput, TOut, TContext>;
+    return ((input: TInput, context: TContext) => validator(mutator(input, context))) as Step<TInput, TOut, TContext>;
 }

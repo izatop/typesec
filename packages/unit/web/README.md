@@ -17,20 +17,29 @@ Web Unit.
 Module: `@unit/web`
 
 Starts a pipeline that accepts a request.
-Without further steps, the pipeline returns the request itself, although its output type is `Response`.
+The first step receives the request, and the steps between can return any type.
+You can call `run` only when the last step returns a `Response`.
 
 ```text
-WebUnit.pipe(): Pipeline<Request, Promisify<Response>>
+WebUnit.pipe
 ```
 
-#### `WebUnitMeta`
+**Example**
+
+```ts
+export default web.pipe((request) => new Response(request.url));
+```
+
+#### `WebUnit.run`
 
 Module: `@unit/web`
 
-The description of a web unit.
+Starts an HTTP server for the routes and stops it when the current task ends.
+If a route file has an invalid name or conflicts with another file, the promise rejects.
+The unit loads each route module on its first request.
 
 ```text
-type WebUnitMeta = { port: number; }
+WebUnit.run(context: RunningContext): Promise<TaskResult>
 ```
 
 #### `WebUnit`
@@ -39,12 +48,20 @@ Module: `@unit/web`
 
 Describes a web unit and creates pipelines for its requests.
 
+Each file that the indexer finds is a route. Its default export is a pipeline created with `pipe`:
+
+- `users.mts` and `users/index.mts` handle `/users` for each method without a file of its own, except OPTIONS.
+- `users/@get.mts` handles only GET. Other methods without a file get the status 405.
+- `users/[id].mts` puts the path segment in `request.params.id`.
+- `files/[...path].mts` puts the rest of the path in `request.params.path`.
+- `[...path]/@options.mts` handles OPTIONS for all paths without an `@options.mts` file of their own.
+
 ```text
-class WebUnitextends UnitAbstract<WebUnitMeta>
+class WebUnitextends RunnableAbstract<RunnableMeta>
 ```
 
 **Example**
 
 ```ts
-unit(WebUnit, {port: 3000});
+unit(WebUnit, {indexer: index(import.meta), environment: {}});
 ```

@@ -1,5 +1,6 @@
 import type {Fnify} from "@typesec/the/type";
 
+import type {ParsedPipeline, Pipeline} from "./class/Pipeline.mjs";
 import type {Transitions} from "./class/Transitions.mjs";
 
 /**
@@ -86,36 +87,106 @@ export type RegularStep<TInput, TOutput, TContext = void> = Step<TInput, TOutput
 };
 
 /**
- * A sequence of steps.
- * Use `pipe` to add a step.
- * Use `run` to start the sequence.
+ * A schema step that narrows the current value.
+ * The input type of the schema must be a subtype of the current type. For example, a schema for `{id: string}` can
+ * follow a `Record<string, string>`, but a schema for a string cannot follow a number.
+ * Only steps from `schema`, also inside `issue`, can narrow the value.
+ *
+ * @category pipeline
+ * @see schema
+ */
+export type NarrowingStep<TCurrent, TInput, TOutput> = ParserStep<TInput, TOutput> &
+    ([TInput] extends [TCurrent] ? unknown : never);
+
+/**
+ * The type of `run` and `parse` while the last step does not return the declared output.
+ * It has no call signature, so a call is a type error that names both types.
+ *
+ * @category pipeline
+ * @see DeclaredPipeline
+ */
+export type OutputMismatch<TCurrent, TAccepted> = {
+    readonly current: TCurrent;
+    readonly expected: TAccepted;
+};
+
+/**
+ * The type of `run` and `parse` in a pipeline with a declared output.
+ * It is a function only if the last step returns an accepted value.
+ *
+ * @category pipeline
+ * @see DeclaredPipeline
+ */
+export type DeclaredRun<TValue, TOutput, TCurrent, TAccepted> = [Awaited<TCurrent>] extends [TAccepted]
+    ? (value: TValue) => PipeResult<TCurrent, TOutput>
+    : OutputMismatch<Awaited<TCurrent>, TAccepted>;
+
+/**
+ * A pipeline with an output type declared before its steps.
+ * Each step receives the result of the previous step, and intermediate results can have any type.
+ * You can call `run` only when the last step returns a value that the output accepts.
+ *
+ * `TCurrent` is the result of the last step.
+ * `TAccepted` is the type that the output schema accepts. Without a schema, it is the same as `TOutput`.
  *
  * @category pipeline
  */
-export interface Pipeline<TInput, TOutput, TContext = void> {
+export interface DeclaredPipeline<TInput, TOutput, TContext = void, TCurrent = TInput, TAccepted = TOutput> {
     pipe<TNext>(
-        step: RegularStep<Awaited<TOutput>, TNext, TContext>,
-    ): Pipeline<TInput, PipeResult<TOutput, TNext>, TContext>;
+        step: RegularStep<Awaited<TCurrent>, TNext, TContext>,
+    ): DeclaredPipeline<TInput, TOutput, TContext, PipeResult<TCurrent, TNext>, TAccepted>;
     pipe<const TPattern extends object>(
-        step: PatternStep<TPattern> & CompatiblePattern<Awaited<TOutput>, TPattern>,
-    ): Pipeline<TInput, PipeResult<TOutput, NarrowByPattern<Awaited<TOutput>, TPattern>>, TContext>;
-    run(value: TInput): TOutput;
+        step: PatternStep<TPattern> & CompatiblePattern<Awaited<TCurrent>, TPattern>,
+    ): DeclaredPipeline<
+        TInput,
+        TOutput,
+        TContext,
+        PipeResult<TCurrent, NarrowByPattern<Awaited<TCurrent>, TPattern>>,
+        TAccepted
+    >;
+    pipe<TStepInput, TNext>(
+        step: NarrowingStep<Awaited<TCurrent>, TStepInput, TNext>,
+    ): DeclaredPipeline<TInput, TOutput, TContext, PipeResult<TCurrent, TNext>, TAccepted>;
+    readonly run: DeclaredRun<TInput, TOutput, TCurrent, TAccepted>;
+
+    /**
+     * Checks that a value is this pipeline or was created from it with `pipe`.
+     * After the check, `run` accepts `TInput` and returns `TOutput` or a promise of it.
+     * Only an output schema makes sure that the last step returns the declared output.
+     */
+    isOriginOf(value: unknown): value is DeclaredPipeline<TInput, TOutput, TContext, any, TAccepted>;
 }
 
 /**
- * A pipeline with a schema for the first step.
- * Its `parse` method accepts unknown input.
+ * A pipeline with a declared output and a schema for the first step.
+ * Its `parse` method accepts unknown input under the same condition as `run`.
  *
  * @category pipeline
  */
-export interface ParsedPipeline<TInput, TOutput, TContext = void> extends Pipeline<TInput, TOutput, TContext> {
+export interface ParsedDeclaredPipeline<
+    TInput,
+    TOutput,
+    TContext = void,
+    TCurrent = TInput,
+    TAccepted = TOutput,
+> extends DeclaredPipeline<TInput, TOutput, TContext, TCurrent, TAccepted> {
     pipe<TNext>(
-        step: RegularStep<Awaited<TOutput>, TNext, TContext>,
-    ): ParsedPipeline<TInput, PipeResult<TOutput, TNext>, TContext>;
+        step: RegularStep<Awaited<TCurrent>, TNext, TContext>,
+    ): ParsedDeclaredPipeline<TInput, TOutput, TContext, PipeResult<TCurrent, TNext>, TAccepted>;
     pipe<const TPattern extends object>(
-        step: PatternStep<TPattern> & CompatiblePattern<Awaited<TOutput>, TPattern>,
-    ): ParsedPipeline<TInput, PipeResult<TOutput, NarrowByPattern<Awaited<TOutput>, TPattern>>, TContext>;
-    parse(value: unknown): TOutput;
+        step: PatternStep<TPattern> & CompatiblePattern<Awaited<TCurrent>, TPattern>,
+    ): ParsedDeclaredPipeline<
+        TInput,
+        TOutput,
+        TContext,
+        PipeResult<TCurrent, NarrowByPattern<Awaited<TCurrent>, TPattern>>,
+        TAccepted
+    >;
+    pipe<TStepInput, TNext>(
+        step: NarrowingStep<Awaited<TCurrent>, TStepInput, TNext>,
+    ): ParsedDeclaredPipeline<TInput, TOutput, TContext, PipeResult<TCurrent, TNext>, TAccepted>;
+    readonly parse: DeclaredRun<unknown, TOutput, TCurrent, TAccepted>;
+    isOriginOf(value: unknown): value is ParsedDeclaredPipeline<TInput, TOutput, TContext, any, TAccepted>;
 }
 
 /**
@@ -134,10 +205,19 @@ export type ContextSource<TContext> = Fnify<TContext>;
  * @category pipeline
  */
 export type ContextualPipeline<TContext> = {
+    <TInput, TCurrent, TAccepted, TOutput>(
+        step: ParserStep<TInput, TCurrent>,
+        output: ParserStep<TAccepted, TOutput>,
+    ): ParsedDeclaredPipeline<TInput, TOutput, Awaited<TContext>, PipeResult<TContext, TCurrent>, TAccepted>;
+    <TInput, TCurrent, TAccepted, TOutput>(
+        step: Step<TInput, TCurrent, Awaited<TContext>>,
+        output: ParserStep<TAccepted, TOutput>,
+    ): DeclaredPipeline<TInput, TOutput, Awaited<TContext>, PipeResult<TContext, TCurrent>, TAccepted>;
     <TInput, TOutput>(
         step: ParserStep<TInput, TOutput>,
     ): ParsedPipeline<TInput, PipeResult<TContext, TOutput>, Awaited<TContext>>;
     <TInput>(): Pipeline<TInput, PipeResult<TContext, TInput>, Awaited<TContext>>;
+    <TInput, TOutput>(): DeclaredPipeline<TInput, TOutput, Awaited<TContext>, PipeResult<TContext, TInput>>;
     <TInput, TOutput>(
         step: Step<TInput, TOutput, Awaited<TContext>>,
     ): Pipeline<TInput, PipeResult<TContext, TOutput>, Awaited<TContext>>;

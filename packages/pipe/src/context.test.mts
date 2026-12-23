@@ -119,4 +119,35 @@ describe("context", () => {
         expect("parse" in withStore((value: string) => value.trim())).toBe(false);
         expect(() => withStore(schema(z.string())).parse(1)).toThrow();
     });
+
+    it("declares the output type of a context pipeline", async () => {
+        const sync = context(store)<number, string>().pipe((value, ctx) => {
+            expect(isXEqualToY<typeof value, number>(true)).toBe(true);
+            expect(isXEqualToY<typeof ctx, Store>(true)).toBe(true);
+
+            return ctx.prefix + value;
+        });
+        const loaded = context(async () => store)<number, string>().pipe((value, ctx) => ctx.prefix + value);
+
+        expect(isXEqualToY<ReturnType<typeof sync.run>, string>(true)).toBe(true);
+        expect(sync.run(1)).toBe("p-1");
+        expect(isXEqualToY<ReturnType<typeof loaded.run>, Promise<string>>(true)).toBe(true);
+        await expect(loaded.run(1)).resolves.toBe("p-1");
+    });
+
+    it("validates the output of a context pipeline", async () => {
+        const Output = z.string().max(3);
+        const sync = context(store)(schema(z.number()), schema(Output)).pipe((value, ctx) => ctx.prefix + value);
+        const loaded = context(async () => store)((value: number) => value, schema(Output)).pipe(
+            (value, ctx) => ctx.prefix + value,
+        );
+
+        expect(isXEqualToY<ReturnType<typeof sync.parse>, string>(true)).toBe(true);
+        expect(sync.parse(1)).toBe("p-1");
+        expect(() => sync.parse(10)).toThrow(z.ZodError);
+        expect("parse" in loaded).toBe(false);
+        expect(isXEqualToY<ReturnType<typeof loaded.run>, Promise<string>>(true)).toBe(true);
+        await expect(loaded.run(1)).resolves.toBe("p-1");
+        await expect(loaded.run(10)).rejects.toThrow(z.ZodError);
+    });
 });

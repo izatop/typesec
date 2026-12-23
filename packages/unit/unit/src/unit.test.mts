@@ -9,6 +9,6 @@ describe("unit", () => {
         const u1 = unit(TestUnit, {payload});
 
         expect(u1).toBeInstanceOf(TestUnit);
-        expect(u1.description).toEqual({payload});
+        expect(u1.meta).toEqual({payload});
     });
 });

@@ -28,6 +28,7 @@
     "check:tsc:watch": "bun tsc -b packages -w",
     "test": "bun test",
     "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov",
+    "test:integration": "bun test --path-ignore-patterns 'vendor/**' .integration.test.",
     "test:watch": "bun --watch test",
     "audit": "bun audit --audit-level=high",
     "lint": "oxlint --quiet",

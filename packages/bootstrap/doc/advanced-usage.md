@@ -53,7 +53,7 @@ The template excludes `vendor/**` and `**/*.integration.test.*`, so `bun test`, 
 `test:coverage` select unit tests. There is no separate `test:unit` script.
 
 ```sh
-bun test --path-ignore-patterns 'vendor/**' .integration.test. # integration only
+bun run test:integration                      # integration only
 bun test --path-ignore-patterns 'vendor/**'                   # full suite
 ```
 

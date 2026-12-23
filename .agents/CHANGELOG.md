@@ -15,6 +15,62 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-23 — Unit meta and file routes
+
+`UnitAbstract` from `@typesec/unit` stores its argument in `meta` instead of `description`. `WebUnit` from `@unit/web`
+now runs a server and takes its routes from files. Its meta is `{indexer, environment}` instead of `{port}`, and `pipe`
+adds the first step instead of returning an empty pipeline.
+
+- Migrate: replace `unit.description` with `unit.meta`. Create the indexer with `index(import.meta)` in the directory
+  with the routes and pass it as `indexer`. Replace `web.pipe().pipe(step)` with `web.pipe(step)`. The JSDoc of
+  `WebUnit` lists the file names.
+- Check: `bun run check` passes.
+
+## 2026-12-23 — Integration test script
+
+`typesec sync` adds the script `test:integration`, which runs only the integration tests. Plain `bun test` still runs
+only the unit tests.
+
+- Migrate: run `typesec sync`. If the project already has a different `test:integration` script, sync asks before it
+  replaces it. Keep the local script if it prepares services such as a database.
+- Check: `bun run test:integration` selects only `*.integration.test.*` files. It fails if the project has none.
+
+## 2026-12-23 — Integration test location
+
+Integration tests no longer sit beside the source. Each one belongs in
+`test/<ModuleName>/<TestCaseName>.integration.test.mts`, relative to the source directory. Primary unit tests stay
+beside the source.
+
+- Migrate: move `context.integration.test.mts` to `test/context/<TestCaseName>.integration.test.mts`, name it after the
+  tested behavior and correct its relative imports.
+- Check: `git ls-files '*.integration.test.*' | grep -vE '(^|/)test/[^/]+/[^/]+$'` prints nothing, and the integration
+  run selects the same number of tests as before.
+
+## 2026-12-23 — Pipeline classes
+
+`@typesec/pipe` exports the classes `Pipeline` and `ParsedPipeline`. They replace the interfaces with the same names,
+so `value instanceof Pipeline` works. Type annotations keep their form, but an object literal with `pipe` and `run` is
+no longer a `Pipeline`, and neither is a `DeclaredPipeline`. The new method `origin.isOriginOf(value)` checks that a value
+was created from `origin` with `pipe`, and keeps the input and output types.
+
+- Migrate: where a function must accept such a value, replace the parameter type `Pipeline<TInput, TOutput>` with
+  `{run(value: TInput): TOutput}`.
+- Check: `bun run check` passes.
+
+## 2026-12-23 — Declared pipeline output
+
+`pipeline<TInput, TOutput>()` from `@typesec/pipe` no longer treats the input as `TOutput`. It returns a
+`DeclaredPipeline`: the first step receives `TInput`, and intermediate types are free. `run` is callable only when the
+last step returns a value compatible with `TOutput`. To validate the result, pass an output schema as the second
+argument: `pipeline(schema(In), schema(Out))`. `context(...)` accepts the same forms. A pipeline that starts with `transform` no longer has an untyped `parse`
+method at runtime.
+
+- Migrate: in the first step after `pipeline<TInput, TOutput>()`, accept `TInput`. Replace
+  `pipeline<TInput, Promise<TOutput>>()` with `pipeline<TInput, TOutput>()`. If you used the two type arguments to cast
+  the input, use `pipeline((value: TInput) => value as TOutput)`.
+- Check: `bun run check` passes. An error that names `OutputMismatch` marks a pipeline whose last step does not return
+  the declared output.
+
 ## 2026-12-23 — Removed packages
 
 `@typesec/core`, `@typesec/cli`, `@typesec/serve` and `@typesec/sam` have been removed. `@typesec/unit` keeps its

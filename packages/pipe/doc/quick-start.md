@@ -18,3 +18,12 @@ const normalizeName = pipeline<string>()
 ```
 
 `run(value)` accepts the pipeline's `TInput`. On a schema-rooted pipeline, `parse(value)` accepts `unknown`, validates it with the root schema, and runs the remaining steps. Pipelines without a root schema do not expose `parse`.
+
+To validate the final result, pass an output schema as the second argument:
+
+```ts
+const measure = pipeline(schema(z.string()), schema(z.number().positive())).pipe((value) => value.length);
+
+measure.parse("hello"); // 5
+measure.parse(""); // throws ZodError: the result 0 is not positive
+```

@@ -11,6 +11,8 @@ import {parserStep} from "./interfaces.mjs";
  * For a separate context per request, supply a factory.
  * The pipeline calls the factory once for each `run` or `parse`.
  *
+ * To declare the output, supply both type arguments or pass a schema as the second argument, as in `pipeline`.
+ *
  * Call the result directly or use its `pipe` method.
  * All steps in one run share the context.
  * This includes callbacks in `match`, `transform`, `refine` and `issue`.
@@ -21,8 +23,10 @@ import {parserStep} from "./interfaces.mjs";
  */
 export function context<TContext>(source: ContextSource<TContext>): ContextualPipeline<TContext> {
     const factory = fnify(source) as Fn<[], unknown>;
-    const create = (step: Fn<[input: any, context: any], any> = (value) => value) =>
-        parserStep in step ? new ParsedPipeline(step, factory) : new Pipeline(step, factory);
+    const create = (
+        step: Fn<[input: any, context: any], any> = (value) => value,
+        output?: Fn<[input: any, context: any], any>,
+    ) => (parserStep in step ? new ParsedPipeline(step, factory, output) : new Pipeline(step, factory, output));
 
     return Object.assign(create, {pipe: create}) as unknown as ContextualPipeline<TContext>;
 }

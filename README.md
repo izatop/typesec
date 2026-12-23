@@ -347,7 +347,7 @@ bun run typesec:api search <keywords>
 bun run check       # typecheck every package with bun check
 bun run check:tsc:watch   # incremental tsc -b while editing
 bun test            # unit tests; watch and coverage use the same exclusions
-bun test --path-ignore-patterns 'vendor/**' .integration.test. # integration only
+bun run test:integration                                      # integration only
 bun test --path-ignore-patterns 'vendor/**'                   # full suite
 bun run lint        # oxlint
 bun run fmt:check   # bun fmt

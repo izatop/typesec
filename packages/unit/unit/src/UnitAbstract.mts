@@ -5,29 +5,29 @@ import type {Rec} from "@typesec/the";
  *
  * @category unit
  */
-export type UnitConstructorArgs<T extends Rec> = [description: T];
+export type UnitConstructorArgs<T extends Rec> = [meta: T];
 
 /**
- * Stores the description of a unit.
+ * Stores the meta of a unit.
  * Extend this class to define a kind of unit.
  *
  * @category unit
  * @see unit
  */
 export abstract class UnitAbstract<T extends Rec> {
-    readonly #description: T;
+    readonly #meta: T;
 
     constructor(...args: UnitConstructorArgs<T>) {
-        const [description] = args;
-        this.#description = description;
+        const [meta] = args;
+        this.#meta = meta;
     }
 
     /**
-     * Returns the description that the unit received at creation.
+     * Returns the meta that the unit received at creation.
      *
      * @category unit
      */
-    public get description(): T {
-        return this.#description;
+    public get meta(): T {
+        return this.#meta;
     }
 }
