@@ -1,8 +1,8 @@
 import {describe, expect, it} from "bun:test";
 
-import {isXEqualToY} from "@typesec/the/test";
+import {isXEqualToY, isXExtendsOfY} from "@typesec/the/test";
 
-import {TestUnit} from "./test/TestUnit.mts";
+import {type TestMetadata, TestUnit} from "./test/TestUnit.mts";
 import {unit} from "./unit.mts";
 import {UnitAbstract} from "./UnitAbstract.mts";
 
@@ -26,8 +26,10 @@ describe("unit", () => {
         expect(unit(OptionalUnit, {payload: 1}).meta).toEqual({payload: 1});
     });
 
-    it.skip("rejects a meta that does not fit the class", () => {
-        // @ts-expect-error the payload is a number
-        unit(TestUnit, {payload: "1"});
+    it("rejects a meta that does not fit the class", () => {
+        type Meta = Parameters<typeof unit<TestMetadata, TestUnit>>[1];
+
+        expect(isXExtendsOfY<{payload: number}, Meta>(true)).toBe(true);
+        expect(isXExtendsOfY<{payload: string}, Meta>(false)).toBe(false);
     });
 });

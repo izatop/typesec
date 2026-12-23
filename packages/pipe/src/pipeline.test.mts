@@ -1,6 +1,6 @@
 import {describe, expect, it} from "bun:test";
 
-import {isXEqualToY} from "@typesec/the/test";
+import {isXEqualToY, isXExtendsOfY} from "@typesec/the/test";
 import z from "zod";
 
 import {ParsedPipeline, Pipeline} from "./class/Pipeline.mjs";
@@ -140,19 +140,15 @@ describe("pipeline", () => {
         expect(root.run(1)).toBe(1);
     });
 
-    it.skip("rejects parse on identity pipelines at the type level", () => {
-        const identity = pipeline<string>();
-
-        // @ts-expect-error parse is only available when a pipeline starts with schema(...)
-        identity.parse(1);
-    });
-
-    it("exposes parse only on schema-rooted pipelines at runtime", () => {
+    it("exposes parse only on schema-rooted pipelines", () => {
         const identity = pipeline<string>();
         const regular = pipeline((value: string) => value.trim());
         const transformed = pipeline(transform(schema(z.string()), (value: number) => value.toString()));
         const parsed = pipeline(schema(z.string()));
         const parsedThenTransformed = parsed.pipe((value) => value.length);
+
+        expect(isXExtendsOfY<typeof identity, {parse: unknown}>(false)).toBe(false);
+        expect(isXExtendsOfY<typeof parsed, {parse: unknown}>(true)).toBe(true);
 
         expect("parse" in identity).toBe(false);
         expect("parse" in regular).toBe(false);
