@@ -1,4 +1,4 @@
-import {assert, AssertionException, object} from "@typesec/the";
+import {assert, AssertionException, object, ValidationException} from "@typesec/the";
 import type {PathEntry} from "@typesec/unit";
 import type {BunRequest} from "bun";
 
@@ -211,6 +211,7 @@ function createHandlers<TRoute extends Route>(
 
 /**
  * Adds the decoded value of the `[...name]` parameter to `request.params`.
+ * If the path contains an invalid escape sequence, the function throws a `ValidationException`.
  *
  * @category routing
  */
@@ -219,6 +220,14 @@ export function assignCatchAll(request: BunRequest, {pattern, catchAll}: Route):
         const position = pattern.split("/").length - 1;
         const segments = new URL(request.url).pathname.split("/").slice(position);
 
-        Object.assign(request.params, {[catchAll]: segments.map((segment) => decodeURIComponent(segment)).join("/")});
+        Object.assign(request.params, {[catchAll]: segments.map(decode).join("/")});
+    }
+}
+
+function decode(segment: string): string {
+    try {
+        return decodeURIComponent(segment);
+    } catch (cause) {
+        throw new ValidationException(`Invalid escape sequence in "${segment}"`, {cause});
     }
 }

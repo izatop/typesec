@@ -18,7 +18,7 @@ export type Unit<T> = {args: T};
  */
 export function unit<T extends Rec, TUnit extends UnitAbstract<T>>(
     ctor: Constructor<TUnit, UnitConstructorArgs<T>>,
-    description: T,
+    description: NoInfer<T>,
 ): TUnit {
     return new ctor(description);
 }

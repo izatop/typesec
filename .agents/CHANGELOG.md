@@ -18,7 +18,7 @@ the entries for what it does not cover. See the [bootstrap guide](../packages/bo
 ## 2026-12-23 — Unit meta and file routes
 
 `UnitAbstract` from `@typesec/unit` stores its argument in `meta` instead of `description`. `WebUnit` from `@unit/web`
-now runs a server and takes its routes from files. Its meta is `{indexer, environment}` instead of `{port}`, and `pipe`
+now runs a server and takes its routes from files. Its meta is `{indexer, environment, statuses?}` instead of `{port}`, and `pipe`
 adds the first step instead of returning an empty pipeline.
 
 - Migrate: replace `unit.description` with `unit.meta`. Create the indexer with `index(import.meta)` in the directory

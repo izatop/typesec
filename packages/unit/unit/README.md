@@ -246,7 +246,7 @@ Module: `@typesec/unit`
 Creates a unit of the specified class from its description.
 
 ```text
-function unit<T extends Rec, TUnit extends UnitAbstract<T>>( ctor: Constructor<TUnit, UnitConstructorArgs<T>>, description: T, ): TUnit
+function unit<T extends Rec, TUnit extends UnitAbstract<T>>( ctor: Constructor<TUnit, UnitConstructorArgs<T>>, description: NoInfer<T>, ): TUnit
 ```
 
 **Example**

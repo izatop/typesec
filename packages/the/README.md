@@ -137,6 +137,27 @@ The checks call the function only if the check fails.
 
 `ApplicationException` extends `Error`.
 `AssertionException`, `ValidationException` and `NotFoundException` extend `ApplicationException`.
+Other subclasses name common failures:
+
+| Exception                  | Failure                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| `UnauthenticatedException` | A caller that did not prove its identity.                        |
+| `ForbiddenException`       | A caller without permission for the action.                      |
+| `ConflictException`        | An action that conflicts with the state of a resource.           |
+| `RateLimitException`       | A caller that exceeds the permitted number of actions.           |
+| `NotImplementedException`  | A feature that is not implemented.                               |
+| `UpstreamException`        | An error from an external service.                               |
+| `UnavailableException`     | A temporary state in which the application cannot do the action. |
+| `TimeoutException`         | An operation that did not finish in time.                        |
+
+`RateLimitException` also takes the limit that the caller exceeded:
+
+```ts
+throw new RateLimitException("Too many logins", {max: 5, window: "1m", retryAfter: 20_000});
+```
+
+The exceptions do not contain an HTTP status. `WebUnit` from `@unit/web` selects it by the name of the class.
+
 `AssertionError` is another name for `AssertionException`.
 The value of `AssertionException.code` is `ERR_ASSERTION`.
 
@@ -1321,6 +1342,28 @@ An exception for a failed internal check.
 class AssertionExceptionextends ApplicationException
 ```
 
+#### `ConflictException`
+
+Module: `@typesec/the/errors`
+
+An exception for an action that conflicts with the current state of a resource.
+Examples are a duplicate name and a change based on an old version.
+
+```text
+class ConflictExceptionextends ApplicationException
+```
+
+#### `ForbiddenException`
+
+Module: `@typesec/the/errors`
+
+An exception for an action that the caller has no permission to do.
+If the identity of the caller is not known, use `UnauthenticatedException`.
+
+```text
+class ForbiddenExceptionextends ApplicationException
+```
+
 #### `NotFoundException`
 
 Module: `@typesec/the/errors`
@@ -1331,6 +1374,98 @@ For a required configuration value that is absent, use an application error.
 
 ```text
 class NotFoundExceptionextends ApplicationException
+```
+
+#### `NotImplementedException`
+
+Module: `@typesec/the/errors`
+
+An exception for a feature that is declared but not implemented.
+
+```text
+class NotImplementedExceptionextends ApplicationException
+```
+
+#### `RateLimitException.limit`
+
+Module: `@typesec/the/errors`
+
+The limit that the caller exceeded.
+
+```text
+RateLimitException.limit: RateLimit
+```
+
+#### `RateLimitException`
+
+Module: `@typesec/the/errors`
+
+An exception for a caller that exceeds the permitted number of actions.
+
+```text
+class RateLimitExceptionextends ApplicationException
+```
+
+**Example**
+
+```ts
+new RateLimitException("Too many logins", {max: 5, window: "1m", retryAfter: 20_000});
+```
+
+#### `RateLimit`
+
+Module: `@typesec/the/errors`
+
+The permitted number of actions in a period.
+
+```text
+type RateLimit = { /** The largest permitted number of actions in one `window`. */ readonly max: number; /** The length of the period, for example `1m`. */ readonly window: TTLValue; /** The number of milliseconds until the next permitted action, if it is known. */ readonly retryAfter?: number; }
+```
+
+See also: RateLimitException
+
+#### `TimeoutException`
+
+Module: `@typesec/the/errors`
+
+An exception for an operation that did not finish in time.
+`AbortSignal.timeout` does not throw this exception. It uses the native `TimeoutError`.
+
+```text
+class TimeoutExceptionextends ApplicationException
+```
+
+#### `UnauthenticatedException`
+
+Module: `@typesec/the/errors`
+
+An exception for a request without valid proof of identity.
+If the identity is known but has no permission, use `ForbiddenException`.
+
+```text
+class UnauthenticatedExceptionextends ApplicationException
+```
+
+#### `UnavailableException`
+
+Module: `@typesec/the/errors`
+
+An exception for a temporary state in which the application cannot do the action.
+Examples are maintenance and overload. The caller can try again later.
+
+```text
+class UnavailableExceptionextends ApplicationException
+```
+
+#### `UpstreamException`
+
+Module: `@typesec/the/errors`
+
+An exception for an error or invalid response from an external service.
+If the service did not respond in time, use `TimeoutException`.
+
+```text
+class UpstreamExceptionextends ApplicationException
 ```
 
 #### `ValidationException`

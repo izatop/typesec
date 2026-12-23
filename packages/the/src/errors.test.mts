@@ -1,6 +1,19 @@
 import {describe, expect, test} from "bun:test";
 
-import {ApplicationException, AssertionException, NotFoundException, ValidationException} from "./errors.mjs";
+import {
+    ApplicationException,
+    AssertionException,
+    ConflictException,
+    ForbiddenException,
+    NotFoundException,
+    NotImplementedException,
+    RateLimitException,
+    TimeoutException,
+    UnauthenticatedException,
+    UnavailableException,
+    UpstreamException,
+    ValidationException,
+} from "./errors.mjs";
 
 describe("framework exceptions", () => {
     test("should preserve native error details and arbitrary causes", () => {
@@ -22,6 +35,14 @@ describe("framework exceptions", () => {
             new AssertionException("Internal invariant failed", {cause}),
             new ValidationException("Invalid input", {cause}),
             new NotFoundException("Document not found", {cause}),
+            new UnauthenticatedException("Failed", {cause}),
+            new ForbiddenException("Failed", {cause}),
+            new ConflictException("Failed", {cause}),
+            new RateLimitException("Failed", {max: 5, window: "1m"}, {cause}),
+            new NotImplementedException("Failed", {cause}),
+            new UpstreamException("Failed", {cause}),
+            new UnavailableException("Failed", {cause}),
+            new TimeoutException("Failed", {cause}),
         ];
 
         expect(exceptions.map((exception) => exception.name)).toEqual([
@@ -29,6 +50,14 @@ describe("framework exceptions", () => {
             "AssertionException",
             "ValidationException",
             "NotFoundException",
+            "UnauthenticatedException",
+            "ForbiddenException",
+            "ConflictException",
+            "RateLimitException",
+            "NotImplementedException",
+            "UpstreamException",
+            "UnavailableException",
+            "TimeoutException",
         ]);
 
         for (const exception of exceptions) {
@@ -61,6 +90,17 @@ describe("framework exceptions", () => {
         expect(exception.name).toBe("AssertionException");
         expect(exception.code).toBe("ERR_ASSERTION");
         expect(exception.cause).toBe(cause);
+    });
+
+    test("rate limit exceptions should retain the limit", () => {
+        class LoginLimitException extends RateLimitException {}
+
+        const limit = {max: 5, window: "1m", retryAfter: 20_000} as const;
+        const exception = new LoginLimitException("Too many logins", limit);
+
+        expect(exception.name).toBe("LoginLimitException");
+        expect(exception.message).toBe("Too many logins");
+        expect(exception.limit).toEqual(limit);
     });
 
     test("custom internal exceptions should only need the application base", () => {

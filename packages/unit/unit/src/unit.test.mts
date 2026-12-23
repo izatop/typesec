@@ -1,7 +1,10 @@
 import {describe, expect, it} from "bun:test";
 
+import {isXEqualToY} from "@typesec/the/test";
+
 import {TestUnit} from "./test/TestUnit.mts";
 import {unit} from "./unit.mts";
+import {UnitAbstract} from "./UnitAbstract.mts";
 
 describe("unit", () => {
     it("construct", () => {
@@ -10,5 +13,21 @@ describe("unit", () => {
 
         expect(u1).toBeInstanceOf(TestUnit);
         expect(u1.meta).toEqual({payload});
+    });
+
+    it("takes the type of the meta from the class", () => {
+        type Meta = {payload: number; label?: string};
+        class OptionalUnit extends UnitAbstract<Meta> {}
+
+        const labeled = unit(OptionalUnit, {payload: 1, label: "one"});
+
+        expect(isXEqualToY<typeof labeled.meta, Meta>(true)).toBe(true);
+        expect(labeled.meta).toEqual({payload: 1, label: "one"});
+        expect(unit(OptionalUnit, {payload: 1}).meta).toEqual({payload: 1});
+    });
+
+    it.skip("rejects a meta that does not fit the class", () => {
+        // @ts-expect-error the payload is a number
+        unit(TestUnit, {payload: "1"});
     });
 });

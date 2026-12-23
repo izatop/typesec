@@ -18,6 +18,21 @@ export const RequestSchema = z.instanceof(Request).refine((value): value is BunR
 export const ResponseSchema = z.instanceof(Response);
 
 /**
+ * Checks a map from the names of error classes to HTTP status codes from 400 to 599.
+ *
+ * @category routing
+ */
+export const ErrorStatusesSchema = z.record(z.string(), z.int().min(400).max(599));
+
+/**
+ * HTTP status codes from 400 to 599 by the name of the error class.
+ *
+ * @category routing
+ * @example {PaymentRequiredException: 402}
+ */
+export type ErrorStatuses = z.infer<typeof ErrorStatusesSchema>;
+
+/**
  * Checks that a value is an HTTP method that a route file can select.
  *
  * @category routing

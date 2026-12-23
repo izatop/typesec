@@ -15,6 +15,24 @@ Web Unit.
 
 ### API routing
 
+#### `ErrorStatuses`
+
+Module: `@unit/web`
+
+HTTP status codes from 400 to 599 by the name of the error class.
+
+```text
+type ErrorStatuses = z.infer<typeof ErrorStatusesSchema>
+```
+
+**Example**
+
+```ts
+{
+    PaymentRequiredException: 402;
+}
+```
+
 #### `LoadedRoute`
 
 Module: `@unit/web`
@@ -117,6 +135,18 @@ a module fails to load, or its default export was not created with `pipe`.
 WebUnit.run(context: RunningContext): Promise<TaskResult>
 ```
 
+#### `WebUnitMeta`
+
+Module: `@unit/web`
+
+The meta of a web unit.
+
+```text
+type WebUnitMeta = RunnableMeta & { /** Adds status codes for error classes or replaces the default codes. */ readonly statuses?: ErrorStatuses; }
+```
+
+See also: WebUnit
+
 #### `WebUnit`
 
 Module: `@unit/web`
@@ -131,12 +161,19 @@ Each file that the indexer finds is a route. Its default export is a pipeline cr
 - `files/[...path].mts` puts the rest of the path in `request.params.path`.
 - `[...path]/@options.mts` handles OPTIONS for all paths without an `@options.mts` file of their own.
 
+If a step throws an error, the unit logs it and sends an empty response with the status code for its class:
+400 for `ZodError`, the usual code for each exception from `@typesec/the/errors`, such as 404 for
+`NotFoundException`, and 500 for other errors.
+A `RateLimitException` with `retryAfter` also adds the header `Retry-After`.
+Subclasses have the code of their base class. To set the code of another class, use `statuses`.
+
 ```text
-class WebUnitextends RunnableAbstract<RunnableMeta>
+class WebUnitextends RunnableAbstract<WebUnitMeta>
 ```
 
 **Example**
 
 ```ts
 unit(WebUnit, {indexer: index(import.meta), environment: {}});
+unit(WebUnit, {indexer, environment: {}, statuses: {PaymentRequiredException: 402}});
 ```

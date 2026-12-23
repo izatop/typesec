@@ -1,4 +1,5 @@
-import {pipeline, schema} from "@typesec/pipe";
+import {issue, pipeline, schema} from "@typesec/pipe";
+import {AssertionException} from "@typesec/the";
 
 import {RequestSchema, ResponseSchema} from "./schema.mts";
 
@@ -8,7 +9,14 @@ import {RequestSchema, ResponseSchema} from "./schema.mts";
  *
  * @category routing
  */
-export const inout = pipeline(schema(RequestSchema), schema(ResponseSchema));
+export const inout = pipeline(
+    schema(RequestSchema),
+    // A `ZodError` means invalid input, but an invalid response is an error of the route.
+    issue(
+        schema(ResponseSchema),
+        (cause) => new AssertionException("The last step of the route did not return a Response", {cause}),
+    ),
+);
 /**
  * Adds the first step to a route pipeline.
  *

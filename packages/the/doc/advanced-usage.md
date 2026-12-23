@@ -76,6 +76,27 @@ The checks call the function only if the check fails.
 
 `ApplicationException` extends `Error`.
 `AssertionException`, `ValidationException` and `NotFoundException` extend `ApplicationException`.
+Other subclasses name common failures:
+
+| Exception                  | Failure                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| `UnauthenticatedException` | A caller that did not prove its identity.                        |
+| `ForbiddenException`       | A caller without permission for the action.                      |
+| `ConflictException`        | An action that conflicts with the state of a resource.           |
+| `RateLimitException`       | A caller that exceeds the permitted number of actions.           |
+| `NotImplementedException`  | A feature that is not implemented.                               |
+| `UpstreamException`        | An error from an external service.                               |
+| `UnavailableException`     | A temporary state in which the application cannot do the action. |
+| `TimeoutException`         | An operation that did not finish in time.                        |
+
+`RateLimitException` also takes the limit that the caller exceeded:
+
+```ts
+throw new RateLimitException("Too many logins", {max: 5, window: "1m", retryAfter: 20_000});
+```
+
+The exceptions do not contain an HTTP status. `WebUnit` from `@unit/web` selects it by the name of the class.
+
 `AssertionError` is another name for `AssertionException`.
 The value of `AssertionException.code` is `ERR_ASSERTION`.
 

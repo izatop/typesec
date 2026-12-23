@@ -1,11 +1,24 @@
 import {heartbeat, use} from "@typesec/runtime";
-import {ApplicationException, type TaskResult} from "@typesec/the";
+import type {TaskResult} from "@typesec/the";
 import {wrap} from "@typesec/tracer";
 import {RunnableAbstract, type RunnableMeta, type RunningContext} from "@typesec/unit";
 import type {BunRequest} from "bun";
 
+import {DEFAULT_STATUSES, toHeaders, toStatus} from "./errors.mts";
 import {pipe} from "./pipelines.mts";
 import {assignCatchAll, createRoutes, type LoadedRoute, loadRoutes, type RouteTable} from "./routes.mts";
+import {type ErrorStatuses, ErrorStatusesSchema} from "./schema.mts";
+
+/**
+ * The meta of a web unit.
+ *
+ * @category unit
+ * @see WebUnit
+ */
+export type WebUnitMeta = RunnableMeta & {
+    /** Adds status codes for error classes or replaces the default codes. */
+    readonly statuses?: ErrorStatuses;
+};
 
 /**
  * Describes a web unit and creates pipelines for its requests.
@@ -18,11 +31,19 @@ import {assignCatchAll, createRoutes, type LoadedRoute, loadRoutes, type RouteTa
  * - `files/[...path].mts` puts the rest of the path in `request.params.path`.
  * - `[...path]/@options.mts` handles OPTIONS for all paths without an `@options.mts` file of their own.
  *
+ * If a step throws an error, the unit logs it and sends an empty response with the status code for its class:
+ * 400 for `ZodError`, the usual code for each exception from `@typesec/the/errors`, such as 404 for
+ * `NotFoundException`, and 500 for other errors.
+ * A `RateLimitException` with `retryAfter` also adds the header `Retry-After`.
+ * Subclasses have the code of their base class. To set the code of another class, use `statuses`.
+ *
  * @category unit
  * @example unit(WebUnit, {indexer: index(import.meta), environment: {}})
+ * @example unit(WebUnit, {indexer, environment: {}, statuses: {PaymentRequiredException: 402}})
  */
-export class WebUnit extends RunnableAbstract<RunnableMeta> {
+export class WebUnit extends RunnableAbstract<WebUnitMeta> {
     readonly #logger = wrap(this);
+    readonly #statuses = ErrorStatusesSchema.parse({...DEFAULT_STATUSES, ...this.meta.statuses});
 
     /**
      * Starts a pipeline that accepts a request.
@@ -82,9 +103,7 @@ export class WebUnit extends RunnableAbstract<RunnableMeta> {
         } catch (cause) {
             this.#logger.error("%s: %s\n%o", request.method, request.url, cause);
 
-            throw new ApplicationException(`Failed to handle ${request.method} ${request.url}`, {
-                cause,
-            });
+            return new Response(null, {status: toStatus(cause, this.#statuses), headers: toHeaders(cause)});
         }
     }
 }

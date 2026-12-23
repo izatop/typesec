@@ -3,6 +3,7 @@ import {mkdtemp, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
+import {AssertionException} from "@typesec/the";
 import {isXEqualToY} from "@typesec/the/test";
 import {PathIndexer, unit} from "@typesec/unit";
 import {type BunRequest, CookieMap} from "bun";
@@ -50,7 +51,17 @@ describe("WebUnit", () => {
 
         expect(() => handle.parse({url: "http://localhost/users"})).toThrow(z.ZodError);
         expect(() => handle.parse(plain)).toThrow(z.ZodError);
-        expect(() => incomplete.run(request)).toThrow(z.ZodError);
+        expect(() => incomplete.run(request)).toThrow(AssertionException);
+    });
+});
+
+describe("WebUnit statuses", () => {
+    it("rejects a code that is not an error", () => {
+        const {indexer} = web.meta;
+
+        expect(() => unit(WebUnit, {indexer, environment: {}, statuses: {PaymentRequiredException: 200}})).toThrow(
+            z.ZodError,
+        );
     });
 });
 

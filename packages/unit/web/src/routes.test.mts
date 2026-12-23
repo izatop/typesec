@@ -1,5 +1,6 @@
 import {describe, expect, it} from "bun:test";
 
+import {ValidationException} from "@typesec/the";
 import type {BunRequest} from "bun";
 
 import {assignCatchAll, createRoutes, parseRoute} from "./routes.mts";
@@ -79,6 +80,10 @@ describe("assignCatchAll", () => {
     it("adds the decoded rest of the path and keeps other parameters", () => {
         expect(assign("[...path]", "/a/b%20c?tab=1")).toEqual({path: "a/b c"});
         expect(assign("shop/[org]/[...item]", "/shop/x/a/b", {org: "x"})).toEqual({org: "x", item: "a/b"});
+    });
+
+    it("rejects an invalid escape sequence", () => {
+        expect(() => assign("[...path]", "/a/%zz")).toThrow(ValidationException);
     });
 
     it("does not change the parameters of other routes", () => {
