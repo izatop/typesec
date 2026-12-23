@@ -1,0 +1,21 @@
+{
+  "name": "@unit/site",
+  "version": "0.1.0",
+  "description": "Web unit for sites that people and search engines visit.",
+  "license": "MIT",
+  "type": "module",
+  "module": "./src/index.mts",
+  "exports": {
+    ".": {
+      "import": "./src/index.mts"
+    }
+  },
+  "dependencies": {
+    "@unit/web": "workspace:*"
+  },
+  "devDependencies": {
+    "@typesec/runtime": "workspace:*",
+    "@typesec/the": "workspace:*",
+    "@typesec/unit": "workspace:*"
+  }
+}

@@ -21,6 +21,13 @@ export type RouteHandler = (request: BunRequest) => Response | Promise<Response>
 export type RouteHandlers = Partial<Record<Method, RouteHandler>>;
 
 /**
+ * The handlers of all paths. Each key is a path for `Bun.serve`, for example `/users/:id`.
+ *
+ * @category routing
+ */
+export type RouteTable = Record<string, RouteHandlers>;
+
+/**
  * A route file and the requests that it handles.
  *
  * @category routing
@@ -127,8 +134,8 @@ async function loadPipeline(file: string): Promise<RoutePipeline> {
 export function createRoutes<TRoute extends Route>(
     routes: TRoute[],
     handle: (route: TRoute) => RouteHandler,
-): Record<string, RouteHandlers> {
-    const table: Record<string, RouteHandlers> = {};
+): RouteTable {
+    const table: RouteTable = {};
     // Parameter names do not distinguish routes: `/users/:id` and `/users/:name` match the same requests.
     const groups = Map.groupBy(routes, ({pattern}) => pattern.replace(/:\w+/g, ":"));
 

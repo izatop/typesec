@@ -34,7 +34,7 @@ TypeSec is a set of **TypeScript-first packages** for describing **data contract
 - `@typesec/resource`: internal resource registries.
 - `@typesec/pipe`: typed pipelines and state transitions.
 - `@typesec/mrpc`: contract-first RPC.
-- `@typesec/unit`, `@unit/web`: unit declarations, in development.
+- `@typesec/unit`, `@unit/web`, `@unit/site`: unit declarations, in development.
 - `@typesec/bootstrap`: project scaffolding and the API index.
 - `@typesec/tracer`: structured logging/tracing.
 

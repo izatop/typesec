@@ -199,6 +199,7 @@ Breaking changes and their migrations are listed in [`.agents/CHANGELOG.md`](.ag
 | [`@typesec/mrpc`](packages/mrpc)           | Contract-first RPC over Zod, shared by backend and client.                 |
 | [`@typesec/unit`](packages/unit/unit)      | Base class and factory for unit declarations. In development.              |
 | [`@unit/web`](packages/unit/web)           | Web unit built on `@typesec/unit`. In development.                         |
+| [`@unit/site`](packages/unit/site)         | Web unit for sites that people and search engines visit. In development.   |
 | [`@typesec/bootstrap`](packages/bootstrap) | Project scaffolding and the API index below.                               |
 
 `@typesec/the` depends on no other package. `mrpc` and `pipe` need only `the` and third-party libraries, so either

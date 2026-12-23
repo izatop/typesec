@@ -10,6 +10,81 @@ Web Unit.
 
 ## API reference
 
+- [routing](#api-routing)
+- [unit](#api-unit)
+
+### API routing
+
+#### `LoadedRoute`
+
+Module: `@unit/web`
+
+A route with the pipeline from its file.
+
+```text
+type LoadedRoute = Route & { readonly pipeline: RoutePipeline; }
+```
+
+#### `Method`
+
+Module: `@unit/web`
+
+An HTTP method that a route file can select.
+
+```text
+type Method = z.infer<typeof MethodSchema>
+```
+
+#### `RouteHandler`
+
+Module: `@unit/web`
+
+Answers one request.
+
+```text
+type RouteHandler = (request: BunRequest) => Response | Promise<Response>
+```
+
+#### `RouteHandlers`
+
+Module: `@unit/web`
+
+The handlers of one path, by method.
+
+```text
+type RouteHandlers = Partial<Record<Method, RouteHandler>>
+```
+
+#### `RoutePipeline`
+
+Module: `@unit/web`
+
+A pipeline that handles the requests of a route.
+
+```text
+type RoutePipeline = { run(request: BunRequest): Response | Promise<Response>; }
+```
+
+#### `RouteTable`
+
+Module: `@unit/web`
+
+The handlers of all paths. Each key is a path for `Bun.serve`, for example `/users/:id`.
+
+```text
+type RouteTable = Record<string, RouteHandlers>
+```
+
+#### `Route`
+
+Module: `@unit/web`
+
+A route file and the requests that it handles.
+
+```text
+type Route = { /** The path for `Bun.serve`, for example `/users/:id`. */ readonly pattern: string; /** `undefined` means every method without a file of its own, except OPTIONS. */ readonly method: Method | undefined; /** The name of the `[...name]` parameter. `Bun.serve` does not supply its value. */ readonly catchAll: string | undefined; readonly file: string; }
+```
+
 ### API unit
 
 #### `WebUnit.pipe`

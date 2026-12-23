@@ -28,6 +28,9 @@
     },
     {
       "path": "./unit/web"
+    },
+    {
+      "path": "./unit/site"
     }
   ]
 }

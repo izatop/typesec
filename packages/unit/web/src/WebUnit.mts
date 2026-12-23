@@ -5,7 +5,7 @@ import {RunnableAbstract, type RunnableMeta, type RunningContext} from "@typesec
 import type {BunRequest} from "bun";
 
 import {pipe} from "./pipelines.mts";
-import {assignCatchAll, createRoutes, type LoadedRoute, loadRoutes} from "./routes.mts";
+import {assignCatchAll, createRoutes, type LoadedRoute, loadRoutes, type RouteTable} from "./routes.mts";
 
 /**
  * Describes a web unit and creates pipelines for its requests.
@@ -51,9 +51,17 @@ export class WebUnit extends RunnableAbstract<RunnableMeta> {
     }
 
     protected createServer(_context: RunningContext, routes: LoadedRoute[]): Bun.Server<unknown> {
-        return Bun.serve({
-            routes: createRoutes(routes, (route) => (request) => this.handle(route, request)),
-        });
+        return Bun.serve({routes: this.createRoutes(routes)});
+    }
+
+    /**
+     * Creates the `routes` option of `Bun.serve` from the loaded routes.
+     * To add or change routes, override this method in a subclass.
+     *
+     * @category unit
+     */
+    protected createRoutes(routes: LoadedRoute[]): RouteTable {
+        return createRoutes(routes, (route) => (request) => this.handle(route, request));
     }
 
     private async handle(route: LoadedRoute, request: BunRequest): Promise<Response> {
