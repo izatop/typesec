@@ -18,7 +18,7 @@ describe("runtime", () => {
         void closed.then(settled);
 
         expect(signal()).toBe(runtime().signal);
-        expect(child.with(() => signal())).toBe(child.signal);
+        expect(await child.with(() => signal())).toBe(child.signal);
 
         child.abort();
         await Promise.resolve();

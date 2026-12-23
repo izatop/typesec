@@ -44,7 +44,7 @@ describe("resource()", () => {
             return calls;
         });
 
-        expect(resolve(container)).rejects.toBe(error);
+        await expect(resolve(container)).rejects.toBe(error);
         expect(await resolve(container)).toBe(2);
         expect(await resolve(container)).toBe(2);
     });
@@ -57,7 +57,7 @@ describe("resource()", () => {
             return calls;
         }, "factory");
 
-        expect(resolve(counter)).rejects.toBe(error);
+        await expect(resolve(counter)).rejects.toBe(error);
         expect(await resolve(counter)).toBe(2);
         expect(await resolve(counter)).toBe(3);
     });

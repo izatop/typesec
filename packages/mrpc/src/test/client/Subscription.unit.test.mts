@@ -42,7 +42,7 @@ describe("Subscription queries", () => {
         expect((await strings.generator.next()).done).toBeTrue();
     });
 
-    test("rejects unsupported subscriptions and null stream IDs", () => {
+    test("rejects unsupported subscriptions and null stream IDs", async () => {
         const query = {strings: {generator: [input] as [typeof input]}};
         const unsupported = client(TestDomain, {
             query: async () => ({code: 200, data: {strings: {generator: "id"}}}),
@@ -51,9 +51,9 @@ describe("Subscription queries", () => {
             query: async () => ({code: 200, data: {strings: {generator: null}}}),
         });
 
-        expect(MyBackend.execute(Math, query)).rejects.toThrow("Transport does not support subscriptions");
-        expect(unsupported.query(query)).rejects.toThrow("Transport does not support subscriptions");
-        expect(invalid.query(query)).rejects.toThrow("Invalid subscription ID");
+        await expect(MyBackend.execute(Math, query)).rejects.toThrow("Transport does not support subscriptions");
+        await expect(unsupported.query(query)).rejects.toThrow("Transport does not support subscriptions");
+        await expect(invalid.query(query)).rejects.toThrow("Invalid subscription ID");
     });
 
     test("accepts an async iterable whose iterator only implements next", async () => {

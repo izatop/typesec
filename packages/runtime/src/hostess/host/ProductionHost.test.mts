@@ -1,31 +1,42 @@
 import {describe, expect, it, spyOn} from "bun:test";
 
+import {fn} from "@typesec/the";
+
 import {TestController} from "../../test/TestController.mts";
+import {createHost} from "../factory.mts";
 import {ProductionHost} from "./ProductionHost.mts";
 
 describe("ProductionHost", () => {
     it("disposes the controller before exiting with the requested code", async () => {
         const controller = new TestController();
-        using exit = spyOn(process, "exit").mockImplementation(() => {
-            expect(controller.disposed).toBeTrue();
-            return undefined as never;
-        });
+        using exit = spyOn(process, "exit").mockImplementationOnce(fn.stub());
 
-        await new ProductionHost(controller).close(0);
+        await createHost(controller, "production").close(0);
+        expect(controller.disposed).toBeTrue();
+        expect(exit).not.toBeCalled();
+    });
 
-        expect(exit).toHaveBeenCalledWith(0);
+    it("exits with the requested nonzero code after disposal", async () => {
+        const controller = new TestController();
+        using exit = spyOn(process, "exit").mockImplementationOnce(fn.stub());
+
+        await createHost(controller, "production").close(2);
+
+        expect(controller.disposed).toBeTrue();
+        expect(exit).toHaveBeenCalledTimes(1);
+        expect(exit).toBeCalledWith(2);
     });
 
     it("exits with code one when disposal fails", async () => {
-        using exit = spyOn(process, "exit").mockImplementation(() => undefined as never);
+        using exit = spyOn(process, "exit").mockImplementationOnce(fn.stub());
         const controller = new TestController();
         controller.defer(() => {
             throw new Error("Cleanup failed");
         });
 
-        await new ProductionHost(controller).close(0);
+        await createHost(controller, "production").close(0);
 
-        expect(exit).toHaveBeenCalledWith(1);
+        expect(exit).toBeCalledWith(1);
     });
 
     it("aborts on the first shutdown signal and removes both listeners on release", async () => {

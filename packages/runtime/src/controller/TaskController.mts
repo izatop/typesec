@@ -1,7 +1,6 @@
 import {scheduler} from "node:timers/promises";
 
 import {assert, AssertionException, type Fn, isWeakKey, type Promisify, type Task, type TaskResult} from "@typesec/the";
-import {async} from "@typesec/the/async";
 
 import {als} from "../als.mts";
 import {Heartbeat} from "./Heartbeat.mts";
@@ -122,7 +121,6 @@ export class TaskController extends AsyncDisposableStack {
 
         child.defer(() => {
             this.#children.delete(child);
-
             if (0 === this.#children.size) {
                 this.#spawns = 0;
             }
@@ -149,23 +147,20 @@ export class TaskController extends AsyncDisposableStack {
     /**
      * Calls a function in the specified asynchronous context.
      * The default context is this controller.
+     * The method returns a promise even if the function is synchronous.
      *
      * @category runtime
      */
-    public with<R>(fn: Fn<[], Promisify<R>>, context?: TaskController): Promisify<R> {
-        const active = context ?? this;
+    public async with<R>(fn: Fn<[], Promisify<R>>, context?: TaskController): Promise<R> {
+        const current = context ?? this;
+
         try {
-            const result = als.run(active, fn);
-            if (async.isThenable(result)) {
-                return Promise.resolve(result).catch((reason) => {
-                    active.#track(reason);
-                    throw reason;
-                });
-            }
+            const result = await als.run(current, fn);
 
             return result;
         } catch (reason) {
-            active.#track(reason);
+            current.#track(reason);
+
             throw reason;
         }
     }

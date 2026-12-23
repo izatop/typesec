@@ -11,7 +11,7 @@ describe("TaskController abort", () => {
         child.abort(reason);
 
         expect(child.signal.reason).toBe(reason);
-        expect(pending).rejects.toMatchObject({name: "AbortError"});
-        expect(child.run(() => undefined)).rejects.toBe(reason);
+        await expect(pending).rejects.toMatchObject({name: "AbortError"});
+        await expect(child.run(() => undefined)).rejects.toBe(reason);
     });
 });

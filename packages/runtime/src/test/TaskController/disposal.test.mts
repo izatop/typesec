@@ -41,7 +41,7 @@ describe("TaskController disposal", () => {
             throw failure;
         });
 
-        expect(pending).rejects.toBe(failure);
+        await expect(pending).rejects.toBe(failure);
         expect(cleanup).toHaveBeenCalledTimes(1);
         expect(root.size).toBe(0);
         expect(TaskController.getPath(failure)).toBe("Runtime [0, 0] -> [1, 0]");
@@ -56,7 +56,7 @@ describe("TaskController disposal", () => {
             },
         }));
 
-        expect(pending).rejects.toBe(failure);
+        await expect(pending).rejects.toBe(failure);
         expect(root.size).toBe(0);
     });
 
@@ -67,7 +67,7 @@ describe("TaskController disposal", () => {
         const task = mock(() => null);
 
         expect(child.signal.aborted).toBeFalse();
-        expect(child.run(task)).rejects.toBeInstanceOf(AssertionException);
+        await expect(child.run(task)).rejects.toBeInstanceOf(AssertionException);
         expect(task).not.toHaveBeenCalled();
         expect(child.size).toBe(0);
     });

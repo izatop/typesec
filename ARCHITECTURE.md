@@ -2,24 +2,19 @@
 
 ## 📌 Core Idea
 
-TypeSec is a **TypeScript-first framework** with a declarative DSL for describing **data protocols and typed entities**.
-Each entrypoint is a function (closure-style): define a protocol (HTTP, CLI, etc.), accept input, return output.
+TypeSec is a set of **TypeScript-first packages** for describing **data contracts, pipelines and application lifecycles**.
 
 ## 🏗️ Architecture
 
-- **Single entrypoint**: default export in a file = strongly-typed entrypoint.
-- **File system–based routing**: directory structure defines the tree of routes and commands.
-- **Runtime** (`@typesec/core`):
-    - One root controller per generation, `lifecycle`; the ambient `runtime` resolves the current controller per async
-      context through `AsyncLocalStorage`.
-    - Child controllers (`clone`) cascade abort from their parent and own their resources; a parent's `close()` waits
-      for its tracked work and its children, then releases its own resources newest first.
-    - Services are built as work of the root that registered them, and the root owns and disposes their instances.
-    - Hot reload: a process-wide store on `globalThis` holds only data (the current root, the reload count, the async
-      context). A new generation publishes its root first and closes the replaced one in the background; that cleanup
-      is awaited on shutdown, and its failure ends the current generation.
-    - Contracts, limits and the `--hot`/`--watch` difference: README, "Runtime and services".
-- **Protocols**: HTTP and CLI today; transport is kept abstract to work in any environment (server or client).
+- **Runtime** (`@typesec/runtime`):
+    - One shared `RuntimeController` is the root of the task tree. `use()` resolves the active `TaskController` through
+      `AsyncLocalStorage`.
+    - A controller is an `AsyncDisposableStack` with an abort signal. The parent tracks its children, but an abort does
+      not cascade to them.
+    - A host for each environment (`production`, `development`, `stage`, `test`) handles process signals and shutdown.
+    - `Hostess` on `globalThis` counts the generations of a hot reload and releases the hosts of replaced generations.
+    - Contracts and limits: README, "Runtime".
+- **RPC** (`@typesec/mrpc`): contracts are independent of the transport.
 
 - **Numbers policy** (`packages/the/src/numbers.mts`):
     - `numbers.is(value)`: JS number (excludes `NaN`, allows `±Infinity`). Low-level utility.
@@ -35,12 +30,13 @@ Each entrypoint is a function (closure-style): define a protocol (HTTP, CLI, etc
 ## 📦 Packages (overview)
 
 - `@typesec/the`: foundational utilities (types, arrays, numbers, strings, date, asserts).
-- `@typesec/core`: runtime, lifecycle, controller, heartbeat/dispose.
-- `@typesec/serve`: HTTP runtime based on Bun with FS routing.
-- `@typesec/cli`: CLI runtime with FS routing and argv parser.
-- `@typesec/unit`: protocol abstraction base classes (shared by serve/cli).
+- `@typesec/runtime`: application lifecycle, tasks, cancellation and cleanup.
+- `@typesec/resource`: internal resource registries.
+- `@typesec/pipe`: typed pipelines and state transitions.
+- `@typesec/mrpc`: contract-first RPC.
+- `@typesec/unit`, `@unit/web`: unit declarations, in development.
+- `@typesec/bootstrap`: project scaffolding and the API index.
 - `@typesec/tracer`: structured logging/tracing.
-- `@typesec/graph` (deprecated): legacy graph DSL.
 
 ## 📦 Projects Using TypeSec
 
@@ -54,14 +50,15 @@ Each entrypoint is a function (closure-style): define a protocol (HTTP, CLI, etc
 
 ### Testing
 
-- Put tests in `test/<Module>/<TestCaseName>.unit.test.mts` or `.integration.test.mts`, relative to the source
+- Put the primary tests of a module beside its source: `foo.mts` and `foo.test.mts`.
+- Put additional suites in `test/<Module>/<TestCaseName>.unit.test.mts` or `.integration.test.mts`, relative to the source
   directory. `<Module>` is the source filename without its extension; preserve its casing. `.agents/rules.md` is the
   full rule set.
 - Runner: Bun Test. Import assertions from `bun:test`.
     - Example: `import {describe, expect, test|it} from "bun:test"`.
 - Imports inside tests:
-    - Import the module under test through a `.mjs` specifier relative to the test file: `../../foo.mjs` from
-      `test/foo/Regression.unit.test.mts`.
+    - Import the module under test through a `.mjs` specifier relative to the test file: `./foo.mjs` from
+      `foo.test.mts`, `../../foo.mjs` from `test/foo/Regression.unit.test.mts`.
     - Type-level helpers live in `@typesec/the/test` (or a relative `.mjs` import within `@typesec/the`). Use them for meaningful compile-time checks.
 - Type-level assertions pattern:
     - `isXEqualToY<X, Y>(true)` for `Equal<X, Y>`.

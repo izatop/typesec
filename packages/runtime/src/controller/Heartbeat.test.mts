@@ -48,7 +48,7 @@ describe("Heartbeat.watch", () => {
         const reason = new Error("Cancelled");
 
         failed.reject(reason);
-        expect(failed).rejects.toBe(reason);
+        await expect(failed).rejects.toBe(reason);
         expect(heartbeat.disposed).toBeFalse();
 
         heartbeat.dispose();

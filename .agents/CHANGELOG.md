@@ -15,6 +15,72 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-23 — Removed packages
+
+`@typesec/core`, `@typesec/cli`, `@typesec/serve` and `@typesec/sam` have been removed. `@typesec/unit` keeps its
+name but has a new API: `unit` and `UnitAbstract` replace `context` and the protocol classes.
+Do not take this revision while a project still needs a package without a replacement.
+
+| Removed                                                                  | Replacement                              |
+| ------------------------------------------------------------------------ | ---------------------------------------- |
+| `@typesec/sam`                                                           | `@typesec/pipe`, with the same exports   |
+| `main`, `runtime`, `heartbeat` from `@typesec/core`                      | `@typesec/runtime`, with a different API |
+| `Ref` from `@typesec/core`                                               | `@typesec/the/async`                     |
+| Errors from `@typesec/core`                                              | `@typesec/the/errors`                    |
+| `service`, `resolve`, `persist` and the other exports of `@typesec/core` | None                                     |
+| `runtime.isProduction()` and the other mode predicates                   | `getNodeEnv()` from `@typesec/runtime`   |
+| `@typesec/cli`, `@typesec/serve`, `context` from `@typesec/unit`         | None                                     |
+
+- Migrate: replace the imports and the dependencies in `package.json`. Set `NODE_ENV` explicitly: `getNodeEnv()` has
+  no default. Pass an abort to child tasks yourself: `@typesec/runtime` does not cascade it.
+- Check: a search for `@typesec/(core|cli|serve|sam)` finds nothing, and `bun run check` passes.
+
+## 2026-12-23 — Runtime task context and exit
+
+`TaskController.with` always returns a promise, also for a synchronous function. After a successful entry
+task the runtime no longer calls `process.exit(0)`: the process ends when nothing keeps it alive. A failed task or a
+failed cleanup still exits with code `1`.
+
+- Migrate: add `await` to `with` calls that used the result directly. Release timers, servers and connections so the
+  process can end.
+- Check: `bun run check` passes, and the process ends after its main task.
+
+## 2026-12-23 — Bun 1.5.0
+
+The root `packageManager` and the `@types/bun` catalog entry select 1.5.0. `@types/bun` and `bun-types` are listed
+in `trustedDependencies`. TypeScript is `^7.1.2`. The shared `bunfig.toml` no longer exempts `@types/bun@1.4.5` and
+`bun-types@1.4.5` from the release age gate.
+
+- Migrate: run `typesec sync` and accept the updated `bunfig.toml`. Install Bun 1.5.0 and update the `@types/bun` and
+  `typescript` entries of your catalog. `typesec sync` does not change entries that the project already pins.
+- Check: `bun --version` prints `1.5.0`, and `bun run check` passes.
+
+## 2026-12-23 — Await promise matchers in Bun 1.5
+
+In Bun 1.5, `expect(promise).resolves` and `.rejects` matchers return a promise and no longer block until
+the subject settles. Statements after a matcher without `await` run too early. A mock restored by `using`
+can also be gone before the code under test calls it. The `typesec/no-await-bun-expect` rule required the
+old form and has been removed from `@typesec/bootstrap/oxlint` and from the `.oxlintrc.json` template.
+
+- Migrate: run `typesec sync` and accept the updated `.oxlintrc.json`. If you keep your own file, delete the
+  `typesec/no-await-bun-expect` line: oxlint does not start if the configuration names a missing rule. Add `await` to each `expect(...).resolves` and `.rejects` matcher, and
+  make the enclosing test callback `async`. The awaited form also works in Bun 1.4.
+- Check: `bun run lint`, `bun run check` and `bun test` pass.
+
+## 2026-12-23 — Primary tests beside sources
+
+The [testing rules](rules.md#tests) place the primary tests of a module beside its source again:
+`test/context/Behavior.unit.test.mts` becomes `context.test.mts`, and `Behavior.integration.test.mts`
+becomes `context.integration.test.mts`. This replaces the `Behavior` convention of 2026-11-15.
+Additional suites with a descriptive name stay in `test/<ModuleName>/`, and fixtures stay in `test/`.
+Test selection and `bunfig.toml` do not change.
+
+- Migrate: move each `Behavior` suite beside its module. Update relative imports, paths built from
+  `import.meta.dir` and references in documentation. Move snapshots to `__snapshots__/<module>.test.mts.snap`.
+  `typesec sync` does not move test files.
+- Check: no `Behavior.*.test.*` files remain, `bun run check` passes, and unit and integration runs
+  report the same tests as before the move.
+
 ## 2026-12-20 — Dispatcher and resource cleanup
 
 `Dispatcher` from `@typesec/the/dispatcher` and its subclass `Ref` no longer extend

@@ -574,6 +574,16 @@ A context is fixed for the whole pipeline. SAM does not replace it at the call s
 
 ### API pipeline
 
+#### `CompatiblePattern`
+
+Module: `@typesec/pipe`
+
+Rejects a pattern that could never match the input.
+
+```text
+type CompatiblePattern<TInput, TPattern> = [NarrowByPattern<TInput, TPattern>] extends [never] ? never : unknown
+```
+
 #### `ContextSource`
 
 Module: `@typesec/pipe`
@@ -595,6 +605,28 @@ Each step receives the resolved context.
 
 ```text
 type ContextualPipeline<TContext> = { <TInput, TOutput>( step: ParserStep<TInput, TOutput>, ): ParsedPipeline<TInput, PipeResult<TContext, TOutput>, Awaited<TContext>>; <TInput>(): Pipeline<TInput, PipeResult<TContext, TInput>, Awaited<TContext>>; <TInput, TOutput>( step: Step<TInput, TOutput, Awaited<TContext>>, ): Pipeline<TInput, PipeResult<TContext, TOutput>, Awaited<TContext>>; /** An alias for the context factory. The calls `pipe(step)` and `withContext(step)` are equivalent. */ readonly pipe: ContextualPipeline<TContext>; }
+```
+
+#### `IssueResult`
+
+Module: `@typesec/pipe`
+
+The result type of a step wrapped by `issue`, with a thenable normalized to a native promise.
+
+```text
+type IssueResult<TOutput> = TOutput extends PromiseLike<infer TValue> ? Promise<Awaited<TValue>> : TOutput
+```
+
+See also: issue
+
+#### `NarrowByPattern`
+
+Module: `@typesec/pipe`
+
+The input narrowed to the members a pattern can match.
+
+```text
+type NarrowByPattern<TInput, TPattern> = TInput extends unknown ? TPattern extends Partial<TInput> ? Exclude<keyof TPattern, keyof TInput> extends never ? TInput & Mutable<TPattern> : never : never : never
 ```
 
 #### `ParsedPipeline`
@@ -628,6 +660,17 @@ A step that uses an object pattern to narrow the input type.
 type PatternStep<TPattern extends object> = { <TInput>(input: TInput & CompatiblePattern<TInput, TPattern>): NarrowByPattern<TInput, TPattern>; readonly [patternStep]: TPattern; }
 ```
 
+#### `PipeResult`
+
+Module: `@typesec/pipe`
+
+The pipeline result type.
+The first step that returns a thenable makes the remaining results asynchronous.
+
+```text
+type PipeResult<TCurrent, TNext> = TCurrent extends PromiseLike<unknown> ? Promise<Awaited<TNext>> : TNext
+```
+
 #### `Pipeline`
 
 Module: `@typesec/pipe`
@@ -658,6 +701,16 @@ An error that indicates a failed pattern or predicate check in `refine`.
 
 ```text
 class RefinementErrorextends Error
+```
+
+#### `RegularStep`
+
+Module: `@typesec/pipe`
+
+A step that is not a pattern refinement.
+
+```text
+type RegularStep<TInput, TOutput, TContext = void> = Step<TInput, TOutput, TContext> & { readonly [patternStep]?: never; }
 ```
 
 #### `Step`
@@ -733,6 +786,7 @@ If the steps need shared dependencies, use `context`.
 ```text
 function pipeline<TInput, TOutput>(step: ParserStep<TInput, TOutput>): ParsedPipelineContract<TInput, TOutput>
 function pipeline<TInput>(): PipelineContract<TInput, TInput>
+function pipeline<TInput, TOutput>(): PipelineContract<TInput, TOutput>
 function pipeline<TInput, TOutput>(step: Step<TInput, TOutput>): PipelineContract<TInput, TOutput>
 ```
 
@@ -834,6 +888,42 @@ The union of every `{from, to}` pair the graph permits.
 type AllowedStateChange<TState, TDefinition> = { [TFrom in TransitionKey<TDefinition>]: TransitionTargets<TDefinition, TFrom> extends infer TTo ? TTo extends TransitionKey<TDefinition> ? { readonly from: TransitionState<TState, TDefinition, TFrom>; readonly to: TransitionState<TState, TDefinition, TTo>; } : never : never; }[TransitionKey<TDefinition>]
 ```
 
+#### `MapDefinition`
+
+Module: `@typesec/pipe`
+
+The state definitions of a `Transitions` graph.
+
+```text
+type MapDefinition<TMap> = TMap extends Transitions<any, infer TDefinition> ? TDefinition : never
+```
+
+#### `MapMatchHandlers`
+
+Module: `@typesec/pipe`
+
+The handlers for `match`, one for each state of a `Transitions` graph.
+
+The explicit parameters let TypeScript infer literal types for `TOutput` before it knows `TContext`. A
+conditional `Step` type would delay this inference. A handler that does not need the context can declare
+only the input.
+
+```text
+type MapMatchHandlers<TMap, TOutput, TContext = void> = { [TKey in Extract<keyof MapDefinition<TMap>, string>]: ( state: TransitionState<MapState<TMap>, MapDefinition<TMap>, TKey>, context: TContext, ) => TOutput; }
+```
+
+See also: match
+
+#### `MapState`
+
+Module: `@typesec/pipe`
+
+The state type of a `Transitions` graph.
+
+```text
+type MapState<TMap> = TMap extends Transitions<infer TState, any> ? TState : never
+```
+
 #### `StateChange`
 
 Module: `@typesec/pipe`
@@ -842,6 +932,16 @@ A proposed move from one state value to another.
 
 ```text
 type StateChange<TState> = { readonly from: TState; readonly to: TState; }
+```
+
+#### `StatePattern`
+
+Module: `@typesec/pipe`
+
+A shallow pattern matching some members of a state union.
+
+```text
+type StatePattern<TState> = TState extends unknown ? Partial<TState> : never
 ```
 
 #### `TransitionDefinition`
@@ -979,6 +1079,16 @@ class Transitions< TState extends object, TDefinition extends TransitionDefiniti
 ```
 
 See also: transitions
+
+#### `ValidateTransitionDefinition`
+
+Module: `@typesec/pipe`
+
+Rejects a definition whose pattern could never match the state type.
+
+```text
+type ValidateTransitionDefinition<TState, TDefinition> = { [TKey in keyof TDefinition]: TDefinition[TKey] extends {readonly when: infer TPattern} ? [CompatiblePattern<TState, TPattern>] extends [never] ? never : TDefinition[TKey] : never; }
+```
 
 #### `match`
 

@@ -104,80 +104,42 @@ one of these is the most common mistake in a TypeSec codebase.
   its own, and the project keeps it that way.
 - Use `assert` from `@typesec/the/assert`, not `node:assert` — it is runtime-neutral.
 
-## Entrypoints
+## Runtime, resources, validation
 
-An application is two kinds of file:
-
-- an **application file** declares the protocol and the context, and exports the factory as its
-  default export;
-- an **entrypoint file** calls that factory with one handler; its path under `app/` is its route.
-
-```ts
-// src/index.mts
-export const app = context({name: "api", proto: ServeProto.configure({port: 3000}), context: {db}});
-export default app;
-
-// src/app/user/[id].mts — answers /user/42
-export default route({app, name: "Get a User"})
-    .use({args: useParams(Params)})
-    .as(z.pipe(User, response.Json))
-    .get(({proto}) => ({id: proto.parse("args").id, name: "Dave"}));
-```
-
-Rules that follow from this:
-
-- One entrypoint per file, always the default export. Do not put two handlers in one file.
-- `proto.parse(key)` only accepts a key the route declared through `use`.
-- Read the request body through `useBody(request.Json.pipe(Schema))`; a raw `Request` body can be
-  read once, and `request.Preflight` is what makes it reusable.
-- To answer with a status, throw `ServeError` or use `assert(value, message, code)` from
-  `@typesec/serve`. Do not build error responses by hand.
-
-## Runtime, services, validation
-
-- Reach the runtime through `runtime` from `@typesec/core`; it resolves per async context. Do not
-  read `process.env.NODE_ENV` directly — use `runtime.isProduction()` and its siblings.
-- Register a dependency with `service(Class, factory)` and read it with `await resolve(Class)`.
-  `sync()`, `syncArray()` and `locator()` are deprecated: the throw-and-retry protocol is easy to misplace.
-- Anything that must be released implements `Symbol.dispose` or `Symbol.asyncDispose`; the runtime
-  disposes what a handler returns.
+- Start an application with `main` from `@typesec/runtime`. Reach the shared controller through `runtime()` and
+  the controller of the active task through `use()`.
+- An abort does not pass from a parent controller to its children. Read `runtime().signal` in work that must stop
+  on `SIGINT` or `SIGTERM`.
+- Do not read `process.env.NODE_ENV` directly. Use `getNodeEnv()` from `@typesec/runtime`.
+- Anything that must be released implements `Symbol.dispose` or `Symbol.asyncDispose`. `run`
+  disposes of what a task returns; register other resources on the controller with `use`, `adopt` or `defer`.
 - `using` and `await using` bindings may exist only to trigger disposal at scope exit. Prefix a binding
   that is never read with `_` and keep the rest descriptive: `await using _closing = ...`. TypeScript
   exempts `_`-prefixed names from its unused-local hint (`TS6133`), which VS Code shows even with
   `noUnusedLocals` off. Configure `no-unused-vars` with `ignoreUsingDeclarations: true`, retaining
   unused-variable checks for ordinary declarations.
-- Validate at the boundary with Zod. For a multi-step flow use `@typesec/sam`: `pipeline`, `schema`,
+- Validate at the boundary with Zod. For a multi-step flow use `@typesec/pipe`: `pipeline`, `schema`,
   `refine`, `match`, `transitions`.
 - Typed RPC goes through `@typesec/mrpc`: one `contract` per procedure, a `domain` of contracts, a
   `backend` on the server and a `client` on the caller.
 
 ## Environment modes and source maps
 
-Choose predicates by the purpose of each feature. `isNotProduction()` means every mode except
-`production`; it is **not** a synonym for `isDevelopment()`. Never mechanically replace all mode
-checks with one condition.
+Choose a condition by the purpose of each feature. "Not production" is **not** a synonym for development.
+Never mechanically replace all mode checks with one condition.
 
-`RuntimeController.mode` reads `NODE_ENV` on access and defaults to `development` only when it is
-absent. Empty strings and unknown values are preserved. The predicates exposed through `runtime`
-from `@typesec/core` use exact comparisons:
-
-| Predicate           | True when `runtime.mode` is                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------- |
-| `isDevelopment()`   | `development`, including the fallback for absent `NODE_ENV`                                  |
-| `isStage()`         | `stage` only, not `staging`                                                                  |
-| `isTest()`          | `test`                                                                                       |
-| `isProduction()`    | `production`                                                                                 |
-| `isNotProduction()` | Anything except `production`, including `stage`, `staging`, `test`, empty and unknown values |
+`getNodeEnv()` from `@typesec/runtime` reads `NODE_ENV` and accepts `production`, `development`, `stage` and `test`.
+It throws a validation error for an absent, empty or unknown value; there is no default mode.
 
 Application policy:
 
 - **development** is interactive development. HMR, hot reload, dev-server and browser-console
-  forwarding are allowed only here. Gate them with `isDevelopment()`, not `isNotProduction()`.
+  forwarding are allowed only here. Compare with `"development"`; do not test for "not production".
 - **staging** is a deployed verification environment: no HMR, hot reload or automatic dev-server
   activation. Detailed errors, diagnostic library builds, unminified code and source maps are
   allowed and useful. A diagnostic build does not imply interactive development.
 - **test** is a separate test execution mode, not development, and must not automatically enable
-  HMR. Use `isTest()` for test-specific behavior. If the parent environment already defines
+  HMR. If the parent environment already defines
   `NODE_ENV`, explicitly set `NODE_ENV=test` for tests, for example `NODE_ENV=test bun test`.
 - **production** uses optimized builds, without dev-server, HMR, hot reload or debug pages.
   Source maps are forbidden in publicly delivered artifacts: no separate `.map` files, inline
@@ -185,45 +147,43 @@ Application policy:
   If error telemetry is introduced later, a separately agreed pipeline may generate maps and
   upload them privately to telemetry; these maps must never enter the public delivery.
 
-The policy name staging does not rename the API: `EnvModeType` currently lists `stage`, not
-`staging`, and `isStage()` recognizes only `stage`. With `NODE_ENV=staging`, `isNotProduction()`
-is true and all four specific predicates above are false. Preserve existing values and API;
-renaming or adding aliases requires a separate agreed change. In a project explicitly using
-`staging`, use `runtime.mode === "staging"` when that exact environment matters.
+The policy name staging does not rename the value: `NODE_ENV` accepts `stage`, not `staging`.
+Renaming it or adding an alias requires a separate agreed change.
 
 Server mode, library diagnostics, minification and source maps are separate settings. React and
 Bun may have their own conditions and defaults; configure behavior explicitly wherever these
-differ from application policy. Neither `NODE_ENV=staging` nor detailed React errors automatically
+differ from application policy. Neither `NODE_ENV=stage` nor detailed React errors automatically
 generates source maps. Configure map generation and delivery separately. Inspect final public
 production artifacts for separate and inline maps, as well as public source delivery through maps.
 
 Examples of condition selection (wire these decisions into the relevant feature or build settings):
 
 ```ts
-import {runtime} from "@typesec/core";
+import {getNodeEnv} from "@typesec/runtime";
 
-const development = runtime.isDevelopment(); // Dev-server and browser-console forwarding gate.
-const hmr = runtime.isDevelopment() && runtime.hmr; // Development plus an explicit HMR request.
-const testBehavior = runtime.isTest(); // Test-specific behavior only.
-const detailedErrors = runtime.isNotProduction(); // Diagnostics allowed outside production.
-const minify = runtime.isProduction(); // Optimized production output.
-const sourceMaps = runtime.isNotProduction(); // Example build policy, not automatic generation.
+const env = getNodeEnv();
+const development = env === "development"; // Dev-server, HMR and browser-console forwarding gate.
+const testBehavior = env === "test"; // Test-specific behavior only.
+const detailedErrors = env !== "production"; // Diagnostics allowed outside production.
+const minify = env === "production"; // Optimized production output.
+const sourceMaps = env !== "production"; // Example build policy, not automatic generation.
 ```
 
-`runtime.hmr` currently checks only `NODE_HMR === "Y"`; it does not enforce the development gate.
-Runtime predicates do not configure build output or enforce this policy by themselves. Changes
-to runtime/API or build configuration require separate agreement from a documentation-only task.
+The mode does not configure build output or enforce this policy by itself. Changes to runtime/API or
+build configuration require separate agreement from a documentation-only task.
 
 ## Tests
 
-- Place tests in `test/<ModuleName>/<TestCaseName>.unit.test.mts` or
+- Place the primary tests of a module beside its source: `context.mts` is tested by
+  `context.test.mts`, or by `context.integration.test.mts` if the suite uses real external services.
+- Place additional suites for a separate behavior in `test/<ModuleName>/<TestCaseName>.unit.test.mts` or
   `test/<ModuleName>/<TestCaseName>.integration.test.mts`, relative to the directory containing the
   source module. `ModuleName` matches the source filename without its extension, preserving case;
   `TestCaseName` describes the tested behavior in PascalCase. Use `.tsx` for tests containing JSX.
   For example, `controller/test/RuntimeController/Ownership.unit.test.mts` tests
   `controller/RuntimeController.mts`. Keep tests within the package's type-checking scope.
-- This replaces primary tests beside sources. Existing suites may move as `Behavior`; do not split
-  every `test()` into a separate file just to migrate. A mixed suite that uses real external services
+- Do not name a suite `Behavior`: that is the primary suite and belongs beside the source. Do not split
+  every `test()` into a separate file. Shared fixtures stay in `test/`. A mixed suite that uses real external services
   is integration until its independent cases are separated.
 - Unit tests run independently of real external services; isolated temporary filesystem fixtures
   are acceptable. Integration tests use real PostgreSQL, Redis, S3 or HTTP, including local HTTP
@@ -252,12 +212,10 @@ to runtime/API or build configuration require separate agreement from a document
   listeners, exercising the subject, and checking the result. In multi-step scenarios, give each
   state transition its own group. Keep related assertions together. In fake-timer tests, separate
   clock setup from the protected test body and group each clock advance with its observations.
-- In Bun 1.4.5, call built-in matchers such as `expect(promise).resolves.toBe(value)` and
-  `expect(promise).rejects.toThrow(message)` without `await`. The matcher runs the event loop
-  until the promise settles and completes the assertion before the next statement runs. With fake
-  timers, advance the clock before the assertion if the promise depends on a timer firing.
-  An already-settled promise can pass the assertion while its queued reaction is still pending.
-  If the next assertion depends on that reaction, await its completion explicitly.
+- Always `await` promise matchers: `await expect(promise).resolves.toBe(value)` and
+  `await expect(promise).rejects.toThrow(message)`. Since Bun 1.5 the matcher returns a promise and no
+  longer runs the event loop until the subject settles, so without `await` the next statement runs too
+  early. With fake timers, advance the clock before the assertion if the promise depends on a timer firing.
 - Assert types with `isXEqualToY` and `isXExtendsOfY` from `@typesec/the/test`.
 - Cover both the passing and the failing path of a guard.
 - Do not add tests that only enumerate exports or re-exports, check that imported symbols exist,
@@ -275,7 +233,7 @@ import {describe, expect, test} from "bun:test";
 
 import {isXEqualToY} from "@typesec/the/test";
 
-import {fn} from "../../fn.mjs";
+import {fn} from "./fn.mjs";
 
 describe("fn", () => {
     test("types", () => {

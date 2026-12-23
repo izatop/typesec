@@ -1,9 +1,8 @@
 # TypeSec
 
-TypeSec is a TypeScript-first framework for building services whose shape is described by types.
+TypeSec is a set of TypeScript-first packages for building services whose shape is described by types.
 
-An entrypoint is a file. Its default export is a strongly-typed handler, the directory tree around it is the
-route tree, and the protocol that drives it — HTTP, command line, RPC — is a parameter rather than a rewrite.
+It covers the application lifecycle, typed RPC, validation pipelines and a foundation of utilities.
 The pieces are separate packages, so a project takes only the ones it needs.
 
 Runtime: [Bun](https://bun.com). Sources are `.mts`, imported through their `.mjs` specifiers, and run without a
@@ -84,121 +83,6 @@ runs in each of them again. You rarely need it:
 Reach for `bun pm cache rm` only when the cache itself is corrupt or the store has grown too large,
 and run `bun install` in your projects afterwards.
 
-## The model
-
-The examples below use packages that TypeSec still supports but plans to remove.
-See [support status](#packages).
-
-Two files make an application:
-
-- an **application file** declares the protocol and the context every handler receives;
-- an **entrypoint file** exports one handler, and its path in the tree is its route.
-
-```ts
-// src/index.mts
-import {ServeProto} from "@typesec/serve";
-import {context} from "@typesec/unit";
-
-export const app = context({
-    name: "api",
-    proto: ServeProto.configure({port: 3000}),
-    context: {version: 1},
-});
-
-export default app;
-```
-
-```ts
-// src/app/index.mts
-import {app} from "../index.mjs";
-
-export default app({
-    name: "Hello",
-    handle() {
-        return new Response("Hello", {status: 200});
-    },
-});
-```
-
-The context is resolved once, through the service container. A protocol instance is built per request, the
-response is validated against what the protocol accepts, and both are disposed afterwards.
-
-## HTTP
-
-Routes follow the file tree in Next.js style, so `app/user/[id].mts` answers `/user/42`. A route declares its
-request transforms with `use`, the schema its return value is converted by with `as`, and its handler with one
-method call.
-
-```ts
-// src/app/user/[id].mts
-import {response, route, useParams} from "@typesec/serve";
-import z from "zod";
-
-import app from "../../index.mjs";
-
-const Params = z.object({id: z.coerce.number()});
-const User = z.object({id: z.number(), name: z.string()});
-
-export default route({app, name: "Get a User"})
-    .use({args: useParams(Params)})
-    .as(z.pipe(User, response.Json))
-    .get(function get({proto}) {
-        const {id} = proto.parse("args");
-
-        return {id, name: "Dave"};
-    });
-```
-
-`proto.parse` only accepts keys the route declared, and its return type is the schema's output. Reading the body
-works the same way, through `useBody(request.Json.pipe(Schema))`.
-
-Throwing `ServeError`, or the `assert` from `@typesec/serve`, answers with that status:
-
-```ts
-import {assert} from "@typesec/serve";
-
-assert(user, "Not found", 404);
-```
-
-## Command line
-
-The CLI protocol routes `process.argv` over the same tree, and a command's default export is its handler.
-
-```ts
-// src/index.mts
-import {CommandLineInterfaceProto} from "@typesec/cli";
-import {context} from "@typesec/unit";
-
-export const command = context({
-    name: "reports",
-    description: "Report commands",
-    context: {generated: 0},
-    proto: CommandLineInterfaceProto,
-});
-
-export default command;
-```
-
-```ts
-// src/app/daily.mts
-import command from "../index.mjs";
-
-export default command({
-    name: "daily",
-    handle({context, proto}) {
-        const {date} = proto.option("-d, --date <date>").parse();
-        proto.table("Daily", [{date, generated: context.generated}]);
-    },
-});
-```
-
-```sh
-bun vendor/typesec/packages/cli/bin ./src/index.mts daily -d 2026-01-01
-```
-
-`option` and `require` build the parser one flag at a time, and `parse` returns a record whose keys — and whose
-optionality — are known at compile time.
-
 ## Typed RPC
 
 `@typesec/mrpc` describes a call surface once and gives both ends the same types. A contract is a pair of Zod
@@ -239,11 +123,12 @@ returns the same tree as plain functions.
 
 ## Pipelines and state
 
-`@typesec/sam` composes validation, actions and state transitions into typed pipelines. A pipeline stays
+`@typesec/pipe` composes validation, actions and state transitions into typed pipelines. A pipeline stays
 synchronous until a stage returns a thenable.
 
 ```ts
-import {match, pipeline, refine, schema, transitions} from "@typesec/sam";
+import {match, pipeline, refine, schema, transitions} from "@typesec/pipe";
+import z from "zod";
 
 const parseLength = pipeline(schema(z.string())).pipe((value) => value.length);
 
@@ -254,115 +139,70 @@ parseLength.parse(fromRequest); // accepts unknown, validates, returns number
 `match` runs the single handler for the state a value is in. See [the pipeline guide](packages/pipe/README.md)
 for the full treatment.
 
-## Runtime and services
+## Runtime
 
-This section covers `@typesec/core` for existing applications.
-For application lifecycle management in new projects, see [`@typesec/runtime`](packages/runtime).
-
-`@typesec/core` provides a service container and resolves the current `runtime` for each async context.
-When a parent controller aborts, its children also abort.
+`@typesec/runtime` runs the entry task, tracks its child tasks and releases their resources.
 
 ```ts
-import {main, resolve, runtime, service} from "@typesec/core";
-import {fn} from "@typesec/the/fn";
+import {main, runtime, use} from "@typesec/runtime";
 
-service(Database, () => Database.connect(url), false);
+void main(async () => {
+    const db = await Database.connect(url);
+    use().defer(() => db.close());
 
-void main(
-    fn.arrow("worker", async () => {
-        const db = await resolve(Database);
-        await runtime.heartbeat(() => db.flush());
-    }),
-);
+    await runtime().run(() => db.migrate());
+});
 ```
 
-`main` waits for the eager services (`lazy: false`), runs the task under the lifecycle controller, disposes
-what it returns, closes the lifecycle and exits `0`, or `1` on failure. One `SIGINT` or `SIGTERM` closes the
-lifecycle and ends the process once its cleanup has finished; without `main` the signal is raised again after cleanup,
-so the process ends with the signal's usual code.
+`main` runs the task in a child of the shared runtime controller. When the task ends, the runtime releases
+the resources of the task and then its own.
 
-### Resources
+- `use()` returns the controller of the active task. `runtime()` returns the shared controller, even inside a task.
+- `run(task)` runs a task in a new child controller. It disposes of the task result and the child before it returns.
+  A task returns a disposable object, `null` or `undefined`. Any other result makes `run` fail.
+- `spawn(label)` creates a child controller. The label appears in the task path that `TaskController.getPath(error)`
+  returns.
+- `with(fn, controller)` calls a function in the context of a controller. It always returns a promise.
+- `heartbeat()` and `watch()` return promises that resolve when the controller is disposed.
+- A controller is an `AsyncDisposableStack`. Register cleanup with `use`, `adopt` or `defer`.
 
-Every controller owns what it is given and releases it once, newest first, when it closes:
+### Cancellation
 
-- `own(resource)` takes a `Disposable` or `AsyncDisposable`, `defer(callback)` a cleanup callback, and
-  `release(resource)` disposes one of them ahead of closure. An object with both hooks gets `Symbol.asyncDispose`
-  only.
-- `close()` aborts at once, waits for the work started through `run` or `track` and for child controllers, then
-  disposes. Await it to observe the cleanup; several failures arrive as one `AggregateError`.
-- `clone()` creates a child the parent closes and waits for. `runtime.run(task, child)` runs a task in the child's
-  context and closes the child afterwards.
-- Once closing has begun, `own` and `defer` throw `RuntimeClosedException` and still release what they were given;
-  `track`, `run` and `service` refuse without calling or registering anything.
-- Cleanup and tracked work must not await their own controller's `close()`, or an ancestor's: closure waits for them.
+An abort does not pass from a parent controller to its children. In every environment except `test`, `SIGINT` and
+`SIGTERM` abort the shared controller only. A task that must stop on a signal has to read `runtime().signal`:
+`signal()` returns the signal of the active task.
 
-### Services
+### Exit
 
-`service(Class, factory)` registers how a service is built and `await resolve(Class)` builds it once and caches it.
+After a successful task, the runtime releases the resources and does not call `process.exit`. The process ends when
+nothing keeps it alive.
+If the task fails, the runtime logs the error, releases the resources and exits with code `1`.
+If the release fails or takes more than five seconds, the runtime also exits with code `1`.
+In the `test` environment, the runtime never ends the process.
 
-- A function is always the factory, and it may return the instance or a promise of it. Any other value is the
-  instance itself. A promise or another thenable is refused: `service(Db, () => connect())`, not
-  `service(Db, connect())`.
-- The factory runs as work of the generation's root controller, whichever task resolves it first, so it reads the
-  root through `runtime.use()` and should stop when `runtime.signal` aborts. A factory that ignores the signal holds
-  shutdown up.
-- A disposable instance is owned by that root and disposed once when it closes. `await unload(ref)` releases it
-  earlier, after which the next `resolve` runs a factory anew and rejects for a value registration. `unload` also
-  forgets a failed build, which otherwise stays for every caller.
-- `lazy: false` starts the build at once. `main`, and a `runtime.run` called from outside every controller, wait for
-  those builds before the task and fail with the first failure in registration order. A run nested in a task or a
-  factory does not wait. An eager factory must therefore settle without the task's help, and one that never settles
-  also holds back the failure of another.
-- `controller.service(Class, factory)` registers a service a child controller owns, reached through the returned ref
-  and forgotten when the child closes. Its eager builds are not part of the warmup.
-- Once the root has begun closing, nothing new is registered or built.
+### Environment
 
-### `bun --hot` and `bun --watch`
-
-Under `bun --hot`, every save re-evaluates the whole module graph in the same process, and each evaluation is a new
-generation with its own root controller and services:
-
-- Start the entrypoint with `void main(...)`, not `await main(...)`, and likewise a top-level `runtime.run`: Bun defers
-  a reload while the entry's top-level `await` is pending, which includes waiting for eager services.
-- The new generation becomes current first; the replaced one is then closed in the background. Its pending factories
-  see their `runtime.signal` abort, and their results are released instead of published.
-- The two generations overlap: the new one starts before the old one's cleanup has released ports, file locks or
-  external consumers. A replaced `main` resolves `undefined` instead of exiting, and an `exit(0)` it scheduled is
-  dropped.
-- A cleanup failure of a replaced generation is traced, aborts the current one with that error and ends the process
-  with `1`. A signal waits for the replaced generations' cleanup still in flight; a second signal ends the process at
-  once.
-- Only `globalThis` survives a reload. Do not hold a reference to `globalThis.ReloadController` across reloads; each
-  generation replaces it, so read it again. Restart a process that was running before a TypeSec update instead of
-  letting it reload into the new code.
-
-`bun --watch` restarts the process instead. It runs the `SIGTERM` listeners synchronously and replaces the process
-image at once, so the lifecycle's cleanup, which runs asynchronously, does not run on a restart. Only what the
-operating system releases with the old image is released; external state, such as a lock file, has to be handled by
-the next start.
+`NODE_ENV` is required. The accepted values are `production`, `development`, `stage` and `test`. Any other value, or
+no value, fails validation when the runtime controller is created. `getNodeEnv()` returns the validated value.
 
 Breaking changes and their migrations are listed in [`.agents/CHANGELOG.md`](.agents/CHANGELOG.md).
 
 ## Packages
 
-**Support status.** TypeSec still supports `@typesec/core`, `@typesec/cli`, `@typesec/serve` and
-`@typesec/unit`. We plan to remove all four packages in a future release.
-
 | Package                                    | What it is                                                                 |
 | ------------------------------------------ | -------------------------------------------------------------------------- |
 | [`@typesec/the`](packages/the)             | Foundation: type utilities, guards, collections, dates, TTLs, environment. |
 | [`@typesec/tracer`](packages/tracer)       | Structured, tagged tracing.                                                |
-| [`@typesec/core`](packages/core)           | Runtime, services and caching for existing applications.                   |
-| [`@typesec/unit`](packages/unit)           | Protocol abstraction shared by the HTTP and CLI runtimes.                  |
-| [`@typesec/serve`](packages/serve)         | HTTP runtime on Bun, with file-system routing and typed routes.            |
-| [`@typesec/cli`](packages/cli)             | Command-line runtime, with file-system routing and a typed argv parser.    |
+| [`@typesec/runtime`](packages/runtime)     | Application lifecycle: tasks, cancellation, resources and shutdown.        |
+| [`@typesec/resource`](packages/resource)   | Internal resource registries. The package has no usable public API yet.    |
+| [`@typesec/pipe`](packages/pipe)           | Typed pipelines and state transition graphs.                               |
 | [`@typesec/mrpc`](packages/mrpc)           | Contract-first RPC over Zod, shared by backend and client.                 |
-| [`@typesec/sam`](packages/sam)             | Typed pipelines and state transition graphs.                               |
+| [`@typesec/unit`](packages/unit/unit)      | Base class and factory for unit declarations. In development.              |
+| [`@unit/web`](packages/unit/web)           | Web unit built on `@typesec/unit`. In development.                         |
 | [`@typesec/bootstrap`](packages/bootstrap) | Project scaffolding and the API index below.                               |
 
-The table is in dependency order: `@typesec/the` has none of its own, and every package below it depends
-only on the ones above. `mrpc` and `sam` sit apart from the protocol layer — they need `the` and Zod, nothing
-else — so either can be used on its own.
+`@typesec/the` depends on no other package. `mrpc` and `pipe` need only `the` and third-party libraries, so either
+can be used on its own.
 
 ## API index
 
@@ -451,7 +291,7 @@ vocabulary is deliberately small:
 ## Agent rules
 
 [`.agents/rules.md`](.agents/rules.md) is the instruction file for coding agents: how to search the API
-before writing a helper, how entrypoints and imports work, what a package's public surface requires,
+before writing a helper, how imports work, what a package's public surface requires,
 and which commands verify a change. It is plain Markdown with no tool-specific syntax, so any agent
 can read it.
 
@@ -487,10 +327,11 @@ bun run typesec:api search <keywords>
 - Sources are `.mts` and import each other through `.mjs` specifiers.
 - Packages are named `@typesec/<name>`; helpers are imported through their subpath — `@typesec/the/fn`, not the
   package root.
-- Tests live in `test/<ModuleName>/<TestCaseName>.unit.test.mts` or
+- The primary tests of a module live beside it: `context.mts` and `context.test.mts`. Additional suites
+  live in `test/<ModuleName>/<TestCaseName>.unit.test.mts` or
   `test/<ModuleName>/<TestCaseName>.integration.test.mts`, relative to the source module's directory.
   Preserve the source filename's case in `ModuleName`; use PascalCase behavior names and `.tsx` for JSX.
-  Existing suites may migrate as `Behavior`. Tests remain within the package's type-checking scope.
+  Tests remain within the package's type-checking scope.
   See the canonical [testing rules](.agents/rules.md#tests) for classification, execution and isolation.
   Tests run on Bun's test runner. Type-level assertions use the helpers in `@typesec/the/test`:
 

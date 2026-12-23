@@ -119,7 +119,8 @@ RuntimeController.getHost(): HostAbstract
 Module: `@typesec/runtime`
 
 Starts the host and runs the entry task in the runtime context.
-The host receives exit code zero on success or one on failure.
+The host logs code zero on success or one on failure and releases the runtime.
+After a failure, the host also terminates the process.
 
 ```text
 RuntimeController.start<R extends TaskResult>(main: Task<[], R>): Promise<void>
@@ -270,9 +271,10 @@ Module: `@typesec/runtime`
 
 Calls a function in the specified asynchronous context.
 The default context is this controller.
+The method returns a promise even if the function is synchronous.
 
 ```text
-TaskController.with<R>(fn: Fn<[], Promisify<R>>, context?: TaskController): Promisify<R>
+TaskController.with<R>(fn: Fn<[], Promisify<R>>, context?: TaskController): Promise<R>
 ```
 
 #### `TaskController`
@@ -326,6 +328,7 @@ Module: `@typesec/runtime`
 
 Runs the entry task without arguments.
 The runtime asks the host to close after success or failure.
+After success, the process ends when nothing keeps it alive. After a failure, it exits with code one.
 
 ```text
 function main<R extends TaskResult, T extends Task<[], R>>(fn: T): Promise<void>

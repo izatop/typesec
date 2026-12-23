@@ -1,5 +1,7 @@
 import type {Fnify} from "@typesec/the/type";
 
+import type {Transitions} from "./class/Transitions.mjs";
+
 /**
  * A function that converts the input of a pipeline step to its output.
  * If the pipeline has a context, the function receives it as a second argument.
@@ -238,3 +240,42 @@ export type AllowedStateChange<TState, TDefinition> = {
             : never
         : never;
 }[TransitionKey<TDefinition>];
+
+/**
+ * The result type of a step wrapped by `issue`, with a thenable normalized to a native promise.
+ *
+ * @category pipeline
+ * @see issue
+ */
+export type IssueResult<TOutput> = TOutput extends PromiseLike<infer TValue> ? Promise<Awaited<TValue>> : TOutput;
+
+/**
+ * The state type of a `Transitions` graph.
+ *
+ * @category state
+ */
+export type MapState<TMap> = TMap extends Transitions<infer TState, any> ? TState : never;
+
+/**
+ * The state definitions of a `Transitions` graph.
+ *
+ * @category state
+ */
+export type MapDefinition<TMap> = TMap extends Transitions<any, infer TDefinition> ? TDefinition : never;
+
+/**
+ * The handlers for `match`, one for each state of a `Transitions` graph.
+ *
+ * The explicit parameters let TypeScript infer literal types for `TOutput` before it knows `TContext`. A
+ * conditional `Step` type would delay this inference. A handler that does not need the context can declare
+ * only the input.
+ *
+ * @category state
+ * @see match
+ */
+export type MapMatchHandlers<TMap, TOutput, TContext = void> = {
+    [TKey in Extract<keyof MapDefinition<TMap>, string>]: (
+        state: TransitionState<MapState<TMap>, MapDefinition<TMap>, TKey>,
+        context: TContext,
+    ) => TOutput;
+};

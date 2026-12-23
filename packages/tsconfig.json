@@ -6,16 +6,10 @@
       "path": "./bootstrap"
     },
     {
-      "path": "./cli"
-    },
-    {
       "path": "./resource"
     },
     {
       "path": "./runtime"
-    },
-    {
-      "path": "./core"
     },
     {
       "path": "./mrpc"
@@ -24,19 +18,16 @@
       "path": "./pipe"
     },
     {
-      "path": "./sam"
-    },
-    {
-      "path": "./serve"
-    },
-    {
       "path": "./the"
     },
     {
       "path": "./tracer"
     },
     {
-      "path": "./unit"
+      "path": "./unit/unit"
+    },
+    {
+      "path": "./unit/web"
     }
   ]
 }

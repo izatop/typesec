@@ -23,7 +23,9 @@ export abstract class HostAbstract extends DisposableStack {
     }
 
     /**
-     * Waits up to five seconds for release and then requests termination with the specified code.
+     * Logs the exit code and waits up to five seconds for release.
+     * After a normal release, the host requests termination only if the code is greater than zero.
+     * With code zero, the process ends when nothing keeps it alive.
      * If release fails or exceeds the time limit, the host requests termination with code 1.
      *
      * @category runtime
@@ -38,10 +40,11 @@ export abstract class HostAbstract extends DisposableStack {
         try {
             const tc = new DeadlineTimeout(this.#closeTimeout);
             await tc.race(this.release());
-
-            this.terminate(code);
+            if (code > 0) {
+                this.terminate(code);
+            }
         } catch (reason) {
-            logger.error("Unexpected error", reason);
+            logger.error("Unexpected exception", reason);
             this.terminate(1);
         }
     }

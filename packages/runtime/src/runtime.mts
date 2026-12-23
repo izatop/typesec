@@ -10,6 +10,7 @@ import {TaskController} from "./controller/TaskController.mjs";
 /**
  * Runs the entry task without arguments.
  * The runtime asks the host to close after success or failure.
+ * After success, the process ends when nothing keeps it alive. After a failure, it exits with code one.
  *
  * @category runtime
  */

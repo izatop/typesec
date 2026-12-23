@@ -23,7 +23,7 @@ describe("TaskController error paths", () => {
             ),
         );
 
-        expect(pending).rejects.toBe(failure);
+        await expect(pending).rejects.toBe(failure);
         expect(failure.stack).toBe(stack);
         expect(TaskController.getPath(failure)).toBe(
             "Runtime [0, 0] -> Report [1, 0] -> Report Query 1 [2, 1] -> Generation PDF [3, 0]",
@@ -48,11 +48,11 @@ describe("TaskController error paths", () => {
         await using root = new TestController();
         const reason = Object.freeze({code: 42});
         expect(TaskController.getPath(reason)).toBeUndefined();
-        expect(root.run(() => Promise.reject(reason))).rejects.toBe(reason);
+        await expect(root.run(() => Promise.reject(reason))).rejects.toBe(reason);
         expect(TaskController.getPath(reason)).toBe("Runtime [0, 0] -> [1, 0]");
 
         for (const value of ["failed", null, Symbol.for("failed")]) {
-            expect(root.run(() => Promise.reject(value))).rejects.toBe(value);
+            await expect(root.run(() => Promise.reject(value))).rejects.toBe(value);
             expect(TaskController.getPath(value)).toBeUndefined();
         }
     });

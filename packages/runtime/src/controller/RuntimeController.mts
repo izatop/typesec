@@ -34,7 +34,8 @@ export class RuntimeController extends TaskController {
 
     /**
      * Starts the host and runs the entry task in the runtime context.
-     * The host receives exit code zero on success or one on failure.
+     * The host logs code zero on success or one on failure and releases the runtime.
+     * After a failure, the host also terminates the process.
      *
      * @category runtime
      */

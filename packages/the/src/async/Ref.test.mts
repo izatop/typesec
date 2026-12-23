@@ -79,7 +79,7 @@ describe("Ref", () => {
         const rejected = Promise.reject(error);
 
         ref.replace(rejected);
-        expect(rejected).rejects.toBe(error);
+        await expect(rejected).rejects.toBe(error);
 
         await Promise.resolve(); // Let Ref apply its rejection handler.
         expect(ref.persisted).toBeFalse();

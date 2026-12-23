@@ -10,7 +10,7 @@ describe("TaskController context", () => {
         const previous = use();
         const failure = new Error("Context failed");
 
-        root.with(() => {
+        await root.with(async () => {
             expect(use()).toBe(root);
             const pending = root.with(async () => {
                 await Promise.resolve();
@@ -18,7 +18,7 @@ describe("TaskController context", () => {
                 throw failure;
             }, child);
 
-            expect(pending).rejects.toBe(failure);
+            await expect(pending).rejects.toBe(failure);
             expect(use()).toBe(root);
         });
 

@@ -11,8 +11,8 @@ describe("DevelopmentHost", () => {
         const controller = use();
         const host = createHost(controller, "development");
 
-        expect(host.close(0)).resolves.toBeUndefined();
+        await expect(host.close(0)).resolves.toBeUndefined();
         expect(controller.disposed).toBeTrue();
-        expect(exit).toHaveBeenCalledWith(0);
+        expect(exit).not.toHaveBeenCalled();
     });
 });
