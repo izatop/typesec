@@ -1,7 +1,6 @@
 import {assert, AssertionException, object} from "@typesec/the";
 import type {PathEntry} from "@typesec/unit";
 import type {BunRequest} from "bun";
-import z from "zod";
 
 import {inout} from "./pipelines.mts";
 import {type Method, MethodSchema, RoutePathSchema} from "./schema.mts";
@@ -67,7 +66,12 @@ export type LoadedRoute = Route & {
  */
 export function parseRoute({path, file}: PathEntry): Route {
     const {data, error} = RoutePathSchema.safeParse(path);
-    assert(data, new AssertionException(`Invalid route path in "${file}"\n${error && z.prettifyError(error)}`));
+    assert(
+        data,
+        new AssertionException(
+            `Invalid route file "${file}":\n${error?.issues.map(({message}) => message).join("\n")}`,
+        ),
+    );
 
     const pattern: string[] = [];
     let method: Method | undefined;

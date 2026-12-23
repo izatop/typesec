@@ -6,29 +6,29 @@ import z from "zod";
 import {type Method, type PathSegment, RoutePathSchema} from "./schema.mts";
 
 describe("RoutePathSchema", () => {
-    const users = {type: "static", weight: 0, name: "users"} as const;
-    const id = {type: "parameter", weight: 0, name: "id"} as const;
-    const path = {type: "catchAll", weight: 1, name: "path"} as const;
+    const users = {type: "static", name: "users"} as const;
+    const id = {type: "parameter", name: "id"} as const;
+    const path = {type: "catchAll", name: "path"} as const;
 
     it.each([
-        ["index", [{type: "index", weight: 2}]],
-        ["users/index", [users, {type: "index", weight: 2}]],
-        ["[...path]/index", [path, {type: "index", weight: 2}]],
-        ["@get", [{type: "method", weight: 2, method: "GET"}]],
+        ["index", [{type: "index"}]],
+        ["users/index", [users, {type: "index"}]],
+        ["[...path]/index", [path, {type: "index"}]],
+        ["@get", [{type: "method", method: "GET"}]],
         ["users", [users]],
-        ["users/@post", [users, {type: "method", weight: 2, method: "POST"}]],
-        ["users/@metadata", [users, {type: "metadata", weight: 2}]],
+        ["users/@post", [users, {type: "method", method: "POST"}]],
+        ["users/@metadata", [users, {type: "metadata"}]],
         ["users/[id]", [users, id]],
         ["users/[id]/[...path]", [users, id, path]],
-        ["[...path]/@options", [path, {type: "method", weight: 2, method: "OPTIONS"}]],
+        ["[...path]/@options", [path, {type: "method", method: "OPTIONS"}]],
         [
             ".well-known/security.txt",
             [
-                {type: "static", weight: 0, name: ".well-known"},
-                {type: "static", weight: 0, name: "security.txt"},
+                {type: "static", name: ".well-known"},
+                {type: "static", name: "security.txt"},
             ],
         ],
-        ["reindex", [{type: "static", weight: 0, name: "reindex"}]],
+        ["reindex", [{type: "static", name: "reindex"}]],
     ] satisfies [string, PathSegment[]][])("converts %s", (source, segments) => {
         expect(RoutePathSchema.parse(source)).toEqual(segments);
     });
@@ -70,5 +70,19 @@ describe("RoutePathSchema", () => {
         "[...path]/index/@get",
     ])("rejects %p", (path) => {
         expect(() => RoutePathSchema.parse(path)).toThrow(z.ZodError);
+    });
+
+    it.each([
+        ["@get/users", '"@get/users" uses a method, @metadata or index as a directory'],
+        ["users/@get/@post", '"users/@get/@post" uses a method, @metadata or index as a directory'],
+        ["index/users", '"index/users" uses a method, @metadata or index as a directory'],
+        ["[...path]/edit", '"[...path]/edit" continues after [...name]'],
+        ["[...path]/index.html", '"[...path]/index.html" continues after [...name]'],
+        ["users/@gte", '"@gte" is not a name'],
+    ])("explains why %s is invalid", (path, message) => {
+        const {error} = RoutePathSchema.safeParse(path);
+
+        expect(error?.issues).toHaveLength(1);
+        expect(error?.issues[0]?.message).toStartWith(message);
     });
 });

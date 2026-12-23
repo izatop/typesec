@@ -26,9 +26,9 @@ describe("parseRoute", () => {
         expect(() => parseRoute(entry("users/@metadata"))).toThrow("contains metadata, not a route");
     });
 
-    it("names the file, the reason and the segment in the error", () => {
-        expect(() => parseRoute(entry("users/@gte"))).toThrow(/"users\/@gte\.mts"[^]*@get, @head[^]*at \[1\]/);
-        expect(() => parseRoute(entry("[...path]/edit"))).toThrow(/cannot follow catchAll[^]*at \[1\]/);
+    it("names the file and the reason in the error", () => {
+        expect(() => parseRoute(entry("users/@gte"))).toThrow(/"users\/@gte\.mts":\n"@gte" is not a name/);
+        expect(() => parseRoute(entry("[...path]/edit"))).toThrow(/"\[\.\.\.path\]\/edit" continues after/);
     });
 });
 

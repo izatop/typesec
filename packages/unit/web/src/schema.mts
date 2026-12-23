@@ -35,44 +35,47 @@ const ParameterNameSchema = z.string().regex(/^\w+$/);
 
 const MethodNameSchema = z.literal([...MethodSchema.values].map((method) => method.toLowerCase() as Lowercase<Method>));
 
-const IndexSegment = z.literal("index").transform(() => ({type: "index" as const, weight: 2}));
+const IndexSegment = z.literal("index").transform(() => ({type: "index" as const}));
 
 const StaticSegment = z
     .string()
     .regex(/^[^@[\]:*/]+$/)
-    .transform((name) => ({type: "static" as const, weight: 0, name}));
+    .transform((name) => ({type: "static" as const, name}));
 
 const ParameterSegment = z
     .templateLiteral(["[", ParameterNameSchema, "]"])
-    .transform((segment) => ({type: "parameter" as const, weight: 0, name: segment.slice(1, -1)}));
+    .transform((segment) => ({type: "parameter" as const, name: segment.slice(1, -1)}));
 
 const CatchAllSegment = z
     .templateLiteral(["[...", ParameterNameSchema, "]"])
-    .transform((segment) => ({type: "catchAll" as const, weight: 1, name: segment.slice(4, -1)}));
+    .transform((segment) => ({type: "catchAll" as const, name: segment.slice(4, -1)}));
 
 const MethodSegment = z
     .templateLiteral(["@", MethodNameSchema])
-    .transform((segment) => ({type: "method" as const, weight: 2, method: segment.slice(1).toUpperCase() as Method}));
+    .transform((segment) => ({type: "method" as const, method: segment.slice(1).toUpperCase() as Method}));
 
-const MetadataSegment = z.literal("@metadata").transform(() => ({type: "metadata" as const, weight: 2}));
+const MetadataSegment = z.literal("@metadata").transform(() => ({type: "metadata" as const}));
 
 /**
  * Converts one segment of the path of a route file to its typed form.
- * `weight` sets the order of segments in a path: only segments with the weight 0 can repeat, and weights cannot decrease.
+ * To check the order of segments, use `RoutePathSchema`.
  *
  * @category routing
  * @example
- * PathSegmentSchema.parse("index")     // {type: "index", weight: 2}
- * PathSegmentSchema.parse("users")     // {type: "static", weight: 0, name: "users"}
- * PathSegmentSchema.parse("[id]")      // {type: "parameter", weight: 0, name: "id"}
- * PathSegmentSchema.parse("[...path]") // {type: "catchAll", weight: 1, name: "path"}
- * PathSegmentSchema.parse("@get")      // {type: "method", weight: 2, method: "GET"}
- * PathSegmentSchema.parse("@metadata") // {type: "metadata", weight: 2}
+ * PathSegmentSchema.parse("index")     // {type: "index"}
+ * PathSegmentSchema.parse("users")     // {type: "static", name: "users"}
+ * PathSegmentSchema.parse("[id]")      // {type: "parameter", name: "id"}
+ * PathSegmentSchema.parse("[...path]") // {type: "catchAll", name: "path"}
+ * PathSegmentSchema.parse("@get")      // {type: "method", method: "GET"}
+ * PathSegmentSchema.parse("@metadata") // {type: "metadata"}
  * @see RoutePathSchema
  */
 export const PathSegmentSchema = z.union(
     [IndexSegment, StaticSegment, ParameterSegment, CatchAllSegment, MethodSegment, MetadataSegment],
-    `Expected a name, [name], [...name], @metadata or a method: @${[...MethodNameSchema.values].join(", @")}`,
+    {
+        error: ({input}) =>
+            `"${input}" is not a name, [name], [...name], index, @metadata or a method: @${[...MethodNameSchema.values].join(", @")}`,
+    },
 );
 
 /**
@@ -83,30 +86,27 @@ export const PathSegmentSchema = z.union(
  */
 export type PathSegment = z.output<typeof PathSegmentSchema>;
 
+/** Matches `@get/users` and `index/users`. */
+const FILE_NAME_AS_DIRECTORY = /(^|\/)(@[^/]*|index)\//;
+
+/** Matches `[...path]/edit`, but not `[...path]/@get` or `[...path]/index`. */
+const SEGMENT_AFTER_CATCH_ALL = /\[\.{3}\w+\]\/(?!@|index$)/;
+
 /**
- * Converts the path of a route file to typed segments and checks their order.
- * The name `index` is only valid at the end of a path.
+ * Checks the order of segments in the path of a route file and converts the path to typed segments.
  *
  * @category routing
  * @example
  * RoutePathSchema.parse("[...path]/@options")
- * // [{type: "catchAll", weight: 1, name: "path"}, {type: "method", weight: 2, method: "OPTIONS"}]
+ * // [{type: "catchAll", name: "path"}, {type: "method", method: "OPTIONS"}]
  */
 export const RoutePathSchema = z
     .string()
+    .refine((path) => !FILE_NAME_AS_DIRECTORY.test(path), {
+        error: ({input}) => `"${input}" uses a method, @metadata or index as a directory, but it must be a file`,
+    })
+    .refine((path) => !SEGMENT_AFTER_CATCH_ALL.test(path), {
+        error: ({input}) => `"${input}" continues after [...name], where only a method, @metadata or index is allowed`,
+    })
     .transform((path) => path.split("/"))
-    .pipe(
-        z.array(PathSegmentSchema).superRefine((segments, ctx) => {
-            for (const [position, {weight}] of segments.entries()) {
-                const previous = segments[position - 1];
-
-                if (previous && previous.weight > 0 && previous.weight >= weight) {
-                    ctx.addIssue({
-                        code: "custom",
-                        path: [position],
-                        message: `This segment cannot follow ${previous.type}`,
-                    });
-                }
-            }
-        }),
-    );
+    .pipe(z.array(PathSegmentSchema));
