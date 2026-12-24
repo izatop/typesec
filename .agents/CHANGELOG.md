@@ -15,6 +15,39 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-24 — MRPC middleware chain
+
+Each call of `use` in `@mrpc/rpc` now adds middleware. Before, `procedure.use(a).use(b)` and
+`procedure(contract).use(a).use(b)` ran only `b`. Now `a` runs first and `b` receives the context that `a` returned.
+A call without a function, such as `procedure.use(a).use<Context>()`, now keeps `a`.
+
+- Migrate: find each chain with more than one `use` call. If it relied on the replacement, start a new chain from
+  `procedure`. Check that `b` accepts the context that `a` returns.
+- Check: `bun run check` passes, and the tests of the procedures with middleware pass.
+
+## 2026-12-24 — MRPC packages
+
+`@typesec/mrpc` is now `@mrpc/rpc` in `packages/mrpc/rpc`. The old name no longer exists. The new package `@mrpc/react`
+contains `createQuery` and `createUsePending`, and the new package `@mrpc/unit` contains `RPCUnit`.
+
+- Migrate: replace `@typesec/mrpc` with `@mrpc/rpc` in the imports and in each `package.json`, then run `bun install`.
+- Check: `grep -rn "@typesec/mrpc" --include='*.*ts' --include='*.tsx' --include=package.json --exclude-dir=node_modules
+  --exclude-dir=vendor .` prints nothing, and `bun run check` passes.
+
+## 2026-12-24 — MRPC contracts without an input or output schema
+
+`contract({output})` from `@mrpc/rpc` now accepts `null` as its input. Before, its schema rejected every value, so a
+client could not call the procedure. The input type is `null` instead of `unknown`.
+
+A response always has a value. If a procedure returns `undefined`, `client.query` now returns `null` instead of failing.
+`backend.query` already returned `null`. The type `ClientResult` now contains `null` in place of `undefined` and `void`.
+The output type of a contract without an output schema is `void` instead of `unknown`.
+
+- Migrate: pass `null` to the procedures without an input schema: `client.query({status: [null]})` and
+  `resolvers.status(null)`. Compare empty results with `null`, not `undefined`. Add an output schema to each contract
+  whose handler returns a value.
+- Check: `bun run check` passes.
+
 ## 2026-12-23 — Unit meta and file routes
 
 `UnitAbstract` from `@typesec/unit` stores its argument in `meta` instead of `description`. `WebUnit` from `@unit/web`
@@ -158,7 +191,7 @@ MRPC bundle loads without `DisposableStack`, `Symbol.dispose` or `Map.prototype.
 `Backend.query` now returns nested results as declared by `ClientResult`. Replace flat lookups such as
 `result["strings.count"]` with `result.strings.count`. For subscription queries, pass a stream registration
 callback to `Backend.execute` and implement `subscribe(id)` on the transport. Ordinary encoded queries
-still use the same two arguments. See the [MRPC transport notes](../packages/mrpc/README.md).
+still use the same two arguments. See the [MRPC transport notes](../packages/mrpc/rpc/README.md).
 Check with `bun test packages/mrpc` and run the consuming project's query tests.
 
 ## 2026-12-10 — Braces for all for loops

@@ -1,0 +1,24 @@
+{
+  "name": "@mrpc/unit",
+  "version": "0.1.0",
+  "description": "Web unit that serves MRPC backends over HTTP.",
+  "license": "MIT",
+  "type": "module",
+  "module": "./src/index.mts",
+  "exports": {
+    ".": {
+      "import": "./src/index.mts"
+    }
+  },
+  "dependencies": {
+    "@mrpc/rpc": "workspace:*",
+    "@typesec/the": "workspace:*",
+    "@typesec/tracer": "workspace:*",
+    "@unit/web": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@typesec/runtime": "workspace:*",
+    "@typesec/unit": "workspace:*"
+  }
+}

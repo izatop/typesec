@@ -85,6 +85,16 @@ export class WebUnit extends RunnableAbstract<WebUnitMeta> {
         return createRoutes(routes, (route) => (request) => this.handle(route, request));
     }
 
+    /**
+     * Creates the response for an error: an empty body, the status code for the error class and the error headers.
+     * To change the response to a failed route, override this method in a subclass.
+     *
+     * @category unit
+     */
+    protected createErrorResponse(cause: unknown): Response {
+        return new Response(null, {status: toStatus(cause, this.#statuses), headers: toHeaders(cause)});
+    }
+
     private async handle(route: LoadedRoute, request: BunRequest): Promise<Response> {
         const date = new Date().toISOString();
         const uuid = Bun.randomUUIDv7();
@@ -103,7 +113,7 @@ export class WebUnit extends RunnableAbstract<WebUnitMeta> {
         } catch (cause) {
             this.#logger.error("%s: %s\n%o", request.method, request.url, cause);
 
-            return new Response(null, {status: toStatus(cause, this.#statuses), headers: toHeaders(cause)});
+            return this.createErrorResponse(cause);
         }
     }
 }

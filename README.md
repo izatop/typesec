@@ -85,11 +85,11 @@ and run `bun install` in your projects afterwards.
 
 ## Typed RPC
 
-`@typesec/mrpc` describes a call surface once and gives both ends the same types. A contract is a pair of Zod
+`@mrpc/rpc` describes a call surface once and gives both ends the same types. A contract is a pair of Zod
 schemas, a domain is a tree of contracts, and a backend pairs every contract with the procedure that answers it.
 
 ```ts
-import {backend, client, ClientFetchProtocol, contract, domain, procedure} from "@typesec/mrpc";
+import {backend, client, ClientFetchProtocol, contract, domain, procedure} from "@mrpc/rpc";
 import z from "zod";
 
 const CountChars = contract({input: z.string(), output: z.number()});
@@ -196,13 +196,15 @@ Breaking changes and their migrations are listed in [`.agents/CHANGELOG.md`](.ag
 | [`@typesec/runtime`](packages/runtime)     | Application lifecycle: tasks, cancellation, resources and shutdown.        |
 | [`@typesec/resource`](packages/resource)   | Internal resource registries. The package has no usable public API yet.    |
 | [`@typesec/pipe`](packages/pipe)           | Typed pipelines and state transition graphs.                               |
-| [`@typesec/mrpc`](packages/mrpc)           | Contract-first RPC over Zod, shared by backend and client.                 |
+| [`@mrpc/rpc`](packages/mrpc/rpc)           | Contract-first RPC over Zod, shared by backend and client.                 |
+| [`@mrpc/react`](packages/mrpc/react)       | React hooks for MRPC queries.                                              |
+| [`@mrpc/unit`](packages/mrpc/unit)         | Web unit that serves MRPC backends over HTTP. In development.              |
 | [`@typesec/unit`](packages/unit/unit)      | Base class and factory for unit declarations. In development.              |
 | [`@unit/web`](packages/unit/web)           | Web unit built on `@typesec/unit`. In development.                         |
 | [`@unit/site`](packages/unit/site)         | Web unit for sites that people and search engines visit. In development.   |
 | [`@typesec/bootstrap`](packages/bootstrap) | Project scaffolding and the API index below.                               |
 
-`@typesec/the` depends on no other package. `mrpc` and `pipe` need only `the` and third-party libraries, so either
+`@typesec/the` depends on no other package. `@mrpc/rpc` and `pipe` need only `the` and third-party libraries, so either
 can be used on its own.
 
 ## API index

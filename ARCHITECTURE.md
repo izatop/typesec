@@ -14,7 +14,7 @@ TypeSec is a set of **TypeScript-first packages** for describing **data contract
     - A host for each environment (`production`, `development`, `stage`, `test`) handles process signals and shutdown.
     - `Hostess` on `globalThis` counts the generations of a hot reload and releases the hosts of replaced generations.
     - Contracts and limits: README, "Runtime".
-- **RPC** (`@typesec/mrpc`): contracts are independent of the transport.
+- **RPC** (`@mrpc/rpc`): contracts are independent of the transport.
 
 - **Numbers policy** (`packages/the/src/numbers.mts`):
     - `numbers.is(value)`: JS number (excludes `NaN`, allows `±Infinity`). Low-level utility.
@@ -33,7 +33,9 @@ TypeSec is a set of **TypeScript-first packages** for describing **data contract
 - `@typesec/runtime`: application lifecycle, tasks, cancellation and cleanup.
 - `@typesec/resource`: internal resource registries.
 - `@typesec/pipe`: typed pipelines and state transitions.
-- `@typesec/mrpc`: contract-first RPC.
+- `@mrpc/rpc`: contract-first RPC.
+- `@mrpc/react`: React hooks for MRPC queries.
+- `@mrpc/unit`: web unit that serves MRPC backends, in development.
 - `@typesec/unit`, `@unit/web`, `@unit/site`: unit declarations, in development.
 - `@typesec/bootstrap`: project scaffolding and the API index.
 - `@typesec/tracer`: structured logging/tracing.

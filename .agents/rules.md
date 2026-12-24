@@ -120,7 +120,7 @@ one of these is the most common mistake in a TypeSec codebase.
   unused-variable checks for ordinary declarations.
 - Validate at the boundary with Zod. For a multi-step flow use `@typesec/pipe`: `pipeline`, `schema`,
   `refine`, `match`, `transitions`.
-- Typed RPC goes through `@typesec/mrpc`: one `contract` per procedure, a `domain` of contracts, a
+- Typed RPC goes through `@mrpc/rpc`: one `contract` per procedure, a `domain` of contracts, a
   `backend` on the server and a `client` on the caller.
 
 ## Environment modes and source maps

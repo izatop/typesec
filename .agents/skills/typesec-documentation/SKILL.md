@@ -42,12 +42,12 @@ to target that checkout explicitly.
 
 ```sh
 bun typesec api packages
-bun typesec api docs --package mrpc
-bun typesec api docs --package mrpc --check
+bun typesec api docs --package @mrpc/rpc
+bun typesec api docs --package @mrpc/rpc --check
 bun typesec api docs --check
 ```
 
-Replace `mrpc` with the package name. Use the full name for ambiguous names. Omit
+Replace `@mrpc/rpc` with the package name. Use the full name for ambiguous names. Omit
 `--package` to regenerate all packages in `packages/tsconfig.json`. Each package needs a
 name and description. Only symbols with a public import path enter the reference.
 

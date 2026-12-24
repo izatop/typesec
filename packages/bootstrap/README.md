@@ -31,7 +31,7 @@ Run these commands from the project root. Use the path to the TypeSec executable
 does not install it locally.
 
 ```sh
-bun typesec api docs --package mrpc
+bun typesec api docs --package @mrpc/rpc
 bun typesec api docs
 bun typesec api docs --check
 ```

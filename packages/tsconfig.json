@@ -12,7 +12,13 @@
       "path": "./runtime"
     },
     {
-      "path": "./mrpc"
+      "path": "./mrpc/rpc"
+    },
+    {
+      "path": "./mrpc/react"
+    },
+    {
+      "path": "./mrpc/unit"
     },
     {
       "path": "./pipe"
