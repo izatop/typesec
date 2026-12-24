@@ -1,15 +1,18 @@
 import {fn} from "@typesec/the/fn";
 import z from "zod";
 
+import type {Schema} from "./interfaces.mjs";
+import {decode, encode} from "./schema.mjs";
+
 /**
  * A contract output that encodes and decodes one subscription item at a time.
  *
  * @category rpc
  */
-export type ZodSubscription<S extends z.ZodType> = z.ZodType<
+export type ZodSubscription<S extends Schema> = {readonly subscriptionItem: S} & z.ZodType<
     AsyncIterableIterator<z.output<S>>,
     AsyncIterableIterator<z.input<S>>
-> & {readonly subscriptionItem: S};
+>;
 
 function iteratorSchema<T>() {
     return z.custom<AsyncIterableIterator<T>>(fn.isAsyncIterableIterator);
@@ -40,16 +43,18 @@ function mapStream<A, B>(source: AsyncIterableIterator<A>, convert: (value: A) =
 }
 
 /**
- * Defines a subscription that validates each item as the consumer reads it.
+ * Defines an output schema that validates stream items during transport.
+ * Local `Backend.query` and `Backend.createStatic` calls bypass this validation.
+ * Remote subscriptions need a stream registry and a protocol with `subscribe`.
  * Use a bidirectional item codec if the wire and handler types differ.
  *
  * @category rpc
  * @example contract({input: z.string(), output: subscription(z.number())})
  */
-export function subscription<S extends z.ZodType>(schema: S): ZodSubscription<S> {
+export function subscription<S extends Schema>(schema: S): ZodSubscription<S> {
     const codec = z.codec(iteratorSchema<z.input<S>>(), iteratorSchema<z.output<S>>(), {
-        decode: (source) => mapStream(source, (value) => schema.parse(value)),
-        encode: (source) => mapStream(source, (value) => schema.encode(value)),
+        decode: (source) => mapStream(source, (value) => decode(schema, value)),
+        encode: (source) => mapStream(source, (value) => encode(schema, value)),
     });
 
     return Object.assign(codec, {subscriptionItem: schema});

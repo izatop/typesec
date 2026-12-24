@@ -1,6 +1,5 @@
 import type {Client, ClientQuery, ClientResult, Contract, Domain, PendingQueryFilter, PendingQueryRef} from "@mrpc/rpc";
 import type {Rec} from "@typesec/the";
-import type z from "zod";
 
 import {createUsePending} from "./createUsePending.mjs";
 
@@ -12,7 +11,7 @@ import {createUsePending} from "./createUsePending.mjs";
  */
 export type QueryInput<T extends Rec<string, unknown>, P extends PendingQueryRef<T>> = {
     [K in keyof T & keyof P]: T[K] extends Contract<any, any>
-        ? z.output<T[K]["config"]["input"]>
+        ? T[K]["config"]["input"]["_zod"]["output"]
         : T[K] extends Rec<string, unknown>
           ? NonNullable<P[K]> extends PendingQueryRef<T[K]>
               ? QueryInput<T[K], NonNullable<P[K]>>
@@ -33,16 +32,17 @@ export type UseQueryInput<
 
 /**
  * A hook that sends a query and returns the decoded result.
- * The hook accepts only the procedures that `createQuery` selected.
+ * The shape selects procedures at compile time. Pass a one-element tuple per procedure at runtime.
+ * With no argument, `update` and `lazy` reuse the last foreground query. Background changes do not replace it.
  *
  * @category react
  * @see createQuery
  */
 export type UseQuery<TDomain extends Domain<any, any>, P extends PendingQueryRef<Domain.Infer<TDomain>>> = {
     <Q extends PendingQueryFilter<Domain.Infer<TDomain>, P>>(query: Q): ClientResult<Domain.Infer<TDomain>, Q>;
-    /** Sends the last or the specified query again and suspends the components that use the hook. */
+    /** Sends the last foreground query or the specified query and suspends the components that use the hook. */
     update<Q extends PendingQueryFilter<Domain.Infer<TDomain>, P>>(query?: Q): void;
-    /** Sends the last or the specified query again and keeps the previous result until the new one is ready. */
+    /** Sends the last foreground query or the specified query and keeps the previous result until the new one is ready. */
     lazy<Q extends PendingQueryFilter<Domain.Infer<TDomain>, P>>(query?: Q): void;
 };
 
@@ -61,13 +61,16 @@ export type CreateQueryOptions = {
  * The hook suspends the component until the first result is ready. If this query fails, the hook throws the error.
  * If the query changes, the hook returns the previous result until the new one is ready.
  * If a background query fails, the hook keeps the last result and does not report the error.
- * All components that use the hook share one result, also if their queries differ.
+ * All components that use the hook share one result, even when their queries differ.
  * Create a separate hook for each independent query.
  *
  * @category react
  * @example
  * const useCount = createQuery(api, {strings: {count: []}});
- * const {strings} = useCount({strings: {count: ["abc"]}}); // strings.count is 3
+ * function Count() {
+ *     const {strings} = useCount({strings: {count: ["abc"]}});
+ *     return strings.count;
+ * }
  * @see createUsePending
  */
 export function createQuery<TDomain extends Domain<any, any>, P extends PendingQueryRef<Domain.Infer<TDomain>>>(

@@ -1,7 +1,16 @@
 ## Architecture and concepts
 
+Use `Backend.query` and `Backend.createStatic` for trusted local inputs. Both bypass schema validation.
+A query wraps each input in a tuple. Static functions accept the input directly. For an omitted input,
+pass `[null]` in a query or `null` to the function. Queries replace an undefined result with `null`.
+Static functions return the handler result unchanged.
+
+`Backend.execute` decodes input and encodes output for each operation in turn. If an operation fails,
+previous operations may already have run. The HTTP unit checks the entire query before calling
+`execute`, so input validation must be free of side effects.
+
 A query can return values and streams together. Each subscription handler yields decoded values.
-The backend encodes each item and the client validates it on demand. Use a Zod codec if the
+During transport, the backend encodes each item and the client validates it on demand. Use a Zod codec if the
 wire type differs from the handler type.
 
 ### Transport

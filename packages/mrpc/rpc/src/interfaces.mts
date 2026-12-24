@@ -1,16 +1,27 @@
 import type {KeyOf, Rec} from "@typesec/the/type";
-import z from "zod";
+import type z from "zod";
 
 import type {Backend} from "./class/Backend.mjs";
 import type {Contract} from "./class/Contract.mjs";
 import type {ProcedureAbstract} from "./class/ProcedureAbstract.mjs";
 
 /**
+ * A lightweight constraint for Zod and Zod Mini schemas in MRPC contracts.
+ * Use it to preserve the concrete type of a schema passed to a generic contract helper.
+ * For direct calls to `z.parse` or `z.encode`, use a concrete schema or `z.core.$ZodType`.
+ *
+ * @category rpc
+ * @example const read = <T extends Schema>(output: T) => contract({output});
+ * @see contract
+ */
+export type Schema = z.core.SomeType;
+
+/**
  * The input and output schemas that a contract stores.
  *
  * @category rpc
  */
-export type ContractDomain<TIn extends z.ZodType, TOut extends z.ZodType> = {
+export type ContractDomain<TIn extends Schema, TOut extends Schema> = {
     input: TIn;
     output: TOut;
 };
@@ -30,9 +41,7 @@ export type ProcedureHandlerArgs<TContext, TIn> = {
  *
  * @category rpc
  */
-export type ProcedureHandler<TContext, TIn extends z.ZodType, TRet> = (
-    input: ProcedureHandlerArgs<TContext, TIn>,
-) => TRet;
+export type ProcedureHandler<TContext, TIn extends Schema, TRet> = (input: ProcedureHandlerArgs<TContext, TIn>) => TRet;
 
 /**
  * A named tree of contracts that the backend and the client share.
@@ -62,8 +71,8 @@ export namespace Domain {
  * @category rpc
  */
 export type Implementation<TContext, T extends Rec<string, unknown>> = {
-    [K in KeyOf<T, string>]: T[K] extends Contract<infer TIn, infer TOut>
-        ? ProcedureAbstract<TContext, TIn, TOut, any, any>
+    [K in keyof T & string]: T[K] extends Contract<any, any>
+        ? ProcedureAbstract<TContext, T[K]["config"]["input"], T[K]["config"]["output"], any, any>
         : T[K] extends Rec<string, any>
           ? Implementation<TContext, T[K]>
           : never;

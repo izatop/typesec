@@ -8,6 +8,13 @@ import {backend, ClientError, contract, domain, procedure} from "./index.mjs";
 import {ClientTestProtocol} from "./test/ClientTestProtocol.mjs";
 import {TestDomain} from "./test/domain.mjs";
 
+namespace empty {
+    export const omitted = contract({});
+    export const nothing = contract({output: z.void()});
+    export const optional = contract({output: z.string().optional()});
+    export const nullish = contract({output: z.string().nullish()});
+}
+
 describe("Client", () => {
     test("returns the backend result under the requested nested field", async () => {
         const myClient = client(TestDomain, new ClientTestProtocol());
@@ -32,18 +39,12 @@ describe("Client", () => {
     });
 
     test("returns null from a procedure without a value", async () => {
-        const contracts = {
-            omitted: contract({}),
-            nothing: contract({output: z.void()}),
-            optional: contract({output: z.string().optional()}),
-            nullish: contract({output: z.string().nullish()}),
-        };
-        const emptyDomain = domain("EmptyOutputs", contracts);
+        const emptyDomain = domain("EmptyOutputs", empty);
         const server = backend(emptyDomain, {
-            omitted: procedure(contracts.omitted, () => undefined),
-            nothing: procedure(contracts.nothing, () => undefined),
-            optional: procedure(contracts.optional, () => undefined),
-            nullish: procedure(contracts.nullish, () => null),
+            omitted: procedure(empty.omitted, () => undefined),
+            nothing: procedure(empty.nothing, () => undefined),
+            optional: procedure(empty.optional, () => undefined),
+            nullish: procedure(empty.nullish, () => null),
         });
         const api = client(emptyDomain, {
             query: async ({query}) => ({code: 200, data: await server.execute(undefined, query)}),

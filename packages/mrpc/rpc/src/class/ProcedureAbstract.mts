@@ -1,6 +1,6 @@
-import z from "zod";
+import type z from "zod";
 
-import type {ProcedureHandler} from "../interfaces.mjs";
+import type {ProcedureHandler, Schema} from "../interfaces.mjs";
 import type {Contract} from "./Contract.mjs";
 
 /**
@@ -10,7 +10,7 @@ import type {Contract} from "./Contract.mjs";
  *
  * @category rpc
  */
-export abstract class ProcedureAbstract<TContext, TIn extends z.ZodType, TOut extends z.ZodType, TRet, TRetEncoded> {
+export abstract class ProcedureAbstract<TContext, TIn extends Schema, TOut extends Schema, TRet, TRetEncoded> {
     readonly #contract: Contract<TIn, TOut>;
     readonly #handler: ProcedureHandler<TContext, TIn, TRet>;
 

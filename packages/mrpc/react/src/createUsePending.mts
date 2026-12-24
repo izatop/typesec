@@ -48,14 +48,18 @@ function keyify(input: unknown): string {
 
 /**
  * Creates a hook that suspends a component until an asynchronous function returns its result.
- * All components that use the hook share one result, also if their arguments differ.
+ * All components that use the hook share one result, even when their arguments differ.
+ * Without arguments, `update` and `lazy` reuse the last foreground arguments.
+ * Both throw if that call had no arguments.
  * If the arguments change, the hook loads the result again only with the option `watch`.
  * For the queries of an MRPC client, use `createQuery`.
  *
  * @category react
  * @example
- * const useAssets = createUsePending(loadAssets);
- * const assets = useAssets();
+ * const useLength = createUsePending(async (text: string) => text.length);
+ * function Count() {
+ *     return useLength("abc");
+ * }
  * @see createQuery
  */
 export function createUsePending<A extends any[], T>(

@@ -1,7 +1,7 @@
 import {async} from "@typesec/the/async";
 import type z from "zod";
 
-import type {ProcedureHandler} from "../interfaces.mjs";
+import type {ProcedureHandler, Schema} from "../interfaces.mjs";
 import type {UseContextFn} from "../procedure.mjs";
 import type {ZodSubscription} from "../subscription.mjs";
 import type {Contract} from "./Contract.mjs";
@@ -15,7 +15,7 @@ import {ProcedureSync} from "./ProcedureSync.mjs";
  *
  * @category rpc
  */
-export class ProcedureFactory<TContext, TIn extends z.ZodType, TOut extends z.ZodType> {
+export class ProcedureFactory<TContext, TIn extends Schema, TOut extends Schema> {
     readonly #contract: Contract<TIn, TOut>;
 
     readonly #use?: UseContextFn<any, TContext>;
@@ -43,13 +43,13 @@ export class ProcedureFactory<TContext, TIn extends z.ZodType, TOut extends z.Zo
      *
      * @category rpc
      */
-    public create<TSubOut extends z.ZodType, TSub extends ZodSubscription<TSubOut>>(
-        this: ProcedureFactory<TContext, TIn, TSub>,
-        handler: ProcedureHandler<TContext, TIn, z.output<TSub>>,
-    ): ProcedureAsyncGenerator<TContext, TIn, TSubOut, TSub>;
     public create(
         handler: ProcedureHandler<TContext, TIn, Promise<z.output<TOut>>>,
     ): ProcedureAsync<TContext, TIn, TOut>;
+    public create<TSubOut extends Schema, TSub extends ZodSubscription<TSubOut>>(
+        this: ProcedureFactory<TContext, TIn, TSub>,
+        handler: ProcedureHandler<TContext, TIn, z.output<TSub>>,
+    ): ProcedureAsyncGenerator<TContext, TIn, TSubOut, TSub>;
     public create(handler: ProcedureHandler<TContext, TIn, z.output<TOut>>): ProcedureSync<TContext, TIn, TOut>;
     public create(this: ProcedureFactory<TContext, TIn, any>, handler: ProcedureHandler<TContext, TIn, any>): any {
         const contract = this.#contract;

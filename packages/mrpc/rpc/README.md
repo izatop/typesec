@@ -35,8 +35,17 @@ for await (const letter of result.letters) {
 
 ## Architecture and concepts
 
+Use `Backend.query` and `Backend.createStatic` for trusted local inputs. Both bypass schema validation.
+A query wraps each input in a tuple. Static functions accept the input directly. For an omitted input,
+pass `[null]` in a query or `null` to the function. Queries replace an undefined result with `null`.
+Static functions return the handler result unchanged.
+
+`Backend.execute` decodes input and encodes output for each operation in turn. If an operation fails,
+previous operations may already have run. The HTTP unit checks the entire query before calling
+`execute`, so input validation must be free of side effects.
+
 A query can return values and streams together. Each subscription handler yields decoded values.
-The backend encodes each item and the client validates it on demand. Use a Zod codec if the
+During transport, the backend encodes each item and the client validates it on demand. Use a Zod codec if the
 wire type differs from the handler type.
 
 ### Transport
@@ -58,31 +67,60 @@ MRPC defines two interfaces and leaves delivery to the application.
 
 ### Keep large domains responsive in the editor
 
-Export the groups together in a module such as `groups.mts`. Every value export becomes
-a key in the domain. Keep unrelated values in other modules.
+Use an object for a small domain. For hundreds of contracts, export a TypeScript `namespace` for each group.
+This lets TypeScript resolve individual members on demand and can shorten the wait for query completions
+after an edit. This optimization targets the editor. It does not change the query format.
+
+Put each group in its own module, such as `users.mts`:
 
 ```ts
 import {contract} from "@mrpc/rpc";
 import z from "zod";
 
-export const text = {
-    count: contract({input: z.string(), output: z.number()}),
-};
-export const math = {
-    double: contract({input: z.number(), output: z.number()}),
-};
+const User = z.object({id: z.string(), name: z.string()});
+
+export namespace users {
+    export const get = contract({input: z.string(), output: User});
+    export const list = contract({output: z.array(User)});
+}
 ```
 
-In `domain.mts`, import the module as a namespace and annotate the domain. This lets
-TypeScript resolve a selected group without inferring the entire tree at each call site.
+In `domain.mts`, add the groups to the domain. Do not annotate the type of the domain:
 
 ```ts
-import {type Domain, domain} from "@mrpc/rpc";
+import {domain} from "@mrpc/rpc";
 
-import * as groups from "./groups.mjs";
+import {users} from "./users.mjs";
 
-export const api: Domain<"Example", typeof groups> = domain("Example", groups);
+export const api = domain("Example", {users});
 ```
+
+One domain can contain namespaces, objects and single contracts. A namespace has these limits:
+
+- Each value that the namespace exports must be a contract or a nested group. Declare the schemas outside the namespace.
+- The name of a contract cannot be a reserved word, such as `delete`. Use another name or an object for this group.
+- The runtime or the bundler must compile TypeScript namespaces. Bun compiles them. Tools that only remove the types do not.
+
+When adding a second group, import its named export and pass both groups to
+`domain("Example", {users, posts})`. Keep the original property names so query paths stay stable.
+Pass the groups directly. A module namespace from `import * as users` can include unrelated exports.
+
+### Preserve schema types in helpers
+
+Use `Schema` from `@mrpc/rpc` to carry the concrete schema through a generic helper.
+This works with both Zod and Zod Mini.
+
+```ts
+import {contract, type Schema} from "@mrpc/rpc";
+import * as z from "zod/mini";
+
+const read = <T extends Schema>(output: T) => contract({output});
+const status = read(z.string());
+```
+
+The input of `status` is `null`. The output is a string. For a helper that calls `z.parse` or
+`z.encode` directly, use a concrete schema or constrain the parameter to `z.core.$ZodType`.
+The lighter `Schema` constraint alone does not provide that interface.
 
 ### Combine a value and a subscription
 
@@ -112,7 +150,8 @@ console.log(await Array.fromAsync(strings.generator)); // ["a", "b"]
 Module: `@mrpc/rpc`
 
 Creates functions that call the procedures with one context in the same process.
-The functions do not validate inputs and results. If the context is a function, it must return a promise.
+The functions skip validation and return handler results unchanged, including `undefined`.
+If the context is a function, it must return a promise.
 
 ```text
 Backend.createStatic(context: TContext): StaticResolvers<TImpl>
@@ -244,7 +283,8 @@ class ClientErrorextends Error
 Module: `@mrpc/rpc`
 
 Sends the query and returns the response.
-If the HTTP status is not 200 or the body is invalid, the response contains the HTTP status and a reason.
+A non-200 status, invalid JSON or a non-object body produces a failure with the HTTP status.
+For a JSON object with HTTP 200, the protocol reads `code`, `data` and `reason` from the body.
 If `fetch` cannot connect to the server, the promise rejects.
 
 ```text
@@ -295,11 +335,11 @@ class ClientLazyQuery< TDomain extends Domain<string, Rec<string, unknown>>, Q e
 Module: `@mrpc/rpc`
 
 A query that selects procedures from a domain and supplies their inputs.
-Each procedure takes a tuple with one input.
+Each procedure takes a tuple with one input. Use `[null]` when the contract omits its input schema.
 The tuple distinguishes a procedure from a nested branch.
 
 ```text
-type ClientQuery<T extends Rec<string, unknown>> = { [K in keyof T & string]?: T[K] extends Contract<any, any> ? [z.output<T[K]["config"]["input"]>] : T[K] extends Rec ? ClientQuery<T[K]> : never; }
+type ClientQuery<T extends Rec<string, unknown>> = { [K in keyof T & string]?: T[K] extends Contract<any, any> ? [T[K]["config"]["input"]["_zod"]["output"]] : T[K] extends Rec ? ClientQuery<T[K]> : never; }
 ```
 
 #### `ClientResult`
@@ -310,7 +350,7 @@ The results of a query, in a tree with the same shape as the query.
 Each contract specifies the output type. If a procedure returns no value, its result is `null`.
 
 ```text
-type ClientResult<T extends Rec<string, unknown>, Q extends Rec<string, unknown>> = { [K in keyof T & keyof Q]: T[K] extends Contract<any, any> ? ProcedureResult<z.output<T[K]["config"]["output"]>> : T[K] extends Rec ? Q[K] extends Rec ? ClientResult<T[K], Q[K]> : never : never; }
+type ClientResult<T extends Rec<string, unknown>, Q extends Rec<string, unknown>> = { [K in keyof T & keyof Q]: T[K] extends Contract<any, any> ? ProcedureResult<T[K]["config"]["output"]["_zod"]["output"]> : T[K] extends Rec ? Q[K] extends Rec ? ClientResult<T[K], Q[K]> : never : never; }
 ```
 
 #### `ClientURLStore.get`
@@ -364,7 +404,7 @@ The call signatures that create procedures with one context type.
 The output schema and the return type of the handler select the signature.
 
 ```text
-type ContextualProcedure<TContext> = { <TIn extends z.ZodType, TOut extends z.ZodType>( contract: Contract<TIn, TOut>, ): ProcedureFactory<TContext, TIn, TOut>; <TIn extends z.ZodType, TOut extends z.ZodType, TSub extends ZodSubscription<TOut>>( contract: Contract<TIn, TSub>, handle: ProcedureHandler<TContext, TIn, z.output<TSub>>, ): ProcedureAsyncGenerator<TContext, TIn, TOut, TSub>; <TIn extends z.ZodType, TOut extends z.ZodType>( contract: Contract<TIn, TOut>, handle: ProcedureHandler<TContext, TIn, Promise<z.output<TOut>>>, ): ProcedureAsync<TContext, TIn, TOut>; <TIn extends z.ZodType, TOut extends z.ZodType>( contract: Contract<TIn, TOut>, handle: ProcedureHandler<TContext, TIn, z.output<TOut>>, ): ProcedureSync<TContext, TIn, TOut>; }
+type ContextualProcedure<TContext> = { <TIn extends Schema, TOut extends Schema>(contract: Contract<TIn, TOut>): ProcedureFactory<TContext, TIn, TOut>; <TIn extends Schema, TOut extends Schema>( contract: Contract<TIn, TOut>, handle: ProcedureHandler<TContext, TIn, Promise<z.output<TOut>>>, ): ProcedureAsync<TContext, TIn, TOut>; <TIn extends Schema, TOut extends Schema, TSub extends ZodSubscription<TOut>>( contract: Contract<TIn, TSub>, handle: ProcedureHandler<TContext, TIn, z.output<TSub>>, ): ProcedureAsyncGenerator<TContext, TIn, TOut, TSub>; <TIn extends Schema, TOut extends Schema>( contract: Contract<TIn, TOut>, handle: ProcedureHandler<TContext, TIn, z.output<TOut>>, ): ProcedureSync<TContext, TIn, TOut>; }
 ```
 
 #### `Contract.config`
@@ -384,7 +424,7 @@ Module: `@mrpc/rpc`
 Creates a contract with a different input schema and the same output schema.
 
 ```text
-Contract.input<TNextInput extends z.ZodType>(input: TNextInput): Contract<TNextInput, TOut>
+Contract.input<TNextInput extends Schema>(input: TNextInput): Contract<TNextInput, TOut>
 ```
 
 #### `Contract.output`
@@ -394,7 +434,7 @@ Module: `@mrpc/rpc`
 Creates a contract with a different output schema and the same input schema.
 
 ```text
-Contract.output<TNextOutput extends z.ZodType>(output: TNextOutput): Contract<TIn, TNextOutput>
+Contract.output<TNextOutput extends Schema>(output: TNextOutput): Contract<TIn, TNextOutput>
 ```
 
 #### `ContractArgs`
@@ -406,7 +446,7 @@ Without an input schema, the contract accepts only `null`.
 Without an output schema, the handler returns no value and the client receives `null`.
 
 ```text
-type ContractArgs<TInput extends z.ZodType, TOutput extends z.ZodType> = { input?: TInput; output?: TOutput; }
+type ContractArgs<TInput extends Schema, TOutput extends Schema> = { input?: TInput; output?: TOutput; }
 ```
 
 #### `ContractDomain`
@@ -416,7 +456,7 @@ Module: `@mrpc/rpc`
 The input and output schemas that a contract stores.
 
 ```text
-type ContractDomain<TIn extends z.ZodType, TOut extends z.ZodType> = { input: TIn; output: TOut; }
+type ContractDomain<TIn extends Schema, TOut extends Schema> = { input: TIn; output: TOut; }
 ```
 
 #### `Contract`
@@ -428,7 +468,7 @@ The backend decodes inputs and encodes results with them. The client does the op
 To create a contract, use `contract`.
 
 ```text
-class Contract<TIn extends z.ZodType, TOut extends z.ZodType>
+class Contract<TIn extends Schema, TOut extends Schema>
 ```
 
 #### `Domain`
@@ -471,7 +511,7 @@ The procedures for a domain.
 Each procedure corresponds to a contract at the same position in the tree.
 
 ```text
-type Implementation<TContext, T extends Rec<string, unknown>> = { [K in KeyOf<T, string>]: T[K] extends Contract<infer TIn, infer TOut> ? ProcedureAbstract<TContext, TIn, TOut, any, any> : T[K] extends Rec<string, any> ? Implementation<TContext, T[K]> : never; }
+type Implementation<TContext, T extends Rec<string, unknown>> = { [K in keyof T & string]: T[K] extends Contract<any, any> ? ProcedureAbstract<TContext, T[K]["config"]["input"], T[K]["config"]["output"], any, any> : T[K] extends Rec<string, any> ? Implementation<TContext, T[K]> : never; }
 ```
 
 #### `PendingQueryFilter`
@@ -481,7 +521,7 @@ Module: `@mrpc/rpc`
 A query with inputs for only the procedures that a `PendingQueryRef` selects.
 
 ```text
-type PendingQueryFilter<T extends Rec<string, unknown>, P extends PendingQueryRef<T>> = { [K in keyof T & keyof P]: T[K] extends Contract<any, any> ? [z.output<T[K]["config"]["input"]>] : T[K] extends Rec ? P[K] extends Rec ? PendingQueryFilter<T[K], P[K]> : never : never; }
+type PendingQueryFilter<T extends Rec<string, unknown>, P extends PendingQueryRef<T>> = { [K in keyof T & keyof P]: T[K] extends Contract<any, any> ? [T[K]["config"]["input"]["_zod"]["output"]] : T[K] extends Rec ? P[K] extends Rec ? PendingQueryFilter<T[K], P[K]> : never : never; }
 ```
 
 #### `PendingQueryRef`
@@ -491,7 +531,7 @@ Module: `@mrpc/rpc`
 A query that selects procedures and can omit their inputs, for example `{strings: {count: []}}`.
 
 ```text
-type PendingQueryRef<T extends Rec<string, unknown>> = { [K in keyof T & string]?: T[K] extends Contract<any, any> ? [z.output<T[K]["config"]["input"]>?] : T[K] extends Rec ? PendingQueryRef<T[K]> : never; }
+type PendingQueryRef<T extends Rec<string, unknown>> = { [K in keyof T & string]?: T[K] extends Contract<any, any> ? [T[K]["config"]["input"]["_zod"]["output"]?] : T[K] extends Rec ? PendingQueryRef<T[K]> : never; }
 ```
 
 #### `PendingQuery`
@@ -513,7 +553,7 @@ The method `encode` applies the input and output schemas for a transport.
 The method `run` calls the handler without them. To create a procedure, use `procedure`.
 
 ```text
-class ProcedureAbstract<TContext, TIn extends z.ZodType, TOut extends z.ZodType, TRet, TRetEncoded>
+class ProcedureAbstract<TContext, TIn extends Schema, TOut extends Schema, TRet, TRetEncoded>
 ```
 
 #### `ProcedureAsync.encode`
@@ -563,7 +603,7 @@ Module: `@mrpc/rpc`
 Stores a subscription procedure whose handler is an async generator.
 
 ```text
-class ProcedureAsyncGenerator< TContext, TIn extends z.ZodType, TOut extends z.ZodType, ZSub extends ZodSubscription<TOut>, > extends ProcedureAbstract<TContext, TIn, ZSub, z.output<ZSub>, z.input<ZSub>>
+class ProcedureAsyncGenerator< TContext, TIn extends Schema, TOut extends Schema, ZSub extends ZodSubscription<TOut>, > extends ProcedureAbstract<TContext, TIn, ZSub, z.output<ZSub>, unknown>
 ```
 
 #### `ProcedureAsync`
@@ -573,7 +613,7 @@ Module: `@mrpc/rpc`
 Stores a procedure whose handler is an async function.
 
 ```text
-class ProcedureAsync<TContext, TIn extends z.ZodType, TOut extends z.ZodType> extends ProcedureAbstract< TContext, TIn, TOut, Promise<z.output<TOut>>, Promise<z.input<TOut>> >
+class ProcedureAsync<TContext, TIn extends Schema, TOut extends Schema> extends ProcedureAbstract< TContext, TIn, TOut, Promise<z.output<TOut>>, unknown >
 ```
 
 #### `ProcedureFactory.create`
@@ -583,8 +623,8 @@ Module: `@mrpc/rpc`
 Creates a procedure from a handler that returns a value, a promise or an async generator.
 
 ```text
-ProcedureFactory.create<TSubOut extends z.ZodType, TSub extends ZodSubscription<TSubOut>>( this: ProcedureFactory<TContext, TIn, TSub>, handler: ProcedureHandler<TContext, TIn, z.output<TSub>>, ): ProcedureAsyncGenerator<TContext, TIn, TSubOut, TSub>
 ProcedureFactory.create( handler: ProcedureHandler<TContext, TIn, Promise<z.output<TOut>>>, ): ProcedureAsync<TContext, TIn, TOut>
+ProcedureFactory.create<TSubOut extends Schema, TSub extends ZodSubscription<TSubOut>>( this: ProcedureFactory<TContext, TIn, TSub>, handler: ProcedureHandler<TContext, TIn, z.output<TSub>>, ): ProcedureAsyncGenerator<TContext, TIn, TSubOut, TSub>
 ProcedureFactory.create(handler: ProcedureHandler<TContext, TIn, z.output<TOut>>): ProcedureSync<TContext, TIn, TOut>
 ```
 
@@ -608,7 +648,7 @@ Creates a procedure for a contract in steps: first the middleware, then the hand
 To get a factory, call `procedure` without a handler.
 
 ```text
-class ProcedureFactory<TContext, TIn extends z.ZodType, TOut extends z.ZodType>
+class ProcedureFactory<TContext, TIn extends Schema, TOut extends Schema>
 ```
 
 #### `ProcedureHandlerArgs`
@@ -628,7 +668,7 @@ Module: `@mrpc/rpc`
 The function that a procedure runs for each query.
 
 ```text
-type ProcedureHandler<TContext, TIn extends z.ZodType, TRet> = ( input: ProcedureHandlerArgs<TContext, TIn>, ) => TRet
+type ProcedureHandler<TContext, TIn extends Schema, TRet> = (input: ProcedureHandlerArgs<TContext, TIn>) => TRet
 ```
 
 #### `ProcedureProducerParams`
@@ -690,7 +730,7 @@ Module: `@mrpc/rpc`
 Stores a procedure whose handler is not an async function.
 
 ```text
-class ProcedureSync<TContext, TIn extends z.ZodType, TOut extends z.ZodType> extends ProcedureAbstract< TContext, TIn, TOut, z.output<TOut>, z.input<TOut> >
+class ProcedureSync<TContext, TIn extends Schema, TOut extends Schema> extends ProcedureAbstract< TContext, TIn, TOut, z.output<TOut>, unknown >
 ```
 
 #### `ProtocolErrorIssue`
@@ -733,6 +773,26 @@ If `reason` is present, the query failed and `Client.query` throws a `ClientErro
 ```text
 type ProtocolResponse = { data: Rec | null; reason?: ProtocolErrorReason; code: number; debug?: unknown; }
 ```
+
+#### `Schema`
+
+Module: `@mrpc/rpc`
+
+A lightweight constraint for Zod and Zod Mini schemas in MRPC contracts.
+Use it to preserve the concrete type of a schema passed to a generic contract helper.
+For direct calls to `z.parse` or `z.encode`, use a concrete schema or `z.core.$ZodType`.
+
+```text
+type Schema = z.core.SomeType
+```
+
+**Example**
+
+```ts
+const read = <T extends Schema>(output: T) => contract({output});
+```
+
+See also: contract
 
 #### `StaticHandler`
 
@@ -781,7 +841,7 @@ Module: `@mrpc/rpc`
 A contract output that encodes and decodes one subscription item at a time.
 
 ```text
-type ZodSubscription<S extends z.ZodType> = z.ZodType< AsyncIterableIterator<z.output<S>>, AsyncIterableIterator<z.input<S>> > & {readonly subscriptionItem: S}
+type ZodSubscription<S extends Schema> = {readonly subscriptionItem: S} & z.ZodType< AsyncIterableIterator<z.output<S>>, AsyncIterableIterator<z.input<S>> >
 ```
 
 #### `backend`
@@ -840,10 +900,13 @@ const backend = contextual<Math>();
 Module: `@mrpc/rpc`
 
 Defines the input and output schemas of a procedure for the client and the backend.
+Accepts Zod and Zod Mini schemas. For an omitted input, pass `[null]` in a query.
+For an omitted output, return no value from the handler. The query result is `null`.
 For a stream of values, use `subscription` as the output schema.
 
 ```text
-function contract<TInput extends z.ZodType = z.ZodNull, TOutput extends z.ZodType = z.ZodVoid>( args: ContractArgs<TInput, TOutput>, ): Contract<TInput, TOutput>
+function contract<TInput extends Schema, TOutput extends Schema>( args: Required<ContractArgs<TInput, TOutput>>, ): Contract<TInput, TOutput>
+function contract<TInput extends Schema = z.ZodNull, TOutput extends Schema = z.ZodVoid>( args: ContractArgs<TInput, TOutput>, ): Contract<TInput, TOutput>
 ```
 
 **Example**
@@ -857,7 +920,10 @@ contract({input: z.string(), output: z.number()});
 Module: `@mrpc/rpc`
 
 Creates a named tree of contracts.
-Use the same domain for the client and the backend.
+Share one domain between the client and backend. Use plain objects for small groups.
+For faster TypeScript completion in large domains, export one namespace per group
+from its own module. Import the groups by name and let TypeScript infer the domain.
+Keep schemas and helpers outside the groups.
 The function throws an error if the process already has a domain with this name
 or if the tree contains a value that is not a contract or a plain object.
 
@@ -868,20 +934,27 @@ function domain<N extends string, T extends Rec<string, unknown>>(name: N, schem
 **Example**
 
 ```ts
-domain("TestDomain", {strings: {count: StringCountContract}});
+export namespace users {
+    export const get = contract({input: z.string(), output: z.string()});
+}
+const api = domain("Directory", {users});
 ```
+
+See also: contract
 
 #### `procedure`
 
 Module: `@mrpc/rpc`
 
 Creates a procedure from a contract and a handler.
-The handler returns a value or a promise.
+The handler returns a value or a promise. Middleware makes ordinary calls asynchronous.
 For a contract with a subscription, the handler is an async generator.
 If you omit the handler, the function returns a `ProcedureFactory`.
 
 To set the context type, call `procedure.use<TContext>()`. To create the context in middleware, call
-`procedure.use(middleware)`. Each next middleware receives the context that the previous one returned.
+`procedure.use(middleware)`. Each step receives the previous result. A type-only call preserves
+earlier steps. A failure skips the remaining steps and the handler.
+For subscriptions, middleware starts when the consumer first reads the stream.
 
 ```text
 const procedure
@@ -900,11 +973,13 @@ See also: ProcedureFactory
 
 Module: `@mrpc/rpc`
 
-Defines a subscription that validates each item as the consumer reads it.
+Defines an output schema that validates stream items during transport.
+Local `Backend.query` and `Backend.createStatic` calls bypass this validation.
+Remote subscriptions need a stream registry and a protocol with `subscribe`.
 Use a bidirectional item codec if the wire and handler types differ.
 
 ```text
-function subscription<S extends z.ZodType>(schema: S): ZodSubscription<S>
+function subscription<S extends Schema>(schema: S): ZodSubscription<S>
 ```
 
 **Example**

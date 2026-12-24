@@ -11,7 +11,7 @@ React hooks that run MRPC queries and suspend the component until the result is 
 
 ## Quick start
 
-Create a hook for the procedures that a component needs. The hook accepts only these procedures.
+Create a hook for the procedures that a component needs. The shape selects the procedures for TypeScript. Supply their inputs when calling the hook.
 
 ```tsx
 import {createQuery} from "@mrpc/react";
@@ -45,8 +45,10 @@ a failed first query.
 
 ### Load the result again
 
-- Call `useCount.lazy()` to send the last query again. The component keeps the previous result until the new one is ready.
-- Call `useCount.update()` to send the last query again and suspend the component.
+- Call `useCount.lazy()` to refresh in the background. A failed background call keeps the previous result.
+- Call `useCount.update()` to refresh in the foreground and suspend the component.
+- Both methods default to the query from the initial load or the latest foreground update.
+  After a background change, pass the desired query explicitly, for example `useCount.lazy({count: ["xyz"]})`.
 - Set `reloadTimeout` in the options of `createQuery` to send the query at an interval while a component uses the hook.
 
 ### Limits
@@ -85,7 +87,7 @@ Module: `@mrpc/react`
 The union of the inputs for the procedures that a query shape selects from a contract tree.
 
 ```text
-type QueryInput<T extends Rec<string, unknown>, P extends PendingQueryRef<T>> = { [K in keyof T & keyof P]: T[K] extends Contract<any, any> ? z.output<T[K]["config"]["input"]> : T[K] extends Rec<string, unknown> ? NonNullable<P[K]> extends PendingQueryRef<T[K]> ? QueryInput<T[K], NonNullable<P[K]>> : never : never; }[keyof T & keyof P]
+type QueryInput<T extends Rec<string, unknown>, P extends PendingQueryRef<T>> = { [K in keyof T & keyof P]: T[K] extends Contract<any, any> ? T[K]["config"]["input"]["_zod"]["output"] : T[K] extends Rec<string, unknown> ? NonNullable<P[K]> extends PendingQueryRef<T[K]> ? QueryInput<T[K], NonNullable<P[K]>> : never : never; }[keyof T & keyof P]
 ```
 
 See also: UseQueryInput
@@ -119,10 +121,11 @@ See also: UseQuery
 Module: `@mrpc/react`
 
 A hook that sends a query and returns the decoded result.
-The hook accepts only the procedures that `createQuery` selected.
+The shape selects procedures at compile time. Pass a one-element tuple per procedure at runtime.
+With no argument, `update` and `lazy` reuse the last foreground query. Background changes do not replace it.
 
 ```text
-type UseQuery<TDomain extends Domain<any, any>, P extends PendingQueryRef<Domain.Infer<TDomain>>> = { <Q extends PendingQueryFilter<Domain.Infer<TDomain>, P>>(query: Q): ClientResult<Domain.Infer<TDomain>, Q>; /** Sends the last or the specified query again and suspends the components that use the hook. */ update<Q extends PendingQueryFilter<Domain.Infer<TDomain>, P>>(query?: Q): void; /** Sends the last or the specified query again and keeps the previous result until the new one is ready. */ lazy<Q extends PendingQueryFilter<Domain.Infer<TDomain>, P>>(query?: Q): void; }
+type UseQuery<TDomain extends Domain<any, any>, P extends PendingQueryRef<Domain.Infer<TDomain>>> = { <Q extends PendingQueryFilter<Domain.Infer<TDomain>, P>>(query: Q): ClientResult<Domain.Infer<TDomain>, Q>; /** Sends the last foreground query or the specified query and suspends the components that use the hook. */ update<Q extends PendingQueryFilter<Domain.Infer<TDomain>, P>>(query?: Q): void; /** Sends the last foreground query or the specified query and keeps the previous result until the new one is ready. */ lazy<Q extends PendingQueryFilter<Domain.Infer<TDomain>, P>>(query?: Q): void; }
 ```
 
 See also: createQuery
@@ -135,7 +138,7 @@ Creates a hook for the selected procedures of an MRPC client.
 The hook suspends the component until the first result is ready. If this query fails, the hook throws the error.
 If the query changes, the hook returns the previous result until the new one is ready.
 If a background query fails, the hook keeps the last result and does not report the error.
-All components that use the hook share one result, also if their queries differ.
+All components that use the hook share one result, even when their queries differ.
 Create a separate hook for each independent query.
 
 ```text
@@ -146,7 +149,10 @@ function createQuery<TDomain extends Domain<any, any>, P extends PendingQueryRef
 
 ```ts
 const useCount = createQuery(api, {strings: {count: []}});
-const {strings} = useCount({strings: {count: ["abc"]}}); // strings.count is 3
+function Count() {
+    const {strings} = useCount({strings: {count: ["abc"]}});
+    return strings.count;
+}
 ```
 
 See also: createUsePending
@@ -156,7 +162,9 @@ See also: createUsePending
 Module: `@mrpc/react`
 
 Creates a hook that suspends a component until an asynchronous function returns its result.
-All components that use the hook share one result, also if their arguments differ.
+All components that use the hook share one result, even when their arguments differ.
+Without arguments, `update` and `lazy` reuse the last foreground arguments.
+Both throw if that call had no arguments.
 If the arguments change, the hook loads the result again only with the option `watch`.
 For the queries of an MRPC client, use `createQuery`.
 
@@ -167,8 +175,10 @@ function createUsePending<A extends any[], T>( initializer: Fn<A, Promise<T>>, o
 **Example**
 
 ```ts
-const useAssets = createUsePending(loadAssets);
-const assets = useAssets();
+const useLength = createUsePending(async (text: string) => text.length);
+function Count() {
+    return useLength("abc");
+}
 ```
 
 See also: createQuery

@@ -35,7 +35,9 @@ Identify the changed behavior, its owner and a check that would detect a regress
 - Use [runtime](../typesec-runtime/SKILL.md) for task ownership and `@typesec/tracer` for tagged diagnostics.
   Internal resource registries in `@typesec/resource` are unavailable to consumers.
 - Use [MRPC](../typesec-mrpc/SKILL.md) for remote contracts (`@mrpc/rpc`), React hooks (`@mrpc/react`)
-  and HTTP endpoints (`@mrpc/unit`). Check the pinned exports and migration notes
+  and HTTP endpoints (`@mrpc/unit`). For large contract trees, follow the
+  [namespace guidance](../typesec-mrpc/SKILL.md#organize-the-domain-first).
+- Check the pinned exports and migration notes
   before using the evolving `@typesec/unit` and `@unit/web` APIs for application or web units.
 
 Review only the affected areas and update their public documentation.

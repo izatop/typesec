@@ -1,6 +1,6 @@
 ## Quick start
 
-Create a hook for the procedures that a component needs. The hook accepts only these procedures.
+Create a hook for the procedures that a component needs. The shape selects the procedures for TypeScript. Supply their inputs when calling the hook.
 
 ```tsx
 import {createQuery} from "@mrpc/react";
@@ -34,8 +34,10 @@ a failed first query.
 
 ### Load the result again
 
-- Call `useCount.lazy()` to send the last query again. The component keeps the previous result until the new one is ready.
-- Call `useCount.update()` to send the last query again and suspend the component.
+- Call `useCount.lazy()` to refresh in the background. A failed background call keeps the previous result.
+- Call `useCount.update()` to refresh in the foreground and suspend the component.
+- Both methods default to the query from the initial load or the latest foreground update.
+  After a background change, pass the desired query explicitly, for example `useCount.lazy({count: ["xyz"]})`.
 - Set `reloadTimeout` in the options of `createQuery` to send the query at an interval while a component uses the hook.
 
 ### Limits

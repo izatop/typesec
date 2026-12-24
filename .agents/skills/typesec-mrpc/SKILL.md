@@ -1,55 +1,101 @@
 ---
 name: typesec-mrpc
-description: Use when designing or testing MRPC contracts, backend procedures, clients, React hooks, HTTP routes or subscriptions in a TypeSec project.
+description: Design, migrate or test MRPC domains, contracts, middleware, clients, React hooks, HTTP routes and subscriptions. Use TypeScript namespaces for large contract groups to improve editor completion.
 ---
 
 # Build a typed RPC operation
 
-Read the [architecture rules](../../rules/architecture.md). Check `api show contract` and
-`api show procedure` against the pinned framework. Keep the domain independent of the transport.
+Read the [architecture rules](../../rules/architecture.md). Search the pinned API with
+`bun run typesec:api search --package @mrpc/rpc` in a consuming project. Use `bun typesec api`
+in TypeSec. Check the package and public import when `api show Schema` returns several matches.
 
-## Select the package
+## Organize the domain first
 
-The `packages/mrpc/` directory contains three workspace packages. Declare only the dependencies
-used by each component. Use full names in `api search --package` and `api docs --package`.
+Give each group its own module and a named export. Use a plain object for a small domain.
+For hundreds of contracts, use **one exported TypeScript namespace per group**. This can reduce
+the time between editing a query and receiving TypeScript completions. Measure editor latency
+separately from request execution time.
 
-| Package       | Responsibility                                                                        |
-| ------------- | ------------------------------------------------------------------------------------- |
-| `@mrpc/rpc`   | Shared contracts and domains, server procedures, clients, protocols and subscriptions |
-| `@mrpc/react` | React queries with `createQuery` and asynchronous hooks with `createUsePending`       |
-| `@mrpc/unit`  | HTTP routes for a backend with `RPCUnit.serve` and `ClientFetchProtocol`              |
-
-## Define and exercise the operation
-
-1. Share a contract for each procedure. Validate inputs and outputs with Zod. Use `subscription` for streamed values.
-2. Group contracts in a domain. Bind handlers with `procedure` on the backend. Keep server resources out of the domain.
-3. Construct the client from the same domain and a protocol. Pass one argument tuple per selected operation.
+In `users.mts`, declare schemas outside the namespace. Export only contracts and nested groups inside it.
 
 ```ts
-import {backend, contract, domain, procedure} from "@mrpc/rpc";
+import {contract} from "@mrpc/rpc";
 import z from "zod";
 
-const count = contract({input: z.string(), output: z.number()});
-const text = domain("Text", {count});
-const server = backend(text, {
-    count: procedure(count, ({input}) => input.length),
-});
+const User = z.object({id: z.string()});
 
-const result = await server.query(undefined, {count: ["hello"]});
+export namespace users {
+    export const get = contract({input: z.string(), output: User});
+    export const list = contract({output: z.array(User)});
+}
 ```
 
-Verify `result.count === 5` and test validation failures. Check the [subscription example](../../../packages/mrpc/rpc/doc/quick-start.md)
-for streams. Exercise client behavior with an isolated test protocol. Test fetch serialization and transport
-errors separately. Keep framework test fixtures private. Use integration tests for real HTTP.
+In `domain.mts`, use named imports and let TypeScript infer the complete domain.
 
-## Connect the application
+```ts
+import {domain} from "@mrpc/rpc";
 
-- For a React client of the flat domain above, create `const useCount = createQuery(api, {count: []})`
-  outside the component. Inside it, call `useCount({count: ["hello"]})`. Each hook shares one result.
-  Create separate hooks for independent queries. Test initial suspension, refresh and errors.
-- In the HTTP unit, export `rpc.serve(server, () => undefined)` from the route's `@post.mts` for this
-  context-free example. For contextual procedures build the context from the request.
-  Keep input validation free of side effects because the unit validates before execution and procedures
-  validate again. Check the decoded error even when HTTP status is 200.
-- `RPCUnit.serve` does not support subscriptions. Verify transport support before exposing a stream.
-  Check `api show RPCUnit.serve` and `api show createQuery` against the installed revision.
+import {users} from "./users.mjs";
+
+export const api = domain("Directory", {users});
+```
+
+Register a domain name once. Share this module with the server and the client. Pass groups directly,
+for example `domain("Directory", {users, posts})`. Preserve existing query paths when regrouping.
+Avoid spreading a namespace or passing an entire module as a group. Use an object for reserved names
+such as `delete` or when the toolchain only strips types. See the [domain guide](../../../packages/mrpc/rpc/doc/advanced-usage.md#keep-large-domains-responsive-in-the-editor).
+
+## Implement the shared contract
+
+- Use `@mrpc/rpc` and Zod or Zod Mini. Preserve concrete schema inference in helpers with
+  `T extends Schema` from `@mrpc/rpc`. Direct calls to `z.parse` or `z.encode` require a concrete
+  schema or a stronger constraint such as `T extends z.core.$ZodType`. Keep conversion in codecs.
+- Match the domain tree in the backend. Use `procedure.use<Context>()` for the context type.
+  Chained middleware runs in order. Each step receives the previous result. Failure skips the remaining
+  steps and handler. A type-only `use<T>()` keeps existing middleware.
+- Pass a one-element tuple per selected procedure. Use `[null]` for omitted input. An omitted output
+  means the handler returns no value and the query result is `null`. Keep query literals narrow.
+
+In `server.mts`, verify a trusted in-process query and a separate wire operation.
+
+```ts
+import {backend, procedure} from "@mrpc/rpc";
+
+import {api} from "./domain.mjs";
+import {users} from "./users.mjs";
+
+const server = backend(api, {
+    users: {
+        get: procedure(users.get, ({input}) => ({id: input})),
+        list: procedure(users.list, () => []),
+    },
+});
+
+const local = await server.query(undefined, {users: {get: ["42"], list: [null]}});
+const wire = await server.execute(undefined, {users: {get: ["42"]}});
+```
+
+Check `local.users.get.id === "42"` and an empty list. Both `Backend.query` and `Backend.createStatic` bypass schema
+validation. Use `execute` to verify decoding, output encoding and rejection of invalid wire values.
+Earlier operations can already have run when a later input fails.
+
+## Select the adapter
+
+- **HTTP** — pair `client(api, new ClientFetchProtocol("/rpc"))` with [RPCUnit.serve](../../../packages/mrpc/unit/doc/quick-start.md)
+  from `@mrpc/unit`. The route creates context before reading JSON and checks the whole query before
+  executing procedures. Keep input checks free of side effects because execution validates them again.
+  Inspect `ClientError.code` and `issues` even on HTTP 200.
+- **React** — use [createQuery](../../../packages/mrpc/react/doc/quick-start.md) from `@mrpc/react` outside
+  the component. Select the shape with `{users: {get: []}}`, then call the hook with `{users: {get: ["42"]}}`.
+  Each hook shares one result. Use separate hooks for independent queries. Test initial suspension,
+  foreground refresh with `update` and background refresh with `lazy`. A failed background query keeps the last result.
+  After a background change pass the current query explicitly. With no arguments, both methods reuse
+  the initial query or the latest foreground update.
+- **Subscriptions** — use `subscription(itemSchema)` and an async generator. The built-in HTTP pair does
+  not support streams. For a custom [transport](../../../packages/mrpc/rpc/doc/architecture.md#transport),
+  register the encoded stream with `execute` and implement `IClientProtocol.subscribe`. Verify first read,
+  invalid items and early cancellation.
+
+Test client encoding and decoding through an isolated protocol. In TypeSec use `ClientTestProtocol`.
+In a consuming project implement the public `IClientProtocol` interface. Mock fetch separately for HTTP
+serialization. Put real HTTP servers in [integration tests](../../rules/testing.md).

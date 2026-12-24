@@ -137,7 +137,8 @@ export class Backend<
 
     /**
      * Creates functions that call the procedures with one context in the same process.
-     * The functions do not validate inputs and results. If the context is a function, it must return a promise.
+     * The functions skip validation and return handler results unchanged, including `undefined`.
+     * If the context is a function, it must return a promise.
      *
      * @category rpc
      * @example

@@ -1,5 +1,4 @@
 import type {Rec} from "@typesec/the/type";
-import z from "zod";
 
 import type {Domain} from "../../interfaces.mjs";
 import type {Contract} from "../Contract.mjs";
@@ -20,7 +19,7 @@ export type PendingQuery<TDomain extends Domain<any, any>, Q extends PendingQuer
  */
 export type PendingQueryRef<T extends Rec<string, unknown>> = {
     [K in keyof T & string]?: T[K] extends Contract<any, any>
-        ? [z.output<T[K]["config"]["input"]>?]
+        ? [T[K]["config"]["input"]["_zod"]["output"]?]
         : T[K] extends Rec
           ? PendingQueryRef<T[K]>
           : never;
@@ -33,7 +32,7 @@ export type PendingQueryRef<T extends Rec<string, unknown>> = {
  */
 export type PendingQueryFilter<T extends Rec<string, unknown>, P extends PendingQueryRef<T>> = {
     [K in keyof T & keyof P]: T[K] extends Contract<any, any>
-        ? [z.output<T[K]["config"]["input"]>]
+        ? [T[K]["config"]["input"]["_zod"]["output"]]
         : T[K] extends Rec
           ? P[K] extends Rec
               ? PendingQueryFilter<T[K], P[K]>
@@ -43,14 +42,14 @@ export type PendingQueryFilter<T extends Rec<string, unknown>, P extends Pending
 
 /**
  * A query that selects procedures from a domain and supplies their inputs.
- * Each procedure takes a tuple with one input.
+ * Each procedure takes a tuple with one input. Use `[null]` when the contract omits its input schema.
  * The tuple distinguishes a procedure from a nested branch.
  *
  * @category rpc
  */
 export type ClientQuery<T extends Rec<string, unknown>> = {
     [K in keyof T & string]?: T[K] extends Contract<any, any>
-        ? [z.output<T[K]["config"]["input"]>]
+        ? [T[K]["config"]["input"]["_zod"]["output"]]
         : T[K] extends Rec
           ? ClientQuery<T[K]>
           : never;
@@ -72,7 +71,7 @@ export type ProcedureResult<T> = undefined extends T ? Exclude<T, undefined | vo
  */
 export type ClientResult<T extends Rec<string, unknown>, Q extends Rec<string, unknown>> = {
     [K in keyof T & keyof Q]: T[K] extends Contract<any, any>
-        ? ProcedureResult<z.output<T[K]["config"]["output"]>>
+        ? ProcedureResult<T[K]["config"]["output"]["_zod"]["output"]>
         : T[K] extends Rec
           ? Q[K] extends Rec
               ? ClientResult<T[K], Q[K]>

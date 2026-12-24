@@ -34,7 +34,7 @@ Do not follow unrelated links or preload the entire directory.
 | Write or review code, imports or formatter settings                   | [Code style](rules/code-style.md)     | [Code style](skills/typesec-code-style/SKILL.md)       |
 | Design boundaries or shared types                                     | [Architecture](rules/architecture.md) | [Architecture](skills/typesec-architecture/SKILL.md)   |
 | Validate input or compose typed steps                                 | [Architecture](rules/architecture.md) | [Pipelines](skills/typesec-pipe/SKILL.md)              |
-| Define remote contracts or implement procedures                       | [Architecture](rules/architecture.md) | [MRPC](skills/typesec-mrpc/SKILL.md)                   |
+| Design MRPC domains, group contracts or implement procedures          | [Architecture](rules/architecture.md) | [MRPC](skills/typesec-mrpc/SKILL.md)                   |
 | Start tasks, cancel work or release resources                         | [Runtime](rules/runtime.md)           | [Runtime](skills/typesec-runtime/SKILL.md)             |
 | Configure modes, HMR or source maps                                   | [Environment](rules/environment.md)   | —                                                      |
 | Write, classify or run unit and integration tests                     | [Testing](rules/testing.md)           | [Testing](skills/typesec-testing/SKILL.md)             |

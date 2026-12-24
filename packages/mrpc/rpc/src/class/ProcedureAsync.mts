@@ -1,5 +1,7 @@
-import z from "zod";
+import type z from "zod";
 
+import type {Schema} from "../interfaces.mjs";
+import {decode, encode} from "../schema.mjs";
 import {ProcedureAbstract} from "./ProcedureAbstract.mjs";
 
 /**
@@ -7,12 +9,12 @@ import {ProcedureAbstract} from "./ProcedureAbstract.mjs";
  *
  * @category rpc
  */
-export class ProcedureAsync<TContext, TIn extends z.ZodType, TOut extends z.ZodType> extends ProcedureAbstract<
+export class ProcedureAsync<TContext, TIn extends Schema, TOut extends Schema> extends ProcedureAbstract<
     TContext,
     TIn,
     TOut,
     Promise<z.output<TOut>>,
-    Promise<z.input<TOut>>
+    unknown
 > {
     /**
      * Decodes the input, waits for the handler and encodes the result.
@@ -26,10 +28,10 @@ export class ProcedureAsync<TContext, TIn extends z.ZodType, TOut extends z.ZodT
 
         const result = await this.handler({
             context,
-            input: input.parse(raw),
+            input: decode(input, raw),
         });
 
-        return output.encode(result);
+        return encode(output, result);
     }
 
     /**

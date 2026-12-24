@@ -21,7 +21,8 @@ export class ClientFetchProtocol implements IClientProtocol {
 
     /**
      * Sends the query and returns the response.
-     * If the HTTP status is not 200 or the body is invalid, the response contains the HTTP status and a reason.
+     * A non-200 status, invalid JSON or a non-object body produces a failure with the HTTP status.
+     * For a JSON object with HTTP 200, the protocol reads `code`, `data` and `reason` from the body.
      * If `fetch` cannot connect to the server, the promise rejects.
      *
      * @category rpc

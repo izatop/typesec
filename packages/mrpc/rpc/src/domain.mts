@@ -10,12 +10,20 @@ const registry = new Map();
 
 /**
  * Creates a named tree of contracts.
- * Use the same domain for the client and the backend.
+ * Share one domain between the client and backend. Use plain objects for small groups.
+ * For faster TypeScript completion in large domains, export one namespace per group
+ * from its own module. Import the groups by name and let TypeScript infer the domain.
+ * Keep schemas and helpers outside the groups.
  * The function throws an error if the process already has a domain with this name
  * or if the tree contains a value that is not a contract or a plain object.
  *
  * @category rpc
- * @example domain("TestDomain", {strings: {count: StringCountContract}})
+ * @example
+ * export namespace users {
+ *     export const get = contract({input: z.string(), output: z.string()});
+ * }
+ * const api = domain("Directory", {users});
+ * @see contract
  */
 export function domain<N extends string, T extends Rec<string, unknown>>(name: N, schema: T): Domain<N, T> {
     assert(!registry.has(name), `Domain ${name} is already exists`);

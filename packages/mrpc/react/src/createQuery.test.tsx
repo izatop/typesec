@@ -9,14 +9,12 @@ import z from "zod";
 
 import {createQuery, type UseQueryInput} from "./createQuery.mjs";
 
-const contracts = {
-    text: {
-        count: contract({input: z.string(), output: z.number()}),
-        upper: contract({input: z.string(), output: z.string()}),
-    },
-};
+namespace text {
+    export const count = contract({input: z.string(), output: z.number()});
+    export const upper = contract({input: z.string(), output: z.string()});
+}
 
-const TextDomain = domain("ReactQueryTest", contracts);
+const TextDomain = domain("ReactQueryTest", {text});
 
 const count = async ({query}: ProtocolRequest): Promise<ProtocolResponse> => {
     const {text} = query as {text: {count: [string]}};
@@ -154,8 +152,8 @@ describe("createQuery", () => {
     });
 
     it("keeps the selected key and input type for a string-indexed group", () => {
-        const text: Record<string, typeof contracts.text.count> = {count: contracts.text.count};
-        const indexed = domain("IndexedText", {text});
+        const group: Record<string, typeof text.count> = {count: text.count};
+        const indexed = domain("IndexedText", {text: group});
         const useCount = createQuery(client(indexed, {query: count}), {text: {count: []}});
         type Input = {text: {count: [string]}};
 

@@ -1,14 +1,15 @@
 import {describe, expect, mock, test} from "bun:test";
 
+import {isXEqualToY, isXExtendsOfY} from "@typesec/the/test";
 import z from "zod";
 
-import {contract, subscription} from "./index.mjs";
+import {contract, type Implementation, type ProcedureAsync, subscription} from "./index.mjs";
 import {procedure} from "./procedure.mjs";
-import {AsyncGeneratorContract, StringCountContract} from "./test/contracts.mjs";
+import {strings} from "./test/contracts.mjs";
 
 describe("Procedure", () => {
     test("encodes the string length returned by a synchronous handler", async () => {
-        const charsCount = procedure(StringCountContract, ({input}) => input.length);
+        const charsCount = procedure(strings.count, ({input}) => input.length);
 
         const input = "Hello, World!";
         const count = charsCount.encode(undefined, input);
@@ -23,8 +24,8 @@ describe("Procedure", () => {
         });
         const prepared = procedure.use<string>().use<string>(middleware);
         const handler = mock(async () => 0);
-        const direct = prepared(StringCountContract, handler);
-        const built = prepared(StringCountContract).create(handler);
+        const direct = prepared(strings.count, handler);
+        const built = prepared(strings.count).create(handler);
 
         await expect(direct.run("first", "abc")).rejects.toBe(failure);
         await expect(built.encode("second", "abc")).rejects.toBe(failure);
@@ -39,8 +40,8 @@ describe("Procedure", () => {
         const handler = async ({context}: {context: number}) => context;
         const chained = procedure.use<string>().use(parse).use(double);
 
-        const direct = chained(StringCountContract, handler);
-        const built = chained(StringCountContract)
+        const direct = chained(strings.count, handler);
+        const built = chained(strings.count)
             .use((context) => context + 1)
             .create(handler);
 
@@ -56,8 +57,8 @@ describe("Procedure", () => {
             throw failure;
         };
 
-        const direct = procedure.use<string>().use(failing).use(next)(StringCountContract, handler);
-        const built = procedure.use<string>()(StringCountContract).use(failing).use(next).create(handler);
+        const direct = procedure.use<string>().use(failing).use(next)(strings.count, handler);
+        const built = procedure.use<string>()(strings.count).use(failing).use(next).create(handler);
 
         await expect(direct.encode("first", "abc")).rejects.toBe(failure);
         await expect(built.encode("first", "abc")).rejects.toBe(failure);
@@ -82,8 +83,33 @@ describe("Procedure", () => {
         expect(await count.run(undefined, "abc")).toBe(3);
     });
 
+    test("selects the async signature for a handler that returns a promise", () => {
+        const direct = procedure(strings.count, async ({input}) => input.length);
+        const built = procedure(strings.count).create(async ({input}) => input.length);
+        type Input = typeof strings.count.config.input;
+        type Expected = ProcedureAsync<unknown, Input, typeof strings.count.config.output>;
+
+        expect(isXEqualToY<typeof direct, Expected>(true)).toBeTrue();
+        expect(isXEqualToY<typeof built, Expected>(true)).toBeTrue();
+    });
+
+    test("accepts only a procedure with the same contract and context in an implementation", () => {
+        const text = contract({input: z.string(), output: z.string()});
+        const {use} = procedure;
+        const valid = use<string>()(strings.count, ({input}) => input.length);
+        const otherContract = use<string>()(text, ({input}) => input);
+        const otherContext = use<{region: string}>()(strings.count, ({input}) => input.length);
+        type Expected = Implementation<string, {count: typeof strings.count}>;
+        type PlainObject = {contract: typeof strings.count; run: (context: string, input: string) => number};
+
+        expect(isXExtendsOfY<{count: typeof valid}, Expected>(true)).toBeTrue();
+        expect(isXExtendsOfY<{count: typeof otherContract}, Expected>(false)).toBeFalse();
+        expect(isXExtendsOfY<{count: typeof otherContext}, Expected>(false)).toBeFalse();
+        expect(isXExtendsOfY<{count: PlainObject}, Expected>(false)).toBeFalse();
+    });
+
     test("limits local and encoded streams and rejects invalid input during encoding", async () => {
-        const stream = procedure(AsyncGeneratorContract, async function* ({input}) {
+        const stream = procedure(strings.generator, async function* ({input}) {
             yield* input.chars.slice(0, input.max);
         });
         const input = {chars: ["a", "b"], max: 1};

@@ -14,7 +14,9 @@ TypeSec is a set of **TypeScript-first packages** for describing **data contract
     - A host for each environment (`production`, `development`, `stage`, `test`) handles process signals and shutdown.
     - `Hostess` on `globalThis` counts the generations of a hot reload and releases the hosts of replaced generations.
     - Contracts and limits: README, "Runtime".
-- **RPC** (`@mrpc/rpc`): contracts are independent of the transport.
+- **RPC** (`@mrpc/rpc`): contracts are independent of the transport. For large domains, use
+  [one TypeScript namespace per group](packages/mrpc/rpc/doc/advanced-usage.md#keep-large-domains-responsive-in-the-editor)
+  to reduce query completion time in the editor. Import each group by name and infer the domain type.
 
 - **Numbers policy** (`packages/the/src/numbers.mts`):
     - `numbers.is(value)`: JS number (excludes `NaN`, allows `±Infinity`). Low-level utility.

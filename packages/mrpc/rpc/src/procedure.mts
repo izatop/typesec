@@ -8,7 +8,7 @@ import {ProcedureAsync} from "./class/ProcedureAsync.mjs";
 import {ProcedureFactory} from "./class/ProcedureFactory.mjs";
 import type {ProcedureSync} from "./class/ProcedureSync.mjs";
 import type {ProcedureAsyncGenerator, ZodSubscription} from "./index.mjs";
-import type {ProcedureHandler} from "./interfaces.mjs";
+import type {ProcedureHandler, Schema} from "./interfaces.mjs";
 
 /**
  * A middleware function that creates the context of a handler from the context of the backend.
@@ -24,35 +24,33 @@ export type UseContextFn<TContext, TNextContext> = (context: TContext) => Promis
  * @category rpc
  */
 export type ContextualProcedure<TContext> = {
-    <TIn extends z.ZodType, TOut extends z.ZodType>(
-        contract: Contract<TIn, TOut>,
-    ): ProcedureFactory<TContext, TIn, TOut>;
-    <TIn extends z.ZodType, TOut extends z.ZodType, TSub extends ZodSubscription<TOut>>(
-        contract: Contract<TIn, TSub>,
-        handle: ProcedureHandler<TContext, TIn, z.output<TSub>>,
-    ): ProcedureAsyncGenerator<TContext, TIn, TOut, TSub>;
-    <TIn extends z.ZodType, TOut extends z.ZodType>(
+    <TIn extends Schema, TOut extends Schema>(contract: Contract<TIn, TOut>): ProcedureFactory<TContext, TIn, TOut>;
+    <TIn extends Schema, TOut extends Schema>(
         contract: Contract<TIn, TOut>,
         handle: ProcedureHandler<TContext, TIn, Promise<z.output<TOut>>>,
     ): ProcedureAsync<TContext, TIn, TOut>;
-    <TIn extends z.ZodType, TOut extends z.ZodType>(
+    <TIn extends Schema, TOut extends Schema, TSub extends ZodSubscription<TOut>>(
+        contract: Contract<TIn, TSub>,
+        handle: ProcedureHandler<TContext, TIn, z.output<TSub>>,
+    ): ProcedureAsyncGenerator<TContext, TIn, TOut, TSub>;
+    <TIn extends Schema, TOut extends Schema>(
         contract: Contract<TIn, TOut>,
         handle: ProcedureHandler<TContext, TIn, z.output<TOut>>,
     ): ProcedureSync<TContext, TIn, TOut>;
 };
 
-function producer<TContext, TIn extends z.ZodType, TOut extends z.ZodType>(
+function producer<TContext, TIn extends Schema, TOut extends Schema>(
     contract: Contract<TIn, TOut>,
 ): ProcedureFactory<TContext, TIn, TOut>;
-function producer<TContext, TIn extends z.ZodType, TOut extends z.ZodType, TSub extends ZodSubscription<TOut>>(
-    contract: Contract<TIn, TSub>,
-    handle: ProcedureHandler<TContext, TIn, z.output<TSub>>,
-): ProcedureAsyncGenerator<TContext, TIn, TOut, TSub>;
-function producer<TContext, TIn extends z.ZodType, TOut extends z.ZodType>(
+function producer<TContext, TIn extends Schema, TOut extends Schema>(
     contract: Contract<TIn, TOut>,
     handle: ProcedureHandler<TContext, TIn, Promise<z.output<TOut>>>,
 ): ProcedureAsync<TContext, TIn, TOut>;
-function producer<TContext, TIn extends z.ZodType, TOut extends z.ZodType>(
+function producer<TContext, TIn extends Schema, TOut extends Schema, TSub extends ZodSubscription<TOut>>(
+    contract: Contract<TIn, TSub>,
+    handle: ProcedureHandler<TContext, TIn, z.output<TSub>>,
+): ProcedureAsyncGenerator<TContext, TIn, TOut, TSub>;
+function producer<TContext, TIn extends Schema, TOut extends Schema>(
     contract: Contract<TIn, TOut>,
     handle: ProcedureHandler<TContext, TIn, z.output<TOut>>,
 ): ProcedureSync<TContext, TIn, TOut>;
@@ -124,12 +122,14 @@ const procedure = Object.assign(producer, params);
 
 /**
  * Creates a procedure from a contract and a handler.
- * The handler returns a value or a promise.
+ * The handler returns a value or a promise. Middleware makes ordinary calls asynchronous.
  * For a contract with a subscription, the handler is an async generator.
  * If you omit the handler, the function returns a `ProcedureFactory`.
  *
  * To set the context type, call `procedure.use<TContext>()`. To create the context in middleware, call
- * `procedure.use(middleware)`. Each next middleware receives the context that the previous one returned.
+ * `procedure.use(middleware)`. Each step receives the previous result. A type-only call preserves
+ * earlier steps. A failure skips the remaining steps and the handler.
+ * For subscriptions, middleware starts when the consumer first reads the stream.
  *
  * @category rpc
  * @example

@@ -17,6 +17,9 @@ Trace a representative request from input to result and cleanup before introduci
 4. Expose the smallest usable API through the package exports. Export types needed to describe public signatures.
    Preserve published names as deprecated aliases when renaming them.
 
+For large MRPC domains, follow the [namespace layout](../typesec-mrpc/SKILL.md#organize-the-domain-first)
+before adding contracts. Check that the client and backend retain the same paths.
+
 For example, a text service can share a string-to-number [contract](../typesec-mrpc/SKILL.md).
 The server calls a pure length function. The client imports the domain and selects a transport.
 Only the application owns the server lifetime. Importing the domain must not start the server.

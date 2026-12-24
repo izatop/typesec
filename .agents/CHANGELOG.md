@@ -15,6 +15,18 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-24 — MRPC schema types
+
+The schema types in `@mrpc/rpc` now extend the new type `Schema` instead of `z.ZodType`. This makes the editor faster in
+a project with a large domain. `contract` now also accepts the schemas of `zod/mini`. Procedures and subscriptions now call
+`z.parse(schema, value)` and `z.encode(schema, value)` instead of the methods of the schema.
+
+- Migrate: use `T extends Schema` from `@mrpc/rpc` for helpers that pass schemas to contracts.
+  For direct calls to `z.parse` or `z.encode`, retain the concrete schema or constrain `T` to `z.core.$ZodType`.
+  Move method overrides into codecs or refinements. In large domains export one namespace per group
+  from its own module. Import the groups by name and let TypeScript infer the domain. See the [MRPC guide](../packages/mrpc/rpc/doc/advanced-usage.md#keep-large-domains-responsive-in-the-editor).
+- Check: `bun run check` and the tests of the procedures pass.
+
 ## 2026-12-24 — Shared development standard
 
 TypeSec rules take precedence over conflicting project conventions. Sync now links both root instruction

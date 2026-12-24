@@ -13,6 +13,10 @@
 
 - Validate at the boundary with Zod. For a multi-step flow use `@typesec/pipe`: `pipeline`, `schema`,
   `refine`, `match`, `transitions`.
+- Give each MRPC group its own module and named export. Use plain objects for small domains.
+  For hundreds of contracts, use [exported namespaces](../skills/typesec-mrpc/SKILL.md#organize-the-domain-first)
+  to speed up TypeScript completion. Compose named groups with `domain("App", {users, posts})`
+  and let TypeScript infer the domain. Keep schemas and helpers outside the groups.
 - Typed RPC goes through `@mrpc/rpc`: one `contract` per procedure, a `domain` of contracts, a
   `backend` on the server and a `client` on the caller. Use `@mrpc/react` for React hooks and `@mrpc/unit`
   for HTTP routes. Keep both adapters out of shared contracts.

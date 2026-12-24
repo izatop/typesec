@@ -1,6 +1,4 @@
-import type z from "zod";
-
-import type {ContractDomain} from "../interfaces.mjs";
+import type {ContractDomain, Schema} from "../interfaces.mjs";
 
 /**
  * Stores the input and output schemas of a procedure.
@@ -9,7 +7,7 @@ import type {ContractDomain} from "../interfaces.mjs";
  *
  * @category rpc
  */
-export class Contract<TIn extends z.ZodType, TOut extends z.ZodType> {
+export class Contract<TIn extends Schema, TOut extends Schema> {
     #input: TIn;
     #output: TOut;
 
@@ -32,7 +30,7 @@ export class Contract<TIn extends z.ZodType, TOut extends z.ZodType> {
      *
      * @category rpc
      */
-    public input<TNextInput extends z.ZodType>(input: TNextInput): Contract<TNextInput, TOut> {
+    public input<TNextInput extends Schema>(input: TNextInput): Contract<TNextInput, TOut> {
         return new Contract(input, this.#output);
     }
 
@@ -41,7 +39,7 @@ export class Contract<TIn extends z.ZodType, TOut extends z.ZodType> {
      *
      * @category rpc
      */
-    public output<TNextOutput extends z.ZodType>(output: TNextOutput): Contract<TIn, TNextOutput> {
+    public output<TNextOutput extends Schema>(output: TNextOutput): Contract<TIn, TNextOutput> {
         return new Contract(this.#input, output);
     }
 }

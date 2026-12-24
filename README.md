@@ -85,8 +85,12 @@ and run `bun install` in your projects afterwards.
 
 ## Typed RPC
 
-`@mrpc/rpc` describes a call surface once and gives both ends the same types. A contract is a pair of Zod
-schemas, a domain is a tree of contracts, and a backend pairs every contract with the procedure that answers it.
+Share one `@mrpc/rpc` domain between the client and backend. A contract describes the input and output
+with Zod or Zod Mini schemas. The backend pairs each contract with a procedure.
+
+Use plain objects for small groups. In domains with hundreds of contracts, export one TypeScript
+namespace per group from its own module to speed up editor completion. Import the groups by name and
+let TypeScript infer the domain. See the [large domain example](packages/mrpc/rpc/doc/advanced-usage.md#keep-large-domains-responsive-in-the-editor).
 
 ```ts
 import {backend, client, ClientFetchProtocol, contract, domain, procedure} from "@mrpc/rpc";
@@ -102,7 +106,7 @@ const server = backend(Api, {
     strings: {count: procedure(CountChars, ({input}) => input.length)},
 });
 
-await server.execute(context, {strings: {count: ["Hello"]}});
+await server.execute(undefined, {strings: {count: ["Hello"]}});
 // {strings: {count: 5}}
 ```
 
@@ -115,11 +119,13 @@ await api.query({strings: {count: ["Hello"]}});
 // {strings: {count: 5}}
 ```
 
-A procedure's kind follows what its handler returns: a value is synchronous, a promise asynchronous, and an
-async generator becomes a subscription when the contract's output is wrapped in `subscription(...)`.
+Supply each input in a one-element tuple. Pass `[null]` when the contract omits its input schema.
+A procedure without an output schema returns no value and the query reports `null`.
 
-Calling procedures in process needs no transport at all — `server.createStatic(context)` binds the context and
-returns the same tree as plain functions.
+For trusted local calls, `server.query` and `server.createStatic` bypass schema validation.
+Use `server.execute` to decode inputs and encode results. For subscriptions, use an async generator
+with `subscription(...)` and a [stream-capable protocol](packages/mrpc/rpc/doc/architecture.md#transport).
+The built-in HTTP client and server support ordinary queries only.
 
 ## Pipelines and state
 
