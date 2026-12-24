@@ -15,6 +15,19 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-24 — Shared development standard
+
+TypeSec rules take precedence over conflicting project conventions. Sync now links both root instruction
+files and creates local skill entry points that refer to the pinned checkout.
+The [rules index](rules.md) links to individual topics under `.agents/rules/`. Keep the root reference
+and update direct links to former sections using the index.
+
+- Migrate: run `bun typesec sync` interactively. Review changes to `AGENTS.md`, `CLAUDE.md` and
+  `.agents/skills/`. Keep project instructions outside the managed blocks. Remove duplicate manual links.
+- Check: rerun sync. Confirm that no instructions are skipped and that a new agent session discovers
+  `typesec-development`. Follow the link to the submodule and verify the import with
+  `bun run typesec:api show ttl.parse`.
+
 ## 2026-12-24 — MRPC middleware chain
 
 Each call of `use` in `@mrpc/rpc` now adds middleware. Before, `procedure.use(a).use(b)` and
@@ -158,7 +171,7 @@ old form and has been removed from `@typesec/bootstrap/oxlint` and from the `.ox
 
 ## 2026-12-23 — Primary tests beside sources
 
-The [testing rules](rules.md#tests) place the primary tests of a module beside its source again:
+The [testing rules](rules/testing.md) place the primary tests of a module beside its source again:
 `test/context/Behavior.unit.test.mts` becomes `context.test.mts`, and `Behavior.integration.test.mts`
 becomes `context.integration.test.mts`. This replaces the `Behavior` convention of 2026-11-15.
 Additional suites with a descriptive name stay in `test/<ModuleName>/`, and fixtures stay in `test/`.
@@ -362,7 +375,7 @@ exits with `1`.
 
 ## 2026-11-15 — Unit and integration test layout
 
-The [testing rules](rules.md#tests) replace tests beside source files with
+The [testing rules](rules/testing.md) replace tests beside source files with
 `test/<ModuleName>/<TestCaseName>.unit.test.mts` or `.integration.test.mts`, relative to the source
 module's directory (`.tsx` for JSX). The bootstrap template and TypeSec's root `bunfig.toml` now
 exclude `["vendor/**", "**/*.integration.test.*"]`: plain `bun test`, watch and coverage select unit
@@ -408,7 +421,7 @@ and JSX `.tsx` fixtures; recheck when upgrading Bun.
 
 ## 2026-11-14 — Environment and source-map policy
 
-See the canonical [environment policy](rules.md#environment-modes-and-source-maps).
+See the canonical [environment policy](rules/environment.md).
 This documentation change does not change runtime/API or build configuration.
 
 - Migrate: review feature gates and production artifact delivery against the policy; agree on
@@ -451,7 +464,7 @@ Migrate:
 - Run `bootstrap sync`: replace `check`, remove `check:watch` and `@typescript/native-preview`,
   accept `.vscode/settings.json`. It installs `typescript@7` and drops the preview package.
 - Agent instructions and docs: `bun run check:tsc:watch` while working, `bun run check` before a
-  commit, as `.agents/rules.md` says. Anything that called `tsgo` calls `tsc`.
+  commit, as `.agents/maintainers.md` says. Anything that called `tsgo` calls `tsc`.
 - VS Code: the extension `typescriptteam.native-preview` is now listed as "TypeScript 7" under the
   same id. The template settings point it at `node_modules/typescript` through `js/ts.tsdk.path`,
   so the editor checks with the same version as `bun check`. Keep the extension; without it VS

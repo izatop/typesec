@@ -14,7 +14,7 @@ function terminalPrompt(terminal: Interface): SyncPrompt {
     return {
         async replaceFile(file, diff) {
             write(`\n${diff}\n`);
-            const answer = await terminal.question(`Replace ${file} with the template? [y/N] `);
+            const answer = await terminal.question(`Apply the changes to ${file}? [y/N] `);
 
             return answer.trim().toLowerCase() === "y";
         },

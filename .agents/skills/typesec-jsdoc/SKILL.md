@@ -1,10 +1,11 @@
 ---
 name: typesec-jsdoc
-description: Write, revise, or audit English JSDoc for symbols indexed by typesec api. Use for searchable descriptions, categories, and practical @example snippets in TypeSec and projects that use it.
+description: Write, revise, or audit JSDoc for symbols indexed by typesec api. Use for searchable descriptions, categories, and practical @example snippets in TypeSec and projects that use it.
 ---
 
 # TypeSec JSDoc
 
+Apply the [public API rules](../../rules/public-api.md). Follow the project language convention. TypeSec itself uses English.
 Help an agent find a symbol with `api search`, choose it over related symbols, and use it from
 `api show` without opening the implementation.
 

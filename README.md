@@ -293,33 +293,17 @@ vocabulary is deliberately small:
 
 ## Agent rules
 
-[`.agents/rules.md`](.agents/rules.md) is the instruction file for coding agents: how to search the API
-before writing a helper, how imports work, what a package's public surface requires,
-and which commands verify a change. It is plain Markdown with no tool-specific syntax, so any agent
-can read it.
+Run `bun typesec sync` from the consuming project root. Sync connects `AGENTS.md` and `CLAUDE.md` to
+the [TypeSec standard](.agents/rules.md) and adds discoverable entry points under `.agents/skills/`.
+The pinned submodule supplies the [topic rules](.agents/rules) and full [skills](.agents/skills).
+Use the task table in the standard to select only the relevant documents.
+Apply the shared rules first, then the relevant skills, then local conventions. Report conflicts.
 
-TypeSec is consumed as a git submodule, so the file is already in the consuming repository — the
-submodule commit pins its version along with the code it describes. **Reference it; do not copy it.**
-A copy would drift from the very commit the submodule pins.
+Review the proposed insertions in existing files. Sync keeps them unchanged without approval.
+See the [bootstrap guide](packages/bootstrap/doc/advanced-usage.md#agent-instructions) for updates and conflict handling.
 
-Add one line to the instruction file your agent reads. Paths are relative to the file that holds
-them:
-
-```md
-<!-- AGENTS.md — read by most agents -->
-
-Follow the TypeSec rules in [vendor/typesec/.agents/rules.md](vendor/typesec/.agents/rules.md).
-```
-
-```md
-<!-- CLAUDE.md — @ imports the file into every session -->
-
-@AGENTS.md
-@vendor/typesec/.agents/rules.md
-```
-
-The rules tell an agent to look TypeSec's API up before writing a helper. In a consuming project
-that is the `typesec:api` script, which points `--root` at the submodule:
+Search the framework before implementing a utility. The script selects the submodule even when the
+project has its own API index.
 
 ```sh
 bun run typesec:api search <keywords>
@@ -335,7 +319,7 @@ bun run typesec:api search <keywords>
   `test/<ModuleName>/<TestCaseName>.integration.test.mts`, relative to the source module's directory.
   Preserve the source filename's case in `ModuleName`; use PascalCase behavior names and `.tsx` for JSX.
   Tests remain within the package's type-checking scope.
-  See the canonical [testing rules](.agents/rules.md#tests) for classification, execution and isolation.
+  See the canonical [testing rules](.agents/rules/testing.md) for classification, execution and isolation.
   Tests run on Bun's test runner. Type-level assertions use the helpers in `@typesec/the/test`:
 
     ```ts

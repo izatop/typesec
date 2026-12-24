@@ -13,6 +13,12 @@ Review the proposed `bunfig.toml` diff and accept the updated test exclusions, r
 project-specific settings. Sync asks before replacing a differing file and backs up replacements;
 without an interactive prompt it keeps differing files. Sync does not move or classify tests.
 
+### Connect the development standard
+
+Review the proposed TypeSec blocks in `AGENTS.md` and `CLAUDE.md`. Accept the changes and check
+the skill entry points in `.agents/skills/`. Resolve any skipped instructions before relying on them.
+Start a new agent session and confirm that it can find `typesec-development` and follow its link.
+
 ### Generate package documentation
 
 Run these commands from the project root. Use the path to the TypeSec executable if the project

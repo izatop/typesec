@@ -3,6 +3,7 @@ import {mkdir, rename} from "node:fs/promises";
 import path from "node:path";
 
 import {findRoot} from "../api/workspace.mjs";
+import {agentInstructions, canWriteInstruction} from "./agents.mjs";
 import {unifiedDiff} from "./diff.mjs";
 import {migrateFiles} from "./migrations.mjs";
 import {mergeVscodeSettings} from "./vscode.mjs";
@@ -119,6 +120,8 @@ const OBSOLETE_DEPENDENCIES: Record<string, string> = {
  * It also requests approval to remove obsolete scripts and development dependencies.
  * It moves each file that it replaces to `.backup/<time>/`.
  *
+ * In consuming projects, the command adds TypeSec instructions and skill links.
+ * Changes to existing instruction files require approval.
  * The command updates VS Code settings automatically.
  * Template values have priority and the command removes obsolete keys.
  * Automatic migrations remove known obsolete lines and make backups of files before changes or deletion.
@@ -151,7 +154,8 @@ export async function sync(options: SyncOptions): Promise<void> {
         );
     }
 
-    await syncFiles(target, options.now ?? new Date(), options.prompt, log);
+    const instructions = await agentInstructions(source, submodule);
+    const skipped = await syncFiles(target, options.now ?? new Date(), options.prompt, log, instructions);
 
     const before = JSON.stringify(manifest);
     const typesec: Manifest = await Bun.file(path.join(source, "package.json")).json();
@@ -168,6 +172,8 @@ export async function sync(options: SyncOptions): Promise<void> {
         await format(target, log);
         log("package.json: updated");
     }
+
+    if (skipped.length) log(`TypeSec standard incomplete. Review skipped instructions: ${skipped.join(", ")}`);
 
     await options.install?.(target);
 }
@@ -199,17 +205,41 @@ async function prepareVendor(target: string): Promise<string> {
     return path.join(target, location);
 }
 
-async function syncFiles(target: string, now: Date, prompt: SyncPrompt | undefined, log: (line: string) => void) {
+async function syncFiles(
+    target: string,
+    now: Date,
+    prompt: SyncPrompt | undefined,
+    log: (line: string) => void,
+    instructions: Awaited<ReturnType<typeof agentInstructions>>,
+) {
     const backup = path.join(target, BACKUP, now.toISOString().replace(/[:.]/g, "-"));
     let backedUp = false;
 
-    for await (const file of new Bun.Glob("**/*").scan({cwd: TEMPLATE, dot: true})) {
+    const skipped: string[] = [];
+    const templates = new Bun.Glob("**/*").scanSync({cwd: TEMPLATE, dot: true});
+
+    for (const file of [...templates, ...instructions.keys()]) {
         if (file === ".vscode/settings-deletions.json") continue;
 
-        let template = await Bun.file(path.join(TEMPLATE, file)).text();
+        const instruction = instructions.get(file);
+
+        if (instruction && !(await canWriteInstruction(target, file))) {
+            log(`${file}: symbolic link or incompatible path, kept`);
+            skipped.push(file);
+            continue;
+        }
+
         const existing = Bun.file(path.join(target, file));
         const exists = await existing.exists();
         const current = exists ? await existing.text() : "";
+        let template = instruction ? instruction(current) : await Bun.file(path.join(TEMPLATE, file)).text();
+
+        if (template === undefined) {
+            log(`${file}: invalid TypeSec markers, kept`);
+            skipped.push(file);
+            continue;
+        }
+
         const settings = file === ".vscode/settings.json";
 
         if (settings) {
@@ -230,6 +260,8 @@ async function syncFiles(target: string, now: Date, prompt: SyncPrompt | undefin
             const diff = unifiedDiff(current, template, [`project/${file}`, `typesec/${file}`]);
 
             if (!(await prompt?.replaceFile(file, diff))) {
+                if (instruction) skipped.push(file);
+
                 log(`${file}: differs from the template, kept`);
                 continue;
             }
@@ -247,6 +279,8 @@ async function syncFiles(target: string, now: Date, prompt: SyncPrompt | undefin
     const migrated = await migrateFiles(target, backup, log);
 
     if (backedUp || migrated) await ignoreBackups(target, log);
+
+    return skipped;
 }
 
 /** Excludes `.backup/` from Git even if the project keeps its own `.gitignore`. */

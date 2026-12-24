@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, test} from "bun:test";
-import {lstat, mkdtemp, readdir, rm, symlink} from "node:fs/promises";
+import {cp, lstat, mkdtemp, readdir, rm, symlink} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 
@@ -276,6 +276,8 @@ describe("sync", () => {
         await sync({target, source: target, now});
 
         expect((await manifest()).scripts["typesec:api"]).toBeUndefined();
+        expect(await Bun.file(path.join(target, "AGENTS.md")).exists()).toBeFalse();
+        expect(await Bun.file(path.join(target, "CLAUDE.md")).exists()).toBeFalse();
     });
 
     test("fails without a package.json", async () => {
@@ -345,5 +347,128 @@ describe("sync", () => {
 
         expect(await read("package.json")).toBe(written);
         expect(logs.some((line) => line.startsWith("catalog: kept zod@3.0.0"))).toBeTrue();
+    });
+});
+
+describe("agent instructions", () => {
+    beforeEach(async () => {
+        await cp(path.join(checkout, ".agents/skills"), path.join(source, ".agents/skills"), {recursive: true});
+        await cp(path.join(checkout, ".agents/rules.md"), path.join(source, ".agents/rules.md"));
+        await writeManifest({name: "app"});
+    });
+
+    test("links every skill to its canonical instructions and discovers new skills on update", async () => {
+        const custom = path.join(target, "vendor", "framework");
+        await cp(source, custom, {recursive: true});
+
+        await sync({target, source: custom, now});
+
+        expect(await read("AGENTS.md")).toContain("](vendor/framework/.agents/rules.md)");
+        expect(await read("CLAUDE.md")).toContain("@vendor/framework/.agents/rules.md");
+
+        const added = ".agents/skills/typesec-extra/SKILL.md";
+        await Bun.write(
+            path.join(custom, added),
+            '---\nname: typesec-extra\ndescription: "Test: extra"\n---\n\nOnly upstream.\n',
+        );
+
+        await sync({target, source: custom, now});
+
+        for (const file of new Bun.Glob(".agents/skills/*/SKILL.md").scanSync({cwd: custom, dot: true})) {
+            const local = await read(file);
+            const original = await Bun.file(path.join(custom, file)).text();
+            const metadata = (text: string) =>
+                Bun.YAML.parse(text.split("---")[1]!) as {name: string; description: string};
+            const {name, description} = metadata(original);
+            const link = local.match(/\]\((.*?)\)/)![1]!;
+
+            expect(metadata(local)).toEqual({name, description});
+            expect(path.resolve(target, path.dirname(file), link)).toBe(path.join(custom, file));
+            expect(local).not.toContain("Only upstream.");
+        }
+
+        const logs: string[] = [];
+        await sync({target, source: custom, now, log: (line) => logs.push(line)});
+
+        expect(logs).toEqual([]);
+    });
+
+    test("rejects invalid skill metadata before writing any instructions", async () => {
+        const file = ".agents/skills/typesec-extra/SKILL.md";
+        await Bun.write(path.join(source, file), "---\nname: another-name\ndescription: Test\n---\n");
+
+        await expect(sync({target, source, now})).rejects.toThrow(file);
+        expect(await Bun.file(path.join(target, "AGENTS.md")).exists()).toBeFalse();
+    });
+
+    test("shows only the insertion, preserves surrounding text and backs up approved edits", async () => {
+        const original = "# Local\r\n\r\nProject rules.\r\n";
+        await Bun.write(path.join(target, "AGENTS.md"), original);
+        const diffs: string[] = [];
+        const answers = {
+            ...prompt(true),
+            async replaceFile(_file: string, diff: string) {
+                diffs.push(diff);
+                return true;
+            },
+        };
+
+        await sync({target, source, now, prompt: answers});
+
+        const inserted = await read("AGENTS.md");
+
+        expect(diffs[0]).toContain("+ <!-- typesec:start -->");
+        expect(diffs[0]).not.toContain("- Project rules.");
+        expect(inserted.startsWith(original + "\r\n")).toBeTrue();
+        expect(await read(`.backup/${stamp}/AGENTS.md`)).toBe(original);
+
+        const after = "\r\nKeep this too.\r\n";
+        await Bun.write(path.join(target, "AGENTS.md"), inserted.replace("vendor/typesec", "vendor/old") + after);
+
+        await sync({target, source, now: new Date(now.getTime() + 1), prompt: answers});
+
+        expect(await read("AGENTS.md")).toBe(inserted + after);
+    });
+
+    test("keeps unapproved changes and reports incomplete installation", async () => {
+        const skill = ".agents/skills/typesec-jsdoc/SKILL.md";
+        const local = ".agents/skills/local/SKILL.md";
+
+        for (const file of ["AGENTS.md", "CLAUDE.md", skill, local]) {
+            await Bun.write(path.join(target, file), "local");
+        }
+
+        for (const answers of [undefined, prompt(false)]) {
+            const logs: string[] = [];
+
+            await sync({target, source, now, prompt: answers, log: (line) => logs.push(line)});
+
+            expect(logs.at(-1)).toContain(`AGENTS.md, CLAUDE.md, ${skill}`);
+            expect(await read("AGENTS.md")).toBe("local");
+            expect(await read("CLAUDE.md")).toBe("local");
+            expect(await read(skill)).toBe("local");
+        }
+
+        await sync({target, source, now, prompt: prompt(true)});
+
+        expect(await read(local)).toBe("local");
+        expect(await read(`.backup/${stamp}/${skill}`)).toBe("local");
+        expect(await read(skill)).toContain("vendor/typesec/");
+    });
+
+    test("leaves broken blocks and symbolic links untouched", async () => {
+        const broken = "<!-- typesec:start -->\nkeep";
+        await Bun.write(path.join(target, "AGENTS.md"), broken);
+        await symlink("AGENTS.md", path.join(target, "CLAUDE.md"));
+        await symlink("vendor/typesec/.agents", path.join(target, ".agents"));
+        const answers = prompt(true);
+        const logs: string[] = [];
+
+        await sync({target, source, now, prompt: answers, log: (line) => logs.push(line)});
+
+        expect(answers.asked).toEqual([]);
+        expect(await read("AGENTS.md")).toBe(broken);
+        expect((await lstat(path.join(target, "CLAUDE.md"))).isSymbolicLink()).toBeTrue();
+        expect(logs.at(-1)).toContain("AGENTS.md, CLAUDE.md, .agents/skills/");
     });
 });

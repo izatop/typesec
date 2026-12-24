@@ -1,5 +1,29 @@
 ## Advanced usage
 
+### Agent instructions
+
+In consuming projects, sync links to the [shared rules](../../../.agents/rules.md) in the selected
+`vendor/<directory>` checkout. The task table points to the rules and skills for each area.
+Read only the relevant topics. For example, a change to the Docker context needs the
+[Docker rules](../../../.agents/rules/docker.md). The topic files stay in the submodule.
+
+The rules take precedence over TypeSec skills, which take precedence
+over local conventions. Report conflicts. Keep project-specific instructions outside the
+`<!-- typesec:start -->` and `<!-- typesec:end -->` lines.
+
+Sync appends a block to each root instruction file or updates the existing block. It uses a Markdown
+link in `AGENTS.md` and an import in `CLAUDE.md`. If you previously connected the rules manually,
+review and remove redundant references after accepting the block.
+Sync reads each `.agents/skills/<name>/SKILL.md` in the submodule. It writes a local entry point with
+the same name and description and a relative link to the full instructions. Keep local skills under
+different names. Updating the submodule updates the linked content. Run sync to discover new skills
+and refresh metadata.
+
+Missing files are created automatically. Existing files require approval of a diff. Sync backs up accepted
+changes under `.backup/<time>/`. A non-interactive run keeps differing files. Sync skips symbolic links
+and ambiguous markers. If the summary lists skipped instructions, review those paths and rerun interactively.
+A second run with unchanged inputs leaves current files untouched. TypeSec itself uses the original files.
+
 ### VS Code settings
 
 Sync automatically merges `src/files/.vscode/settings.json` into the project's `.vscode/settings.json`.
@@ -47,8 +71,13 @@ disabled so that Bun alone controls import ordering.
 
 ### Tests
 
-Follow the canonical [testing rules](../../../.agents/rules.md#tests) and the
-[migration checklist](../../../.agents/CHANGELOG.md#2026-11-15--unit-and-integration-test-layout).
+Use the [testing skill](../../../.agents/skills/typesec-testing/SKILL.md) to classify and place each case.
+For `src/client.mts`, put primary unit tests in `src/client.test.mts` and additional isolated suites in
+`src/test/client/Retry.unit.test.mts`. Mocked requests are unit tests. Real services, including a local
+HTTP server, require integration suites such as `src/test/client/HttpRequest.integration.test.mts`.
+Sync does not move tests. Follow the [migration steps](../../../.agents/CHANGELOG.md#2026-12-23--integration-test-location)
+when updating an older project.
+
 The template excludes `vendor/**` and `**/*.integration.test.*`, so `bun test`, `test:watch` and
 `test:coverage` select unit tests. There is no separate `test:unit` script.
 

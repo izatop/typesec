@@ -1,13 +1,13 @@
 ---
 name: typesec-documentation
-description: Write or audit English TypeSec package guides and manifest descriptions. Generate and verify package README files with typesec api docs. Use the shared style for Markdown and JSDoc.
+description: Write or audit package guides in TypeSec and consuming projects and manifest descriptions. Generate and verify package README files with typesec api docs. Use the shared style for Markdown and JSDoc.
 ---
 
 # TypeSec documentation
 
 ## Write for the reader
 
-Use ASD-STE100 as a 70–90% style target for English technical prose. Do not report a compliance
+Use the project language. TypeSec itself uses English. Use ASD-STE100 as a 70–90% style target for English technical prose. Do not report a compliance
 score. Technical accuracy takes priority. Preserve exact identifiers, commands, literal values,
 units and error messages.
 
@@ -19,6 +19,8 @@ units and error messages.
   from public APIs. Run safe examples when practical.
 
 ## Choose the source
+
+Apply the [package documentation rules](../../rules/public-api.md#package-documentation).
 
 For an audit, report gaps without editing. For changes, edit the source of each fact.
 
@@ -36,7 +38,7 @@ blocks. Do not copy the API reference into a guide.
 
 ## Generate and verify
 
-Run from the target project root. Use `bun vendor/typesec/packages/bootstrap/bin/typesec`
+Run from the target project root. Confirm that `packages/tsconfig.json` lists the intended package and check its public exports. Keep manual documentation intact unless migration is requested. Use `bun vendor/typesec/packages/bootstrap/bin/typesec`
 instead of `bun typesec` if the executable is in a submodule. Pass `api --root vendor/typesec docs`
 to target that checkout explicitly.
 

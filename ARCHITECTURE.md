@@ -54,8 +54,8 @@ TypeSec is a set of **TypeScript-first packages** for describing **data contract
 
 - Put the primary tests of a module beside its source: `foo.mts` and `foo.test.mts`.
 - Put additional suites in `test/<Module>/<TestCaseName>.unit.test.mts` or `.integration.test.mts`, relative to the source
-  directory. `<Module>` is the source filename without its extension; preserve its casing. `.agents/rules.md` is the
-  full rule set.
+  directory. `<Module>` is the source filename without its extension; preserve its casing.
+  See the [testing rules](.agents/rules/testing.md) for classification, isolation and execution.
 - Runner: Bun Test. Import assertions from `bun:test`.
     - Example: `import {describe, expect, test|it} from "bun:test"`.
 - Imports inside tests:
