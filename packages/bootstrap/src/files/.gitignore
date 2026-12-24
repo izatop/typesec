@@ -11,6 +11,7 @@
 dist/
 node_modules/
 tsconfig.tsbuildinfo
+*.bun-check.tsbuildinfo
 
 # Agents internal documentation
 /.agents/doc/

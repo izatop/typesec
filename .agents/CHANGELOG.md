@@ -15,6 +15,15 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-24 — Ignore the `bun check` cache
+
+`bun check -b` in Bun 1.5 writes `tsconfig.bun-check.tsbuildinfo` next to the `tsconfig.json` of
+each package. The shared `.gitignore` now ignores `*.bun-check.tsbuildinfo`.
+
+- Migrate: run `typesec sync` and accept the updated `.gitignore`. If the project has its own lines
+  in this file, add the new pattern by hand.
+- Check: after `bun run check`, `git status` lists no `tsconfig.bun-check.tsbuildinfo` files.
+
 ## 2026-12-20 — Dispatcher and resource cleanup
 
 `Dispatcher` from `@typesec/the/dispatcher` and its subclass `Ref` no longer extend
