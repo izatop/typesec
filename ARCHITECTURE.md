@@ -39,6 +39,7 @@ TypeSec is a set of **TypeScript-first packages** for describing **data contract
 - `@mrpc/react`: React hooks for MRPC queries.
 - `@mrpc/unit`: web unit that serves MRPC backends, in development.
 - `@typesec/unit`, `@unit/web`, `@unit/site`: unit declarations, in development.
+- `@unit/cli`: the command `unit run <package>`, in development.
 - `@typesec/bootstrap`: project scaffolding and the API index.
 - `@typesec/tracer`: structured logging/tracing.
 

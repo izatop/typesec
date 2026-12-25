@@ -37,8 +37,9 @@ Identify the changed behavior, its owner and a check that would detect a regress
 - Use [MRPC](../typesec-mrpc/SKILL.md) for remote contracts (`@mrpc/rpc`), React hooks (`@mrpc/react`)
   and HTTP endpoints (`@mrpc/unit`). For large contract trees, follow the
   [namespace guidance](../typesec-mrpc/SKILL.md#organize-the-domain-first).
-- Check the pinned exports and migration notes
-  before using the evolving `@typesec/unit` and `@unit/web` APIs for application or web units.
+- Use [units](../typesec-unit/SKILL.md) for runnable parts of an application: HTTP APIs (`@unit/web`), sites (`@unit/site`),
+  custom units (`@typesec/unit`) and the command `unit run` (`@unit/cli`). These APIs are in development.
+  Check the pinned exports and migration notes before you use them.
 
 Review only the affected areas and update their public documentation.
 Run the [completion checks](../../rules/workflow.md#verify-before-reporting-done) and report remaining gaps.

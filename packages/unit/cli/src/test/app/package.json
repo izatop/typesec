@@ -1,0 +1,8 @@
+{
+  "name": "@unit/cli-test",
+  "exports": {
+    ".": {
+      "default": "./app.mts"
+    }
+  }
+}

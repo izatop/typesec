@@ -206,6 +206,7 @@ Breaking changes and their migrations are listed in [`.agents/CHANGELOG.md`](.ag
 | [`@mrpc/react`](packages/mrpc/react)       | React hooks for MRPC queries.                                              |
 | [`@mrpc/unit`](packages/mrpc/unit)         | Web unit that serves MRPC backends over HTTP. In development.              |
 | [`@typesec/unit`](packages/unit/unit)      | Base class and factory for unit declarations. In development.              |
+| [`@unit/cli`](packages/unit/cli)           | Command `unit run` for the unit of a workspace package. In development.    |
 | [`@unit/web`](packages/unit/web)           | Web unit built on `@typesec/unit`. In development.                         |
 | [`@unit/site`](packages/unit/site)         | Web unit for sites that people and search engines visit. In development.   |
 | [`@typesec/bootstrap`](packages/bootstrap) | Project scaffolding and the API index below.                               |

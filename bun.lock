@@ -7,6 +7,7 @@
       "devDependencies": {
         "@types/bun": "catalog:",
         "@typesec/bootstrap": "workspace:*",
+        "@unit/cli": "workspace:*",
         "oxlint": "catalog:build",
         "typescript": "catalog:build",
       },
@@ -87,14 +88,6 @@
         "zod": "catalog:",
       },
     },
-    "packages/runner": {
-      "name": "@typesec/runner",
-      "version": "0.1.0",
-      "dependencies": {
-        "@typesec/the": "workspace:*",
-        "@typesec/tracer": "workspace:*",
-      },
-    },
     "packages/runtime": {
       "name": "@typesec/runtime",
       "version": "0.1.0",
@@ -115,6 +108,24 @@
         "@typesec/the": "workspace:*",
         "chalk": "catalog:",
       },
+    },
+    "packages/unit/cli": {
+      "name": "@unit/cli",
+      "version": "0.1.0",
+      "bin": {
+        "unit": "bin/unit",
+      },
+      "dependencies": {
+        "@commander-js/extra-typings": "catalog:",
+        "@typesec/runtime": "workspace:*",
+        "@typesec/the": "workspace:*",
+        "@typesec/unit": "workspace:*",
+        "commander": "catalog:",
+        "zod": "catalog:",
+      },
+    },
+    "packages/unit/cli/src/test/app": {
+      "name": "@unit/cli-test",
     },
     "packages/unit/site": {
       "name": "@unit/site",
@@ -323,8 +334,6 @@
 
     "@typesec/resource": ["@typesec/resource@workspace:packages/resource"],
 
-    "@typesec/runner": ["@typesec/runner@workspace:packages/runner"],
-
     "@typesec/runtime": ["@typesec/runtime@workspace:packages/runtime"],
 
     "@typesec/the": ["@typesec/the@workspace:packages/the"],
@@ -332,6 +341,10 @@
     "@typesec/tracer": ["@typesec/tracer@workspace:packages/tracer"],
 
     "@typesec/unit": ["@typesec/unit@workspace:packages/unit/unit"],
+
+    "@unit/cli": ["@unit/cli@workspace:packages/unit/cli"],
+
+    "@unit/cli-test": ["@unit/cli-test@workspace:packages/unit/cli/src/test/app"],
 
     "@unit/site": ["@unit/site@workspace:packages/unit/site"],
 

@@ -1,6 +1,7 @@
 # Runtime and resources
 
-- Start an application with `main` from `@typesec/runtime`. Reach the shared controller through `runtime()` and
+- Start an application with `main` from `@typesec/runtime`. If the package exports a unit, start it with
+  [`unit run`](../skills/typesec-unit/SKILL.md#run-the-unit), which calls `main`. Reach the shared controller through `runtime()` and
   the controller of the active task through `use()`.
 - An abort does not pass from a parent controller to its children. Read `runtime().signal` in work that must stop
   on `SIGINT` or `SIGTERM`.

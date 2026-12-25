@@ -33,6 +33,9 @@
       "path": "./unit/unit"
     },
     {
+      "path": "./unit/cli"
+    },
+    {
       "path": "./unit/web"
     },
     {

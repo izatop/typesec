@@ -36,6 +36,7 @@ Do not follow unrelated links or preload the entire directory.
 | Validate input or compose typed steps                                 | [Architecture](rules/architecture.md) | [Pipelines](skills/typesec-pipe/SKILL.md)              |
 | Design MRPC domains, group contracts or implement procedures          | [Architecture](rules/architecture.md) | [MRPC](skills/typesec-mrpc/SKILL.md)                   |
 | Start tasks, cancel work or release resources                         | [Runtime](rules/runtime.md)           | [Runtime](skills/typesec-runtime/SKILL.md)             |
+| Write a unit, add web routes or run a package with `unit run`         | [Runtime](rules/runtime.md)           | [Units](skills/typesec-unit/SKILL.md)                  |
 | Configure modes, HMR or source maps                                   | [Environment](rules/environment.md)   | —                                                      |
 | Write, classify or run unit and integration tests                     | [Testing](rules/testing.md)           | [Testing](skills/typesec-testing/SKILL.md)             |
 | Change exports, signatures or symbol documentation                    | [Public API](rules/public-api.md)     | [JSDoc](skills/typesec-jsdoc/SKILL.md)                 |

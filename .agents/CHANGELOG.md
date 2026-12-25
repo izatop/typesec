@@ -15,6 +15,17 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-25 — Unit command line
+
+The draft package `@typesec/runner` is now `@unit/cli` in `packages/unit/cli`. The old name and its function `unit` no
+longer exist. The new command `unit run <package>` runs the unit that a workspace package exports.
+
+- Migrate: replace `unit` from `@typesec/runner` with `unit` from `@typesec/unit` and remove the old dependency.
+  To use the command, add `"@unit/cli": "workspace:*"` to the root `devDependencies` and run `bun install`.
+  See the [guide](../packages/unit/cli/doc/quick-start.md). Run `bun typesec sync` to add the new skill `typesec-unit`.
+- Check: `grep -rn "@typesec/runner" --include='*.*ts' --include=package.json --exclude-dir=node_modules
+  --exclude-dir=vendor .` prints nothing, and `bun unit --help` lists the command `run`.
+
 ## 2026-12-24 — MRPC schema types
 
 The schema types in `@mrpc/rpc` now extend the new type `Schema` instead of `z.ZodType`. This makes the editor faster in
