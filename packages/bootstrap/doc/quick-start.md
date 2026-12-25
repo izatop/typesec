@@ -16,8 +16,8 @@ without an interactive prompt it keeps differing files. Sync does not move or cl
 ### Connect the development standard
 
 Review the proposed TypeSec blocks in `AGENTS.md` and `CLAUDE.md`. Accept the changes and check
-the skill entry points in `.agents/skills/`. Resolve any skipped instructions before relying on them.
-Start a new agent session and confirm that it can find `typesec-development` and follow its link.
+the skill entry points in `.agents/skills/` and `.claude/skills/`. Resolve any skipped instructions.
+Start a new agent session. Confirm that it can find `typesec-development` and follow both links.
 
 ### Generate package documentation
 

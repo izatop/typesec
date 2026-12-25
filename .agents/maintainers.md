@@ -18,6 +18,8 @@ These instructions apply only when changing TypeSec itself. Follow the [shared s
 - Keep shared skills in `.agents/skills/<name>/SKILL.md`. Sync reads the name and description from YAML
   frontmatter. The name must match the directory. Keep maintainer-only material outside this directory.
 - Keep the generated root `AGENTS.md` intact. Sync skips instruction generation in TypeSec itself.
+- Run `bun typesec sync` to link `.claude/skills` to `../.agents/skills` locally. Keep the link out of Git.
+  Resolve skill links relative to the original `.agents/skills/<name>/SKILL.md` file.
 - Update shared VS Code settings in `packages/bootstrap/src/files/.vscode/settings.json` inside
   TypeSec. `typesec sync` merges them automatically, with template values winning, recursive object
   merging and array replacement. Project-only settings survive; changed files are backed up.

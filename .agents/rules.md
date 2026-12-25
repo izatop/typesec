@@ -9,6 +9,12 @@ Throughout, `<typesec>` is the path to the TypeSec checkout — the submodule di
 consuming project, which is always under `vendor/` and normally `vendor/typesec`, or `.` inside the
 checkout itself.
 
+## Bun
+
+Use Bun by default for scripts, dependencies, tests, type checks and builds. Use `bun install`,
+`bun run <script>` and `bunx`. Run `bun test` for unit tests, `bun run test:integration` for integration
+tests and `bun run check` for workspace types. Prefer TypeSec APIs and Bun built-ins before adding tools.
+
 ## Development workflow
 
 - Read the relevant code, tests and instructions first. Check the working tree for concurrent changes.
@@ -30,6 +36,7 @@ Do not follow unrelated links or preload the entire directory.
 
 | Task                                                                  | Rules                                 | Skill                                                  |
 | --------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------ |
+| Run commands, choose Bun APIs or build a frontend                     | [Bun](rules/bun.md)                   | [Development](skills/typesec-development/SKILL.md)     |
 | Choose a library, inspect APIs, update submodules or manage the cache | [Dependencies](rules/dependencies.md) | [Development](skills/typesec-development/SKILL.md)     |
 | Write or review code, imports or formatter settings                   | [Code style](rules/code-style.md)     | [Code style](skills/typesec-code-style/SKILL.md)       |
 | Design boundaries or shared types                                     | [Architecture](rules/architecture.md) | [Architecture](skills/typesec-architecture/SKILL.md)   |

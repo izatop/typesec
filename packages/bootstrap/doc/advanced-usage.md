@@ -14,15 +14,36 @@ over local conventions. Report conflicts. Keep project-specific instructions out
 Sync appends a block to each root instruction file or updates the existing block. It uses a Markdown
 link in `AGENTS.md` and an import in `CLAUDE.md`. If you previously connected the rules manually,
 review and remove redundant references after accepting the block.
-Sync reads each `.agents/skills/<name>/SKILL.md` in the submodule. It writes a local entry point with
-the same name and description and a relative link to the full instructions. Keep local skills under
-different names. Updating the submodule updates the linked content. Run sync to discover new skills
-and refresh metadata.
+
+The shared rules select Bun for workspace commands. See the [Bun rules](../../../.agents/rules/bun.md)
+for TypeSec unit startup, built-in APIs, builds and checks. Keep the checkout initialized so the links resolve.
+
+Sync reads each `.agents/skills/<name>/SKILL.md` in the submodule. By default, it creates short entry points
+in `.agents/skills/<name>/SKILL.md` for Codex and `.claude/skills/<name>/SKILL.md` for Claude Code.
+Each entry contains the name, description and relative links to the rules index and the full skill.
+Both agents can discover skills locally and read the detailed instructions from the pinned checkout.
+Only the rules index uses an `@` import in `CLAUDE.md`.
+
+Keep local skills under different names. Updating the submodule updates the linked content.
+Run sync to discover new skills and refresh metadata. Other agents can follow the task links in the
+rules index if they read the root instructions.
 
 Missing files are created automatically. Existing files require approval of a diff. Sync backs up accepted
-changes under `.backup/<time>/`. A non-interactive run keeps differing files. Sync skips symbolic links
-and ambiguous markers. If the summary lists skipped instructions, review those paths and rerun interactively.
-A second run with unchanged inputs leaves current files untouched. TypeSec itself uses the original files.
+changes under `.backup/<time>/`. A non-interactive run keeps differing files. Sync skips writes through
+symbolic links and skips ambiguous markers. If the summary lists skipped instructions, review those paths
+and rerun interactively.
+A second run with unchanged inputs leaves current files untouched.
+
+### Claude skills link
+
+In TypeSec itself, `bun typesec sync` creates the local symbolic link `.claude/skills` → `../.agents/skills`.
+The link stays out of Git. Both agents use the original skills. The root instruction files stay unchanged.
+
+Sync accepts an existing link silently only if its target is exactly `../.agents/skills`.
+In a consuming project with this link, sync writes the shared entries once under `.agents/skills`.
+Any other link, including an absolute path to the same directory, produces a warning.
+Sync keeps the link and skips writes through it.
+In TypeSec itself, sync also warns and keeps a file or directory that occupies the link path.
 
 ### VS Code settings
 

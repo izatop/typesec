@@ -3,7 +3,7 @@ import {mkdir, rename} from "node:fs/promises";
 import path from "node:path";
 
 import {findRoot} from "../api/workspace.mjs";
-import {agentInstructions, canWriteInstruction} from "./agents.mjs";
+import {agentInstructions, canWriteInstruction, syncClaudeSkills} from "./agents.mjs";
 import {unifiedDiff} from "./diff.mjs";
 import {migrateFiles} from "./migrations.mjs";
 import {mergeVscodeSettings} from "./vscode.mjs";
@@ -120,7 +120,9 @@ const OBSOLETE_DEPENDENCIES: Record<string, string> = {
  * It also requests approval to remove obsolete scripts and development dependencies.
  * It moves each file that it replaces to `.backup/<time>/`.
  *
- * In consuming projects, the command adds TypeSec instructions and skill links.
+ * In TypeSec itself, the command links `.claude/skills` to `../.agents/skills`.
+ * In consuming projects, it adds TypeSec instructions and skill entry points.
+ * It keeps conflicting Claude skill links and reports a warning.
  * Changes to existing instruction files require approval.
  * The command updates VS Code settings automatically.
  * Template values have priority and the command removes obsolete keys.
@@ -154,8 +156,11 @@ export async function sync(options: SyncOptions): Promise<void> {
         );
     }
 
-    const instructions = await agentInstructions(source, submodule);
+    const claude = await syncClaudeSkills(target, submodule === "", log);
+    const instructions = await agentInstructions(source, submodule, claude === "separate");
     const skipped = await syncFiles(target, options.now ?? new Date(), options.prompt, log, instructions);
+
+    if (claude === "skipped") skipped.push(".claude/skills");
 
     const before = JSON.stringify(manifest);
     const typesec: Manifest = await Bun.file(path.join(source, "package.json")).json();

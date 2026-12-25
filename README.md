@@ -300,8 +300,12 @@ vocabulary is deliberately small:
 
 ## Agent rules
 
+In TypeSec itself, run `bun typesec sync` to create the local link `.claude/skills` → `../.agents/skills`.
+Sync keeps an existing link and warns if its target differs, including an absolute path to the same directory.
+
 Run `bun typesec sync` from the consuming project root. Sync connects `AGENTS.md` and `CLAUDE.md` to
-the [TypeSec standard](.agents/rules.md) and adds discoverable entry points under `.agents/skills/`.
+the [TypeSec standard](.agents/rules.md), including [Bun defaults](.agents/rules/bun.md).
+Sync creates skill entry points in `.agents/skills/` for Codex and `.claude/skills/` for Claude Code.
 The pinned submodule supplies the [topic rules](.agents/rules) and full [skills](.agents/skills).
 Use the task table in the standard to select only the relevant documents.
 Apply the shared rules first, then the relevant skills, then local conventions. Report conflicts.

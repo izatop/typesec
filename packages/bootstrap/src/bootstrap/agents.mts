@@ -1,4 +1,4 @@
-import {lstat} from "node:fs/promises";
+import {lstat, mkdir, readlink, symlink} from "node:fs/promises";
 import path from "node:path";
 
 const start = "<!-- typesec:start -->";
@@ -9,6 +9,7 @@ function insertBlock(current: string, content: string): string | undefined {
     const block = [start, "", "## TypeSec development standard", "", content, "", end]
         .join("\n")
         .replaceAll("\n", newline);
+
     const markers = [...current.matchAll(/^.*<!--[ \t]*typesec:.*$/gm)];
 
     if (markers.length === 0) {
@@ -26,13 +27,74 @@ function insertBlock(current: string, content: string): string | undefined {
 
 type Instruction = (current: string) => string | undefined;
 
+function inspectPath(filename: string) {
+    return lstat(filename).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return undefined;
+
+        throw error;
+    });
+}
+
+/**
+ * Links Claude to the original skills in TypeSec and checks existing links in other projects.
+ * Only the exact relative target is valid. Keep conflicting paths and warn once.
+ *
+ * @category tooling
+ */
+export async function syncClaudeSkills(
+    target: string,
+    isTypeSec: boolean,
+    log: (line: string) => void,
+): Promise<"linked" | "separate" | "skipped"> {
+    const directory = path.join(target, ".claude");
+    const parent = await inspectPath(directory);
+
+    if (parent && !parent.isDirectory()) {
+        log("warning: .claude is a symbolic link or incompatible path, kept");
+
+        return "skipped";
+    }
+
+    const expected = "../.agents/skills";
+    const link = path.join(directory, "skills");
+    const existing = await inspectPath(link);
+
+    if (existing?.isSymbolicLink()) {
+        const actual = await readlink(link);
+
+        if (actual === expected) return "linked";
+
+        log(`warning: .claude/skills points to ${actual}, expected ${expected}, kept`);
+
+        return "skipped";
+    }
+
+    if (!isTypeSec && (!existing || existing.isDirectory())) return "separate";
+
+    if (existing) {
+        log(`warning: .claude/skills already exists, expected a link to ${expected}, kept`);
+
+        return "skipped";
+    }
+
+    if (!parent) await mkdir(directory);
+    await symlink(expected, link, "dir");
+    log(`.claude/skills: linked to ${expected}`);
+
+    return "linked";
+}
+
 /**
  * Builds project instructions and skill entry points from the selected TypeSec checkout.
  * An undefined proposal means that the existing markers are ambiguous.
  *
  * @category tooling
  */
-export async function agentInstructions(source: string, submodule: string): Promise<Map<string, Instruction>> {
+export async function agentInstructions(
+    source: string,
+    submodule: string,
+    separateClaudeSkills: boolean,
+): Promise<Map<string, Instruction>> {
     const instructions = new Map<string, Instruction>();
 
     if (!submodule) return instructions;
@@ -44,6 +106,7 @@ export async function agentInstructions(source: string, submodule: string): Prom
     instructions.set("AGENTS.md", (current) =>
         insertBlock(current, `Read and follow the [TypeSec rules](${rules}) before making changes.\n${priority}`),
     );
+
     instructions.set("CLAUDE.md", (current) => insertBlock(current, `@${rules}\n\n${priority}`));
 
     const skills = new Bun.Glob(".agents/skills/*/SKILL.md");
@@ -63,10 +126,15 @@ export async function agentInstructions(source: string, submodule: string): Prom
         }
 
         const {name, description} = metadata;
-        const link = path.posix.relative(path.posix.dirname(file), `${submodule}/${file}`);
         const frontmatter = Bun.YAML.stringify({name, description}, null, 2).trimEnd();
+        const dir = path.posix.dirname(file);
+        const index = path.posix.relative(dir, rules);
+        const skill = path.posix.relative(dir, `${submodule}/${file}`);
+        const entry = () =>
+            `---\n${frontmatter}\n---\n\nFollow the [TypeSec rules](${index}) and the [${name} skill](${skill}).\n`;
 
-        instructions.set(file, () => `---\n${frontmatter}\n---\n\nRead and follow the [${name} skill](${link}).\n`);
+        instructions.set(file, entry);
+        if (separateClaudeSkills) instructions.set(`.claude/skills/${name}/SKILL.md`, entry);
     }
 
     return instructions;
@@ -84,11 +152,7 @@ export async function canWriteInstruction(target: string, file: string): Promise
     for (const part of file.split("/")) {
         current = path.join(current, part);
 
-        const stat = await lstat(current).catch((error: NodeJS.ErrnoException) => {
-            if (error.code === "ENOENT") return undefined;
-
-            throw error;
-        });
+        const stat = await inspectPath(current);
 
         if (!stat) return true;
         if (current === filename) return stat.isFile();

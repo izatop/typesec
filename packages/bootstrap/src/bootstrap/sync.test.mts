@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, test} from "bun:test";
-import {cp, lstat, mkdtemp, readdir, rm, symlink} from "node:fs/promises";
+import {cp, lstat, mkdir, mkdtemp, readdir, readlink, rm, symlink} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 
@@ -357,6 +357,99 @@ describe("agent instructions", () => {
         await writeManifest({name: "app"});
     });
 
+    test("links the original skills in TypeSec and keeps a second sync silent", async () => {
+        const logs: string[] = [];
+        const options = {target: source, source, now, log: (line: string) => logs.push(line)};
+        const link = path.join(source, ".claude/skills");
+
+        await sync(options);
+
+        expect(await readlink(link)).toBe("../.agents/skills");
+        expect(await Bun.file(path.join(link, "typesec-development/SKILL.md")).exists()).toBeTrue();
+        expect(logs).toContain(".claude/skills: linked to ../.agents/skills");
+
+        logs.length = 0;
+
+        await sync(options);
+
+        expect(logs).toEqual([]);
+    });
+
+    test.each(["absolute", "broken"])("warns and keeps the %s Claude skills link", async (kind) => {
+        const logs: string[] = [];
+        const link = path.join(source, ".claude/skills");
+        const original = kind === "absolute" ? path.join(source, ".agents/skills") : "../missing";
+
+        await mkdir(path.dirname(link));
+        await symlink(original, link, "dir");
+
+        await sync({target: source, source, now, prompt: prompt(true), log: (line) => logs.push(line)});
+
+        expect(await readlink(link)).toBe(original);
+        expect(logs.filter((line) => line.startsWith("warning:"))).toEqual([
+            `warning: .claude/skills points to ${original}, expected ../.agents/skills, kept`,
+        ]);
+    });
+
+    test.each(["skills", "skills/local/SKILL.md"])("keeps local content at .claude/%s in TypeSec", async (file) => {
+        const logs: string[] = [];
+        const local = Bun.file(path.join(source, ".claude", file));
+
+        await Bun.write(local, "custom");
+
+        await sync({target: source, source, now, log: (line) => logs.push(line)});
+
+        expect(await local.text()).toBe("custom");
+        expect(logs).toContain("warning: .claude/skills already exists, expected a link to ../.agents/skills, kept");
+    });
+
+    test("does not create a link through a symbolic .claude directory", async () => {
+        const logs: string[] = [];
+
+        await symlink(target, path.join(source, ".claude"), "dir");
+
+        await sync({target: source, source, now, log: (line) => logs.push(line)});
+
+        expect(await readdir(target)).not.toContain("skills");
+        expect(logs).toContain("warning: .claude is a symbolic link or incompatible path, kept");
+    });
+
+    test("syncs shared skill entries only once in a project with the correct link", async () => {
+        const logs: string[] = [];
+        const options = {target, source, now, log: (line: string) => logs.push(line)};
+
+        await mkdir(path.join(target, ".claude"));
+        await symlink("../.agents/skills", path.join(target, ".claude/skills"), "dir");
+
+        await sync(options);
+
+        expect(await read(".claude/skills/typesec-development/SKILL.md")).toContain("vendor/typesec/");
+        expect(logs.some((line) => line.includes(".claude/skills"))).toBeFalse();
+
+        logs.length = 0;
+
+        await sync(options);
+
+        expect(logs).toEqual([]);
+    });
+
+    test("warns once and skips Claude entries when a project links to another directory", async () => {
+        const logs: string[] = [];
+        const link = path.join(target, ".claude/skills");
+
+        await mkdir(path.dirname(link));
+        await mkdir(path.join(target, "custom"));
+        await symlink("../custom", link, "dir");
+
+        await sync({target, source, now, log: (line) => logs.push(line)});
+
+        expect(await readlink(link)).toBe("../custom");
+        expect(await readdir(path.join(target, "custom"))).toEqual([]);
+        expect(await read(".agents/skills/typesec-development/SKILL.md")).toContain("vendor/typesec/");
+        expect(logs.filter((line) => line.startsWith("warning:"))).toHaveLength(1);
+        expect(logs.at(-1)).toEndWith("skipped instructions: .claude/skills");
+    });
+
     test("links every skill to its canonical instructions and discovers new skills on update", async () => {
         const custom = path.join(target, "vendor", "framework");
         await cp(source, custom, {recursive: true});
@@ -365,6 +458,7 @@ describe("agent instructions", () => {
 
         expect(await read("AGENTS.md")).toContain("](vendor/framework/.agents/rules.md)");
         expect(await read("CLAUDE.md")).toContain("@vendor/framework/.agents/rules.md");
+        expect((await lstat(path.join(target, ".claude/skills"))).isDirectory()).toBeTrue();
 
         const added = ".agents/skills/typesec-extra/SKILL.md";
         await Bun.write(
@@ -375,16 +469,22 @@ describe("agent instructions", () => {
         await sync({target, source: custom, now});
 
         for (const file of new Bun.Glob(".agents/skills/*/SKILL.md").scanSync({cwd: custom, dot: true})) {
-            const local = await read(file);
             const original = await Bun.file(path.join(custom, file)).text();
             const metadata = (text: string) =>
                 Bun.YAML.parse(text.split("---")[1]!) as {name: string; description: string};
-            const {name, description} = metadata(original);
-            const link = local.match(/\]\((.*?)\)/)![1]!;
 
-            expect(metadata(local)).toEqual({name, description});
-            expect(path.resolve(target, path.dirname(file), link)).toBe(path.join(custom, file));
-            expect(local).not.toContain("Only upstream.");
+            const {name, description} = metadata(original);
+
+            for (const entry of [file, `.claude/skills/${name}/SKILL.md`]) {
+                const local = await read(entry);
+                const links = [...local.matchAll(/\]\((.*?)\)/g)].map((match) =>
+                    path.resolve(target, path.dirname(entry), match[1]!),
+                );
+
+                expect(metadata(local)).toEqual({name, description});
+                expect(links).toEqual([path.join(custom, ".agents/rules.md"), path.join(custom, file)]);
+                expect(local).not.toContain("Only upstream.");
+            }
         }
 
         const logs: string[] = [];
@@ -432,9 +532,10 @@ describe("agent instructions", () => {
 
     test("keeps unapproved changes and reports incomplete installation", async () => {
         const skill = ".agents/skills/typesec-jsdoc/SKILL.md";
+        const claude = ".claude/skills/typesec-jsdoc/SKILL.md";
         const local = ".agents/skills/local/SKILL.md";
 
-        for (const file of ["AGENTS.md", "CLAUDE.md", skill, local]) {
+        for (const file of ["AGENTS.md", "CLAUDE.md", skill, claude, local]) {
             await Bun.write(path.join(target, file), "local");
         }
 
@@ -443,10 +544,11 @@ describe("agent instructions", () => {
 
             await sync({target, source, now, prompt: answers, log: (line) => logs.push(line)});
 
-            expect(logs.at(-1)).toContain(`AGENTS.md, CLAUDE.md, ${skill}`);
+            expect(logs.at(-1)).toContain(`AGENTS.md, CLAUDE.md, ${skill}, ${claude}`);
             expect(await read("AGENTS.md")).toBe("local");
             expect(await read("CLAUDE.md")).toBe("local");
             expect(await read(skill)).toBe("local");
+            expect(await read(claude)).toBe("local");
         }
 
         await sync({target, source, now, prompt: prompt(true)});
@@ -454,6 +556,8 @@ describe("agent instructions", () => {
         expect(await read(local)).toBe("local");
         expect(await read(`.backup/${stamp}/${skill}`)).toBe("local");
         expect(await read(skill)).toContain("vendor/typesec/");
+        expect(await read(`.backup/${stamp}/${claude}`)).toBe("local");
+        expect(await read(claude)).toContain("vendor/typesec/.agents/skills/");
     });
 
     test("leaves broken blocks and symbolic links untouched", async () => {

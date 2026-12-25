@@ -15,6 +15,20 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-25 — Bun defaults and skill discovery
+
+The shared rules select Bun for workspace commands and link to the [Bun guide](rules/bun.md).
+By default, sync creates short skill entry points in `.agents/skills/` for Codex and `.claude/skills/` for Claude Code.
+Each points to the rules index and the full skill in the pinned submodule. The root instruction
+files still reference the rules index.
+If `.claude/skills` already links to `../.agents/skills`, sync updates the shared entries once.
+It warns and keeps any other link, including an absolute path to the same directory.
+
+- Migrate: run `bun typesec sync` interactively after updating the submodule. Review the changes to
+  existing skill entry points. Keep the submodule initialized.
+- Check: start a new session and confirm that the agent discovers `typesec-development`.
+  Follow both links and run sync again to check for skipped files.
+
 ## 2026-12-25 — Unit command line
 
 The draft package `@typesec/runner` is now `@unit/cli` in `packages/unit/cli`. The old name and its function `unit` no

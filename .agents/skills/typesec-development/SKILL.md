@@ -6,6 +6,7 @@ description: Use when implementing or reviewing a TypeSec project change, choosi
 # Develop with TypeSec
 
 Read the [standard](../../rules.md) first. Resolve conflicts in favor of TypeSec and report them.
+Use [Bun](../../rules/bun.md) for workspace commands and check built-in APIs before adding tooling.
 Identify the changed behavior, its owner and a check that would detect a regression.
 
 ## Find an existing solution
