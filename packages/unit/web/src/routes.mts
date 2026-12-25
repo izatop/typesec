@@ -34,7 +34,7 @@ export type RouteTable = Record<string, RouteHandlers>;
 export type Route = {
     /** The path for `Bun.serve`, for example `/users/:id`. */
     readonly pattern: string;
-    /** `undefined` means every method without a file of its own, except OPTIONS. */
+    /** `undefined` selects the fallback. OPTIONS and HEAD delegated to GET bypass it. */
     readonly method: Method | undefined;
     /** The name of the `[...name]` parameter. `Bun.serve` does not supply its value. */
     readonly catchAll: string | undefined;

@@ -13,7 +13,7 @@ describe("WebUnit routing", () => {
         finished = controller.with(() =>
             web.run({
                 package: packageJson,
-                environment: process.env,
+                env: {LISTEN: "127.0.0.1:0"},
                 path: "./",
             }),
         );

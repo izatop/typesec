@@ -1,6 +1,6 @@
 import {runtime, use} from "@typesec/runtime";
 import {assert, AssertionException, type TaskResult} from "@typesec/the";
-import {RunnableAbstract, type RunnableMeta} from "@typesec/unit";
+import {type EnvironmentMap, RunnableAbstract, type RunnableMeta} from "@typesec/unit";
 
 import type {WorkspacePackage} from "./workspace.mts";
 
@@ -22,6 +22,24 @@ export async function loadUnit({dir, manifest}: WorkspacePackage): Promise<Runna
     return unit;
 }
 
+/** Resolve each override against the same process snapshot, independent of declaration order. */
+function resolveEnv(environment?: EnvironmentMap): Bun.Env {
+    const source = Object.freeze({...Bun.env});
+    const env = {...source};
+
+    for (const [key, resolver] of Object.entries(environment ?? {})) {
+        const value = typeof resolver === "function" ? resolver(source[key], source) : resolver;
+
+        if (value == null) {
+            delete env[key];
+        } else {
+            env[key] = value;
+        }
+    }
+
+    return env;
+}
+
 /**
  * Runs a unit in a task of its own and ends the task when the runtime receives an exit signal.
  * An abort of the runtime does not reach its child tasks, so a unit that waits for its task would never stop.
@@ -37,7 +55,10 @@ export async function runUnit(unit: RunnableUnit, {dir, manifest}: WorkspacePack
     runtime().signal.addEventListener("abort", close, {once: true});
     controller.defer(() => runtime().signal.removeEventListener("abort", close));
 
-    const result = await controller.with(() => unit.run({package: manifest, path: dir, environment: Bun.env}));
+    const result = await controller.with(() =>
+        unit.run({package: manifest, path: dir, env: resolveEnv(unit.meta.environment)}),
+    );
+
     await closing;
 
     return result;

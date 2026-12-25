@@ -302,12 +302,14 @@ function collect(
 
         case "ClassDeclaration": {
             const local = name(node["id"]);
+            const kind = node["abstract"] ? "abstract class" : "class";
+
             add(local, {
                 name: local,
                 qualified: local,
                 kind: "class",
                 line: line(node["start"]),
-                signature: `class ${local}${normalize(source.slice(node["id"].end, node["body"].start))}`.trimEnd(),
+                signature: `${kind} ${normalize(source.slice(node["id"].start, node["body"].start))}`,
                 doc: own,
             });
 
@@ -363,7 +365,10 @@ function members(node: Node, owner: string, context: Context): RawSymbol[] {
         if (member["accessibility"] === "private" || member["accessibility"] === "protected") continue;
         if (member["computed"]) continue;
         if (member["key"]?.type === "PrivateIdentifier") continue;
-        if (member["type"] !== "MethodDefinition" && member["type"] !== "PropertyDefinition") continue;
+
+        const method = member["type"] === "MethodDefinition" || member["type"] === "TSAbstractMethodDefinition";
+
+        if (!method && member["type"] !== "PropertyDefinition") continue;
 
         if (member["kind"] === "constructor") {
             list.push(...parameters(member, owner, context));
@@ -374,7 +379,7 @@ function members(node: Node, owner: string, context: Context): RawSymbol[] {
         const key = name(member["key"]);
         const qualified = `${owner}.${key}`;
 
-        if (member["type"] === "MethodDefinition") {
+        if (method) {
             const accessor = member["kind"] === "get" || member["kind"] === "set";
             list.push({
                 name: key,

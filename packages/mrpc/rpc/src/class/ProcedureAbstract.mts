@@ -27,9 +27,17 @@ export abstract class ProcedureAbstract<TContext, TIn extends Schema, TOut exten
         return this.#handler;
     }
 
-    /** Checks the input, runs the handler and encodes the result for transport. */
+    /**
+     * Decodes the input, runs the handler and encodes the result for transport.
+     *
+     * @category rpc
+     */
     public abstract encode(context: TContext, raw: unknown): TRetEncoded;
 
-    /** Runs the handler without validation of the input and the result. */
+    /**
+     * Runs the handler without validation of the input and the result.
+     *
+     * @category rpc
+     */
     public abstract run(context: TContext, input: z.output<TIn>): TRet;
 }

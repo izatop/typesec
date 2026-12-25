@@ -957,7 +957,7 @@ Module: `@typesec/pipe`
 An error that indicates a failed pattern or predicate check in `refine`.
 
 ```text
-class RefinementErrorextends Error
+class RefinementError extends Error
 ```
 
 #### `RegularStep`
@@ -1259,7 +1259,7 @@ An error for an invalid state or transition.
 The cause can be an invalid definition, an unknown or ambiguous state, or a transition that the graph forbids.
 
 ```text
-class TransitionErrorextends Error
+class TransitionError extends Error
 ```
 
 #### `TransitionKey`

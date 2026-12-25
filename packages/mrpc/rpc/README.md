@@ -275,7 +275,7 @@ Reports a failure from the response to a query, with its code and validation iss
 `Client.query` throws this error.
 
 ```text
-class ClientErrorextends Error
+class ClientError extends Error
 ```
 
 #### `ClientFetchProtocol.query`
@@ -299,7 +299,7 @@ Sends queries as JSON in HTTP POST requests with `fetch`.
 The protocol does not support subscriptions.
 
 ```text
-class ClientFetchProtocolimplements IClientProtocol
+class ClientFetchProtocol implements IClientProtocol
 ```
 
 **Example**
@@ -544,6 +544,26 @@ A promise of the result for the procedures that a query selects from a domain.
 type PendingQuery<TDomain extends Domain<any, any>, Q extends PendingQueryRef<Domain.Infer<TDomain>>> = Promise< ClientResult<Domain.Infer<TDomain>, Q> >
 ```
 
+#### `ProcedureAbstract.encode`
+
+Module: `@mrpc/rpc`
+
+Decodes the input, runs the handler and encodes the result for transport.
+
+```text
+ProcedureAbstract.encode(context: TContext, raw: unknown): TRetEncoded
+```
+
+#### `ProcedureAbstract.run`
+
+Module: `@mrpc/rpc`
+
+Runs the handler without validation of the input and the result.
+
+```text
+ProcedureAbstract.run(context: TContext, input: z.output<TIn>): TRet
+```
+
 #### `ProcedureAbstract`
 
 Module: `@mrpc/rpc`
@@ -553,7 +573,7 @@ The method `encode` applies the input and output schemas for a transport.
 The method `run` calls the handler without them. To create a procedure, use `procedure`.
 
 ```text
-class ProcedureAbstract<TContext, TIn extends Schema, TOut extends Schema, TRet, TRetEncoded>
+abstract class ProcedureAbstract<TContext, TIn extends Schema, TOut extends Schema, TRet, TRetEncoded>
 ```
 
 #### `ProcedureAsync.encode`

@@ -10,7 +10,7 @@ describe("WebUnit error handling", () => {
     let finished: Promise<unknown>;
 
     beforeAll(async () => {
-        finished = controller.with(() => web.run({package: packageJson, environment: process.env, path: "./"}));
+        finished = controller.with(() => web.run({package: packageJson, env: {LISTEN: "127.0.0.1:0"}, path: "./"}));
 
         await web.started;
     });

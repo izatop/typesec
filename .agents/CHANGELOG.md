@@ -15,6 +15,24 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-25 — Unit environment and listening address
+
+The CLI resolves optional `UnitMeta.environment` entries before it calls `run`. Web, site and RPC
+units use [LISTEN](../packages/unit/web/doc/advanced-usage.md#select-the-listening-address) from the resolved environment.
+
+- Replace `context.environment` with `context.env`. Direct callers of `run` must supply the final `env`.
+  Remove empty meta maps and replace any old tuple entries with strings or synchronous resolvers.
+- Run `bun run check`. Start a web unit with `LISTEN=127.0.0.1:8080` and check a route on that address.
+
+## 2026-12-25 — Shared route pipelines
+
+The [unit skill](skills/typesec-unit/SKILL.md#share-checks-and-headers) now covers shared request
+checks, response headers and CORS. The unit guides include runnable examples for web and site routes.
+
+- Run `bun typesec sync` after updating the submodule. Review the new description of `typesec-unit`.
+- Check that your agent can find `typesec-unit` for a CORS task and open the
+  [shared pipeline example](../packages/unit/web/doc/advanced-usage.md#share-a-request-pipeline-across-routes).
+
 ## 2026-12-25 — Bun defaults and skill discovery
 
 The shared rules select Bun for workspace commands and link to the [Bun guide](rules/bun.md).

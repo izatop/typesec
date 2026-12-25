@@ -4,7 +4,7 @@ import {index, RunnableAbstract, type RunnableMeta, type RunningContext, unit} f
 /** Prints its context, waits until its task ends and prints each step of the shutdown. */
 class AppUnit extends RunnableAbstract<RunnableMeta> {
     public async run(context: RunningContext): Promise<null> {
-        const {APP_FAILURE} = context.environment as Record<string, string | undefined>;
+        const {APP_FAILURE} = context.env as Record<string, string | undefined>;
 
         if (APP_FAILURE) {
             throw new Error(APP_FAILURE);
@@ -27,4 +27,4 @@ class AppUnit extends RunnableAbstract<RunnableMeta> {
     }
 }
 
-export const app = unit(AppUnit, {indexer: index(import.meta), environment: {}});
+export const app = unit(AppUnit, {indexer: index(import.meta)});

@@ -13,7 +13,7 @@ describe("RPCUnit queries", () => {
     let origin: string;
 
     beforeAll(async () => {
-        finished = controller.with(() => rpc.run({package: {}, environment: process.env, path: "./"}));
+        finished = controller.with(() => rpc.run({package: {}, env: {LISTEN: "127.0.0.1:0"}, path: "./"}));
         const server = await Promise.race([rpc.server, finished.then(() => Promise.reject(new Error("Not started")))]);
         origin = server.url.origin;
     });

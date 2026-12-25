@@ -144,7 +144,7 @@ Module: `@typesec/runtime`
 Runs the entry task and manages the host for the selected environment.
 
 ```text
-class RuntimeControllerextends TaskController
+class RuntimeController extends TaskController
 ```
 
 #### `TaskController.abort`
@@ -284,7 +284,7 @@ Module: `@typesec/runtime`
 Tracks child tasks and manages the cancellation signal and resources for a task.
 
 ```text
-class TaskControllerextends AsyncDisposableStack
+class TaskController extends AsyncDisposableStack
 ```
 
 #### `TaskStack`

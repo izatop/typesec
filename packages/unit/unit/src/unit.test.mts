@@ -4,7 +4,7 @@ import {isXEqualToY, isXExtendsOfY} from "@typesec/the/test";
 
 import {type TestMetadata, TestUnit} from "./test/TestUnit.mts";
 import {unit} from "./unit.mts";
-import {UnitAbstract} from "./UnitAbstract.mts";
+import {UnitAbstract, type UnitMeta} from "./UnitAbstract.mts";
 
 describe("unit", () => {
     it("construct", () => {
@@ -21,7 +21,7 @@ describe("unit", () => {
 
         const labeled = unit(OptionalUnit, {payload: 1, label: "one"});
 
-        expect(isXEqualToY<typeof labeled.meta, Meta>(true)).toBe(true);
+        expect(isXEqualToY<typeof labeled.meta, Meta & UnitMeta>(true)).toBe(true);
         expect(labeled.meta).toEqual({payload: 1, label: "one"});
         expect(unit(OptionalUnit, {payload: 1}).meta).toEqual({payload: 1});
     });

@@ -59,9 +59,7 @@ describe("WebUnit statuses", () => {
     it("rejects a code that is not an error", () => {
         const {indexer} = web.meta;
 
-        expect(() => unit(WebUnit, {indexer, environment: {}, statuses: {PaymentRequiredException: 200}})).toThrow(
-            z.ZodError,
-        );
+        expect(() => unit(WebUnit, {indexer, statuses: {PaymentRequiredException: 200}})).toThrow(z.ZodError);
     });
 });
 
@@ -95,8 +93,8 @@ describe("WebUnit.run", () => {
         }
 
         const indexer = new PathIndexer({dir, path: join(dir, "@indexer.mts")} as ImportMeta);
-        const broken = unit(WebUnit, {indexer, environment: {}});
+        const broken = unit(WebUnit, {indexer});
 
-        await expect(broken.run({package: {}, path: dir, environment: {}})).rejects.toThrow(message);
+        await expect(broken.run({package: {}, path: dir, env: {}})).rejects.toThrow(message);
     });
 });

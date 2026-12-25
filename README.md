@@ -169,7 +169,8 @@ the resources of the task and then its own.
 - `spawn(label)` creates a child controller. The label appears in the task path that `TaskController.getPath(error)`
   returns.
 - `with(fn, controller)` calls a function in the context of a controller. It always returns a promise.
-- `heartbeat()` and `watch()` return promises that resolve when the controller is disposed.
+- `watch()` returns a promise that resolves when the controller is disposed. Use `heartbeat()` to group
+  watches and `heartbeat().watch(value)` to resolve a watch with a value.
 - A controller is an `AsyncDisposableStack`. Register cleanup with `use`, `adopt` or `defer`.
 
 ### Cancellation

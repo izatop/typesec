@@ -1,13 +1,17 @@
 import {type LoadedRoute, type Method, type RouteHandler, type RouteTable, WebUnit} from "@unit/web";
 
 /**
- * Describes a web unit for a site that people and search engines visit.
- * It handles the same route files as `WebUnit` and gives each page one address:
- * `/users/` redirects to `/users` with the status 308 if the route `/users` exists. The redirect keeps the query.
- * For an API, use `WebUnit`, which answers 404 to an address with an extra slash.
+ * Extends `WebUnit` with 308 redirects that remove a trailing slash.
+ * For example, `/users/?page=2` redirects to `/users?page=2`. The redirect preserves the query.
+ * The unit skips the root, wildcard patterns and patterns with a matching nested wildcard.
+ * It uses the same settings and request pipelines as `WebUnit`.
+ *
+ * A redirect sets `Location` directly. It bypasses the route pipeline and its response headers.
+ * An explicit OPTIONS handler also gets a redirect for the path with a trailing slash.
+ * Send CORS preflight requests to the canonical path.
  *
  * @category unit
- * @example unit(SiteUnit, {indexer: index(import.meta), environment: {}})
+ * @example const site = unit(SiteUnit, {indexer})
  * @see WebUnit
  */
 export class SiteUnit extends WebUnit {
@@ -16,8 +20,9 @@ export class SiteUnit extends WebUnit {
     }
 
     /**
-     * Adds a redirect from the address with a final slash to each route.
-     * A catch-all route gets no redirect, because the slash can be a part of its value.
+     * Adds a redirect for each method in the route table of an eligible path.
+     * A literal `pattern + "/*"` entry suppresses the redirect for every method,
+     * even when the wildcard handles only OPTIONS. The comparison includes parameter names.
      *
      * @category unit
      */

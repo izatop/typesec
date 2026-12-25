@@ -15,7 +15,7 @@ import {createQuerySchema, QueryException, readQuery} from "./query.mts";
  * an MRPC client at its path. A file that exports a pipeline created with `pipe` is an ordinary route.
  *
  * @category unit
- * @example unit(RPCUnit, {indexer: index(import.meta), environment: {}})
+ * @example unit(RPCUnit, {indexer: index(import.meta)})
  * @see WebUnit
  */
 export class RPCUnit extends WebUnit {

@@ -3,9 +3,9 @@ import {mkdtemp, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 
-import {RunnableAbstract} from "@typesec/unit";
+import {index, RunnableAbstract, type RunnableMeta, type RunningContext, unit} from "@typesec/unit";
 
-import {loadUnit} from "./run.mjs";
+import {loadUnit, runUnit} from "./run.mjs";
 
 const app = path.join(import.meta.dir, "test/app/app.mts");
 
@@ -50,5 +50,62 @@ describe("loadUnit", () => {
         const loading = load({name: "@app/web", module: "./main.mts"}, source);
 
         await expect(loading).rejects.toThrow("must export one runnable unit, but it exports 2");
+    });
+});
+
+class Probe extends RunnableAbstract<RunnableMeta> {
+    received?: Bun.Env;
+
+    public async run({env}: RunningContext): Promise<null> {
+        this.received = env;
+
+        return null;
+    }
+}
+
+describe("runUnit", () => {
+    const indexer = index(import.meta);
+
+    test("resolves each entry from the original environment without changing the process", async () => {
+        const original = Bun.env.NODE_ENV;
+        const zone = Bun.env.TZ;
+        const probe = unit(Probe, {
+            indexer,
+            environment: {
+                NODE_ENV: "local",
+                TZ: (value, env) => `${env.NODE_ENV}/${value}`,
+            },
+        });
+
+        await runUnit(probe, {dir, manifest: {name: "probe"}});
+
+        expect(probe.received?.NODE_ENV).toBe("local");
+        expect(probe.received?.TZ).toBe(`${original}/${zone}`);
+        expect(Bun.env.NODE_ENV).toBe(original);
+        expect(Bun.env.TZ).toBe(zone);
+    });
+
+    test("removes nullish results and preserves empty strings", async () => {
+        const probe = unit(Probe, {indexer, environment: {NODE_ENV: () => null, TZ: () => ""}});
+
+        await runUnit(probe, {dir, manifest: {name: "probe"}});
+
+        expect(probe.received).not.toHaveProperty("NODE_ENV");
+        expect(probe.received?.TZ).toBe("");
+    });
+
+    test("does not run after a resolver throws", async () => {
+        const probe = unit(Probe, {
+            indexer,
+            environment: {
+                TZ: () => {
+                    throw new Error("invalid zone");
+                },
+            },
+        });
+
+        await expect(runUnit(probe, {dir, manifest: {name: "probe"}})).rejects.toThrow("invalid zone");
+
+        expect(probe.received).toBeUndefined();
     });
 });

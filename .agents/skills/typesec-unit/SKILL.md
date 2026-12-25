@@ -1,6 +1,6 @@
 ---
 name: typesec-unit
-description: Write, test or run TypeSec units. Use when declaring a web, site or RPC unit, adding route files, creating a custom runnable unit class or starting a package with unit run.
+description: Write, test or run TypeSec units. Use for web, site or RPC units, file routes, shared request pipelines, CORS, response headers, custom unit classes and unit run.
 ---
 
 # Write and run a unit
@@ -42,11 +42,11 @@ Use an existing class before you write a new one. For MRPC endpoints, follow the
 
     import indexer from "./routes/@indexer.mjs";
 
-    export const web = unit(WebUnit, {indexer, environment: {}});
+    export const web = unit(WebUnit, {indexer});
     ```
 
 3. Export a pipeline by default from each route file, such as `src/routes/users/[id]/@get.mts`.
-   Create it with `web.pipe`. The last step must return a `Response`.
+   Start with `web.pipe` or extend a shared pipeline. The last step must return a `Response` or a promise of one.
 
     ```ts
     import {schema} from "@typesec/pipe";
@@ -62,7 +62,35 @@ Use an existing class before you write a new one. For MRPC endpoints, follow the
 
 4. Set `"exports": {".": "./src/web.mts"}` in `package.json`. Declare the imported packages as dependencies.
 
-The current `run` of these classes does not read `environment`. Pass `{}` and validate variables in your own code.
+### Configure the environment
+
+Read `context.env` inside `run`. The CLI applies [optional overrides](../../../packages/unit/unit/doc/advanced-usage.md#resolve-environment-variables)
+from `meta.environment` to a copy of `Bun.env`. A resolver receives the original value and environment.
+For web, site and RPC units, use [LISTEN](../../../packages/unit/web/doc/advanced-usage.md#select-the-listening-address)
+for a port, host and port or Unix socket. Use `environment: {LISTEN: () => "0"}` for a free port with the CLI.
+Direct calls to `run` must pass the final `env`, for example `env: {LISTEN: "127.0.0.1:0"}` in an HTTP test.
+
+### Share checks and headers
+
+When routes share request checks or response headers, define a named pipeline outside `routes`.
+For example, put this in `src/base.mts`.
+
+```ts
+import {web} from "./web.mjs";
+
+export const base = web.pipe((request) => ({request, headers: new Headers({"cache-control": "no-store"})}));
+```
+
+Import `base` in each route and export a branch such as
+`export default base.pipe(({headers}) => Response.json({ok: true}, {headers}));`.
+Each `.pipe` creates a new pipeline. Reuse the base and create mutable headers per request.
+Keep the headers in the value passed between steps until the route builds the response.
+
+For CORS, branch `@options.mts` from the base before authentication or body validation.
+See the [GET and preflight example](../../../packages/unit/web/doc/advanced-usage.md#share-a-request-pipeline-across-routes).
+To add headers to responses for thrown errors, [extend WebUnit](../../../packages/unit/unit/doc/advanced-usage.md#extend-a-web-unit).
+The same pattern works with `site.pipe`. The [308 redirects of SiteUnit](../../../packages/unit/site/doc/advanced-usage.md#check-the-redirect)
+bypass route pipelines. Use the canonical path for preflight requests.
 
 ### Name the route files
 
@@ -77,7 +105,9 @@ The current `run` of these classes does not read `environment`. Pass `{}` and va
 
 Export `indexer.meta({alias: ".well-known"})` by default from `@metadata.mts` to rename its directory.
 The indexer ignores tests, type declarations and names that start with a dot. Put helpers outside `routes`.
-If only method files exist, other methods get the status 405.
+On a path without a wildcard or a fallback, unsupported methods other than OPTIONS get 405.
+GET also handles HEAD by default.
+An OPTIONS request without its own handler can reach `[...path]/@options.mts`.
 The unit checks all file names and default exports before the server starts.
 
 ### Return errors
@@ -89,7 +119,8 @@ To change the response, override `createErrorResponse` in a subclass.
 
 ## Write a custom unit
 
-Extend `RunnableAbstract` and implement `run`. Extend `RunnableMeta` with the settings of the class.
+[Extend RunnableAbstract](../../../packages/unit/unit/doc/advanced-usage.md#define-a-runnable-unit) and implement `run`.
+Extend `RunnableMeta` with the settings of the class.
 
 ```ts
 import {use, watch} from "@typesec/runtime";
@@ -110,12 +141,12 @@ export class TickerUnit extends RunnableAbstract<TickerMeta> {
     }
 }
 
-export const ticker = unit(TickerUnit, {indexer: index(import.meta), environment: {}, interval: 1000});
+export const ticker = unit(TickerUnit, {indexer: index(import.meta), interval: 1000});
 ```
 
 - Acquire resources in `run`, not in the constructor or at module level. An import must not start work.
 - Register cleanup with `use().defer` or `use().use` immediately after you acquire a resource.
-- For a unit that runs until shutdown, wait with `watch()` or `heartbeat()`. Both end when the task is disposed.
+- For a unit that runs until shutdown, use `await watch()` or `return heartbeat().watch(null)`.
   A loop that does not observe this event prevents shutdown.
 - A pending promise does not keep the process alive. A server, timer or open connection does.
 - For a unit that finishes its work, return after the last operation. The process then exits with code 0.
@@ -132,7 +163,7 @@ NODE_ENV=development bun unit run @app/web
 ```
 
 The entry point of the package must export exactly one runnable unit. The package must belong to the workspace.
-`NODE_ENV` is required. On `SIGINT` or `SIGTERM`, the command disposes of the task and waits for cleanup.
+`NODE_ENV` is required. Outside test mode, the command disposes of the task on `SIGINT` or `SIGTERM` and waits for cleanup.
 See the [command guide](../../../packages/unit/cli/doc/quick-start.md) for package search, `.env` files and exit codes.
 
 Do not call `main` in the module that exports the unit. The command calls it.
@@ -150,11 +181,13 @@ import {ticker} from "./ticker.mjs";
 
 test("stops when its task ends", async () => {
     await using controller = runtime().spawn("Ticker");
-    const finished = controller.with(() => ticker.run({package: {}, path: import.meta.dir, environment: Bun.env}));
+
+    const finished = controller.with(() => ticker.run({package: {}, path: import.meta.dir, env: Bun.env}));
 
     expect(Bun.peek.status(finished)).toBe("pending");
 
     await controller.disposeAsync();
+
     expect(await finished).toBeNull();
 });
 ```

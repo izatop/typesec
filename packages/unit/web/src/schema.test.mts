@@ -3,7 +3,7 @@ import {describe, expect, it} from "bun:test";
 import {isXEqualToY} from "@typesec/the/test";
 import z from "zod";
 
-import {type Method, type PathSegment, RoutePathSchema} from "./schema.mts";
+import {ListenSchema, type Method, type PathSegment, RoutePathSchema} from "./schema.mts";
 
 describe("RoutePathSchema", () => {
     const users = {type: "static", name: "users"} as const;
@@ -84,5 +84,41 @@ describe("RoutePathSchema", () => {
 
         expect(error?.issues).toHaveLength(1);
         expect(error?.issues[0]?.message).toStartWith(message);
+    });
+});
+
+describe("ListenSchema", () => {
+    it.each([
+        [undefined, {}],
+        ["0", {port: 0}],
+        ["65535", {port: 65535}],
+        [":8080", {port: 8080}],
+        ["localhost:3000", {hostname: "localhost", port: 3000}],
+        ["127.0.0.1:0", {hostname: "127.0.0.1", port: 0}],
+        ["[::1]:9000", {hostname: "::1", port: 9000}],
+        ["/tmp/app.sock", {unix: "/tmp/app.sock"}],
+        ["unix:/tmp/app.sock", {unix: "/tmp/app.sock"}],
+    ] as const)("parses LISTEN %s", (value, options) => {
+        expect(ListenSchema.parse(value)).toEqual(options);
+    });
+
+    it.each([
+        "",
+        "-1",
+        "65536",
+        "host:65536",
+        "[::1]:65536",
+        "/tmp/bad\0path",
+        "3.5",
+        "localhost",
+        "bad host:80",
+        "host:",
+        "[bad]:42",
+        "::1:80",
+        "unix:",
+        "unix:relative",
+        "http://localhost:80",
+    ])("rejects invalid LISTEN %s", (value) => {
+        expect(() => ListenSchema.parse(value)).toThrow("LISTEN");
     });
 });

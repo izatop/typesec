@@ -63,6 +63,41 @@ describe("extract", () => {
         expect(find(source, "array.group")?.doc.description).toBe("On the member.");
     });
 
+    test("keeps class type parameters and spaces before extends and implements", () => {
+        const source = [
+            "export class Base {}",
+            "export class Child extends Base {}",
+            "export class Service implements Disposable {}",
+            "export class Box<T> extends Base implements Container<T> {}",
+        ].join("\n");
+
+        const {declared} = read(source);
+
+        expect(declared.get("Base")?.[0]?.signature).toBe("class Base");
+        expect(declared.get("Child")?.[0]?.signature).toBe("class Child extends Base");
+        expect(declared.get("Service")?.[0]?.signature).toBe("class Service implements Disposable");
+        expect(declared.get("Box")?.[0]?.signature).toBe("class Box<T> extends Base implements Container<T>");
+    });
+
+    test("indexes the public method a subclass must implement", () => {
+        const source = [
+            "export abstract class Worker<T> {",
+            "    /** Starts the task. */",
+            "    public abstract run(context: T): Promise<void>;",
+            "    protected abstract stop(): void;",
+            "}",
+        ].join("\n");
+
+        const members = read(source).declared.get("Worker");
+
+        expect(members?.map((item) => item.signature)).toEqual([
+            "abstract class Worker<T>",
+            "Worker.run(context: T): Promise<void>",
+        ]);
+
+        expect(members?.[1]?.doc.description).toBe("Starts the task.");
+    });
+
     test("collapses overloaded class methods the same way", () => {
         const source = [
             "export class Parser {",

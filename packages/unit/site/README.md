@@ -6,7 +6,51 @@ Web unit for sites that people and search engines visit.
 
 ## Table of contents
 
+- [Advanced usage](#advanced-usage)
 - [API reference](#api-reference)
+
+## Advanced usage
+
+### Configure a site
+
+`SiteUnit` inherits `indexer`, `environment` and `statuses` from `WebUnit`. It adds redirects for
+paths with a trailing slash. Configure the address through [LISTEN](../web/doc/advanced-usage.md#select-the-listening-address).
+The example uses the value from the environment or defaults to a local TCP address.
+
+Use the [web route indexer](../web/doc/advanced-usage.md#share-a-request-pipeline-across-routes).
+Create the package entry point in `src/site.mts`.
+
+```ts
+import {unit} from "@typesec/unit";
+import {SiteUnit} from "@unit/site";
+
+import indexer from "./routes/@indexer.mjs";
+
+export const site = unit(SiteUnit, {indexer, environment: {LISTEN: (value) => value ?? "127.0.0.1:3000"}});
+export const base = site.pipe((request) => ({request, headers: new Headers({"cache-control": "no-store"})}));
+```
+
+Export a branch of `base` from `src/routes/users/@get.mts`.
+
+```ts
+import {base} from "../../site.mjs";
+
+export default base.pipe(({headers}) => new Response("Users", {headers}));
+```
+
+### Check the redirect
+
+Request `/users/?page=2` with redirect following disabled. Expect 308 and `Location: /users?page=2`.
+The redirect bypasses `base`. A request to `/users?page=2` runs the pipeline and returns 200 with
+`Cache-Control: no-store`.
+
+- The root and wildcard routes keep the trailing slash. For example, `/files/a/` gives
+  `request.params.path` the value `a/` for `files/[...path].mts`.
+- An exact nested wildcard pattern suppresses redirects for every method on the parent path.
+  With `docs.mts` and only `docs/[...path]/@options.mts` below it, `GET /docs/` returns 404.
+  Use the same parameter names in the parent and the wildcard pattern.
+- Use the canonical URL for preflight requests. With `users/@options.mts`, `OPTIONS /users/`
+  returns a redirect. Only `OPTIONS /users` reaches that handler.
 
 ## API reference
 
@@ -16,19 +60,23 @@ Web unit for sites that people and search engines visit.
 
 Module: `@unit/site`
 
-Describes a web unit for a site that people and search engines visit.
-It handles the same route files as `WebUnit` and gives each page one address:
-`/users/` redirects to `/users` with the status 308 if the route `/users` exists. The redirect keeps the query.
-For an API, use `WebUnit`, which answers 404 to an address with an extra slash.
+Extends `WebUnit` with 308 redirects that remove a trailing slash.
+For example, `/users/?page=2` redirects to `/users?page=2`. The redirect preserves the query.
+The unit skips the root, wildcard patterns and patterns with a matching nested wildcard.
+It uses the same settings and request pipelines as `WebUnit`.
+
+A redirect sets `Location` directly. It bypasses the route pipeline and its response headers.
+An explicit OPTIONS handler also gets a redirect for the path with a trailing slash.
+Send CORS preflight requests to the canonical path.
 
 ```text
-class SiteUnitextends WebUnit
+class SiteUnit extends WebUnit
 ```
 
 **Example**
 
 ```ts
-unit(SiteUnit, {indexer: index(import.meta), environment: {}});
+const site = unit(SiteUnit, {indexer});
 ```
 
 See also: WebUnit

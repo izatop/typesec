@@ -4,4 +4,4 @@ import indexer from "./routes/@indexer.mts";
 import {SiteTestUnit} from "./SiteTestUnit.mts";
 
 /** The unit that the test routes belong to. */
-export const site = unit(SiteTestUnit, {indexer, environment: {}});
+export const site = unit(SiteTestUnit, {indexer});

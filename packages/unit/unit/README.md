@@ -6,7 +6,105 @@ Unit declaration framework.
 
 ## Table of contents
 
+- [Advanced usage](#advanced-usage)
 - [API reference](#api-reference)
+
+## Advanced usage
+
+### Define a runnable unit
+
+Use `UnitAbstract` for a description. To run a task with `unit run`, extend `RunnableAbstract`
+and implement `run`. The class declares its settings in the meta type. The `unit` factory checks
+the settings at compile time and passes them to the constructor.
+
+This example exports a timer from `src/ticker.mts`. Importing the module creates the unit.
+The timer starts only when the task runs.
+
+```ts
+import {use, watch} from "@typesec/runtime";
+import {index, RunnableAbstract, type RunnableMeta, type RunningContext, unit} from "@typesec/unit";
+
+type TickerMeta = RunnableMeta & {readonly intervalMs: number};
+
+class TickerUnit extends RunnableAbstract<TickerMeta> {
+    public async run(context: RunningContext): Promise<null> {
+        const timer = setInterval(() => console.log(context.path), this.meta.intervalMs);
+        use().defer(() => clearInterval(timer));
+
+        await watch();
+
+        return null;
+    }
+}
+
+export const ticker = unit(TickerUnit, {indexer: index(import.meta), intervalMs: 1000});
+```
+
+Set the package entry point to `./src/ticker.mts` and [run the package](../cli/doc/quick-start.md)
+in development mode. The unit prints its package directory once per second. On `SIGINT`, the CLI
+disposes of the task. This clears the timer and resolves `watch()`.
+
+### Extend a web unit
+
+For HTTP routes, extend `WebUnit` to keep its route loader, server and shutdown behavior.
+If only a group of routes needs the same steps, use a
+[shared pipeline](../web/doc/advanced-usage.md#share-a-request-pipeline-across-routes).
+Use a subclass when the same headers must also appear on responses to exceptions.
+
+In the web example, replace `src/web.mts` with this entry point.
+
+```ts
+import {unit} from "@typesec/unit";
+import {WebUnit} from "@unit/web";
+
+import indexer from "./routes/@indexer.mjs";
+
+class ApiUnit extends WebUnit {
+    public readonly base = this.pipe((request) => ({request, headers: this.addHeaders(new Headers())}));
+
+    protected override createErrorResponse(cause: unknown): Response {
+        const response = super.createErrorResponse(cause);
+        this.addHeaders(response.headers);
+
+        return response;
+    }
+
+    protected addHeaders(headers: Headers): Headers {
+        headers.set("access-control-allow-origin", "https://app.example.com");
+        headers.set("cache-control", "no-store");
+        headers.append("vary", "Origin");
+
+        return headers;
+    }
+}
+
+export const web = unit(ApiUnit, {indexer});
+```
+
+In `src/base.mts`, replace the declaration of `base` with `export const base = web.base;`.
+Keep the version check and both route files. Each call to `base.pipe(...)` extends the same
+initial step. A route that starts with `web.pipe(...)` skips that step.
+
+Repeat `GET /users/42` without `X-API-Version`. The response now includes the allowed origin
+and `Cache-Control: no-store` with status 400. Calling `super.createErrorResponse` preserves the
+status and error headers such as `Retry-After`. The method receives only the error. This example
+uses a fixed origin. Responses such as a router-generated 405 do not pass through this method.
+
+### Resolve environment variables
+
+Any unit can declare `meta.environment`. The CLI takes a snapshot of `Bun.env` before calling
+`run` and passes the resolved copy in `context.env`. The process environment stays unchanged.
+
+- Omit the map or an individual key to inherit the corresponding process values.
+- Use a string for a fixed value, including an empty string.
+- Use a synchronous resolver for a computed value. It receives the original value (possibly
+  `undefined`) and the original environment. It cannot read another resolver's output.
+- Return `null` or `undefined` to remove the key from the copy. Throw to stop startup.
+
+For example, `environment: {LISTEN: (value, env) => env.NODE_ENV === "test" ? "0" : value}`
+requests a free port in test mode. The [web unit](../web/doc/advanced-usage.md#select-the-listening-address)
+declares `LISTEN` in `Bun.Env`. Declare additional keys in your package's augmentation of `Bun.Env`.
+Direct calls to `run` bypass the CLI. The caller supplies the final `env` object.
 
 ## API reference
 
@@ -137,26 +235,40 @@ export default index(import.meta);
 
 Module: `@typesec/unit`
 
-The environment entries that a runnable unit declares.
-Each entry is a pair of a string and an `EnvironmentValue`.
+Maps keys declared in `Bun.Env` to overrides for one unit.
+The CLI evaluates the resolvers independently. Omitted keys retain their original values.
 
 ```text
-type EnvironmentMap = Rec<string, [string, EnvironmentValue]>
+type EnvironmentMap = Partial<Rec<keyof Bun.Env, EnvironmentResolver>>
 ```
 
-See also: RunnableMeta
+See also: UnitMeta, EnvironmentResolver
 
-#### `EnvironmentValue`
+#### `EnvironmentResolver`
 
 Module: `@typesec/unit`
 
-A value of an environment entry or a function that creates it from a string.
+Overrides one variable with a string or a synchronous function.
+The function receives the original value or `undefined` and the original environment.
+Return a string to set the variable, or `null` or `undefined` to remove it from the unit's copy.
 
 ```text
-type EnvironmentValue<T = unknown> = T | Fn<[value: string], T>
+type EnvironmentResolver = string | Fn<[value: Optional<string>, env: Bun.Env], Nullish<string>>
 ```
 
 See also: EnvironmentMap
+
+#### `RunnableAbstract.run`
+
+Module: `@typesec/unit`
+
+Starts the unit with the package information and environment supplied by the caller.
+Resolve with a disposable resource, `null` or `undefined` when the task finishes.
+Reject the promise if startup fails.
+
+```text
+RunnableAbstract.run(context: RunningContext): Promise<TaskResult>
+```
 
 #### `RunnableAbstract`
 
@@ -164,10 +276,12 @@ Module: `@typesec/unit`
 
 Stores the meta of a unit that can run as a task.
 Extend this class and implement `run` to define a kind of runnable unit.
+Add class-specific settings to a type that extends `RunnableMeta`.
+Acquire resources in `run` so that importing the unit does not start the task.
 If the unit only describes something and does not run, extend `UnitAbstract`.
 
 ```text
-class RunnableAbstract<T extends RunnableMeta> extends UnitAbstract<T>
+abstract class RunnableAbstract<T extends RunnableMeta> extends UnitAbstract<T>
 ```
 
 See also: UnitAbstract
@@ -176,10 +290,11 @@ See also: UnitAbstract
 
 Module: `@typesec/unit`
 
-The meta of a runnable unit: an indexer for its modules and its environment entries.
+Declares the module indexer required by a runnable unit.
+The optional `environment` setting comes from `UnitMeta`.
 
 ```text
-type RunnableMeta = { indexer: PathIndexer; environment: EnvironmentMap; }
+type RunnableMeta = { indexer: PathIndexer; }
 ```
 
 See also: RunnableAbstract
@@ -189,9 +304,11 @@ See also: RunnableAbstract
 Module: `@typesec/unit`
 
 The package data, path and environment variables that a unit receives when it starts.
+The CLI supplies the package manifest, its absolute directory and a copy of `Bun.env`
+with the unit's overrides applied. Direct callers supply the final `env` themselves.
 
 ```text
-type RunningContext = { package: Rec<string, unknown>; path: string; environment: Bun.Env; }
+type RunningContext = { package: Rec<string, unknown>; path: string; env: Bun.Env; }
 ```
 
 See also: RunnableAbstract.run
@@ -214,7 +331,7 @@ Stores the meta of a unit.
 Extend this class to define a kind of unit.
 
 ```text
-class UnitAbstract<T extends Rec>
+abstract class UnitAbstract<U extends Rec, T extends U & UnitMeta = U & UnitMeta>
 ```
 
 See also: unit
@@ -229,11 +346,24 @@ The constructor arguments of a unit class.
 type UnitConstructorArgs<T extends Rec> = [meta: T]
 ```
 
+#### `UnitMeta`
+
+Module: `@typesec/unit`
+
+Settings available to every unit, including units with their own meta type.
+The CLI resolves the optional environment overrides before calling `run`.
+
+```text
+type UnitMeta = { environment?: EnvironmentMap; }
+```
+
+See also: EnvironmentMap
+
 #### `Unit`
 
 Module: `@typesec/unit`
 
-An object that holds the arguments of a unit.
+Wraps arguments in an `args` field. The `unit` factory returns a class instance.
 
 ```text
 type Unit<T> = {args: T}
@@ -244,6 +374,8 @@ type Unit<T> = {args: T}
 Module: `@typesec/unit`
 
 Creates a unit of the specified class from its description.
+TypeScript checks the description against the constructor. The factory calls the constructor
+with the description and returns the instance. It does not call `run`.
 
 ```text
 function unit<T extends Rec, TUnit extends UnitAbstract<T>>( ctor: Constructor<TUnit, UnitConstructorArgs<T>>, description: NoInfer<T>, ): TUnit
@@ -252,7 +384,7 @@ function unit<T extends Rec, TUnit extends UnitAbstract<T>>( ctor: Constructor<T
 **Example**
 
 ```ts
-unit(WebUnit, {indexer, environment: {}});
+unit(WebUnit, {indexer});
 ```
 
 See also: UnitAbstract

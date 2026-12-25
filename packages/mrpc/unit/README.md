@@ -29,7 +29,7 @@ The unit finds the RPC endpoints in route files, as `WebUnit` does. This example
 
     import indexer from "./routes/@indexer.mjs";
 
-    export const rpc = unit(RPCUnit, {indexer, environment: {}});
+    export const rpc = unit(RPCUnit, {indexer});
     ```
 
 3. Export the endpoint from `routes/rpc/@post.mts`. The second argument creates the context of the procedures:
@@ -90,13 +90,13 @@ It handles the same route files as `WebUnit`. A file that exports the result of 
 an MRPC client at its path. A file that exports a pipeline created with `pipe` is an ordinary route.
 
 ```text
-class RPCUnitextends WebUnit
+class RPCUnit extends WebUnit
 ```
 
 **Example**
 
 ```ts
-unit(RPCUnit, {indexer: index(import.meta), environment: {}});
+unit(RPCUnit, {indexer: index(import.meta)});
 ```
 
 See also: WebUnit

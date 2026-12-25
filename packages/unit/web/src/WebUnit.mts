@@ -7,10 +7,11 @@ import type {BunRequest} from "bun";
 import {DEFAULT_STATUSES, toHeaders, toStatus} from "./errors.mts";
 import {pipe} from "./pipelines.mts";
 import {assignCatchAll, createRoutes, type LoadedRoute, loadRoutes, type RouteTable} from "./routes.mts";
-import {type ErrorStatuses, ErrorStatusesSchema} from "./schema.mts";
+import {type ErrorStatuses, ErrorStatusesSchema, ListenSchema} from "./schema.mts";
 
 /**
- * The meta of a web unit.
+ * Configures route discovery and the HTTP status codes for errors.
+ * Set `environment.LISTEN` to override the listening address when the CLI starts the unit.
  *
  * @category unit
  * @see WebUnit
@@ -22,14 +23,21 @@ export type WebUnitMeta = RunnableMeta & {
 
 /**
  * Describes a web unit and creates pipelines for its requests.
+ * The default server reads `context.env.LISTEN`. Use a port, `host:port`, `[IPv6]:port`,
+ * `unix:/path` or an absolute socket path. Port 0 requests a free port.
+ * If LISTEN is absent, Bun selects the address. Invalid values prevent startup.
  *
- * Each file that the indexer finds is a route. Its default export is a pipeline created with `pipe`:
+ * Each indexed module must export a route pipeline by default. Start it with `web.pipe`
+ * or extend a shared pipeline created with that method. Keep shared modules outside the route directory.
  *
  * - `users.mts` and `users/index.mts` handle `/users` for each method without a file of its own, except OPTIONS.
- * - `users/@get.mts` handles only GET. Other methods without a file get the status 405.
+ * - `users/@get.mts` handles GET and, unless there is an explicit HEAD handler, HEAD.
  * - `users/[id].mts` puts the path segment in `request.params.id`.
  * - `files/[...path].mts` puts the rest of the path in `request.params.path`.
- * - `[...path]/@options.mts` handles OPTIONS for all paths without an `@options.mts` file of their own.
+ * - `[...path]/@options.mts` handles OPTIONS for paths without a more specific OPTIONS handler.
+ *
+ * For a path without a wildcard or a fallback, unsupported methods other than OPTIONS get 405.
+ * The router builds that response before the pipeline runs.
  *
  * If a step throws an error, the unit logs it and sends an empty response with the status code for its class:
  * 400 for `ZodError`, the usual code for each exception from `@typesec/the/errors`, such as 404 for
@@ -38,20 +46,24 @@ export type WebUnitMeta = RunnableMeta & {
  * Subclasses have the code of their base class. To set the code of another class, use `statuses`.
  *
  * @category unit
- * @example unit(WebUnit, {indexer: index(import.meta), environment: {}})
- * @example unit(WebUnit, {indexer, environment: {}, statuses: {PaymentRequiredException: 402}})
+ * @example const web = unit(WebUnit, {indexer})
+ * @example const testWeb = unit(WebUnit, {indexer, environment: {LISTEN: () => "0"}})
+ * @example unit(WebUnit, {indexer, statuses: {PaymentRequiredException: 402}})
  */
 export class WebUnit extends RunnableAbstract<WebUnitMeta> {
     readonly #logger = wrap(this);
     readonly #statuses = ErrorStatusesSchema.parse({...DEFAULT_STATUSES, ...this.meta.statuses});
 
     /**
-     * Starts a pipeline that accepts a request.
-     * The first step receives the request, and the steps between can return any type.
-     * You can call `run` only when the last step returns a `Response`.
+     * Starts a route pipeline with the request from `Bun.serve`.
+     * Use a shared first step for checks and response headers. Each call to `.pipe` creates
+     * a new branch and keeps the previous pipeline unchanged. The final step must return
+     * a `Response` or a promise of one. The unit checks the result when the route runs.
      *
      * @category unit
-     * @example export default web.pipe((request) => new Response(request.url))
+     * @example
+     * const base = web.pipe((request) => ({request, headers: new Headers({"cache-control": "no-store"})}))
+     * export default base.pipe(({request, headers}) => new Response(request.url, {headers}))
      */
     public readonly pipe = pipe;
 
@@ -71,8 +83,8 @@ export class WebUnit extends RunnableAbstract<WebUnitMeta> {
         return hb.watch(null);
     }
 
-    protected createServer(_context: RunningContext, routes: LoadedRoute[]): Bun.Server<unknown> {
-        return Bun.serve({routes: this.createRoutes(routes)});
+    protected createServer(context: RunningContext, routes: LoadedRoute[]): Bun.Server<unknown> {
+        return Bun.serve({...ListenSchema.parse(context.env.LISTEN), routes: this.createRoutes(routes)});
     }
 
     /**
@@ -86,8 +98,10 @@ export class WebUnit extends RunnableAbstract<WebUnitMeta> {
     }
 
     /**
-     * Creates the response for an error: an empty body, the status code for the error class and the error headers.
-     * To change the response to a failed route, override this method in a subclass.
+     * Creates a new response when a route throws.
+     * The default response has an empty body, the status for the error class and the error headers.
+     * To add headers, call `super.createErrorResponse(cause)` and update the returned response.
+     * Headers prepared by a pipeline are local to that pipeline. The router's 405 bypasses this method.
      *
      * @category unit
      */

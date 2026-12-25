@@ -1,18 +1,21 @@
-import type {Fn, Rec} from "@typesec/the";
+import type {Fn, Nullish, Optional, Rec} from "@typesec/the";
 
 /**
- * A value of an environment entry or a function that creates it from a string.
+ * Overrides one variable with a string or a synchronous function.
+ * The function receives the original value or `undefined` and the original environment.
+ * Return a string to set the variable, or `null` or `undefined` to remove it from the unit's copy.
  *
  * @category unit
  * @see EnvironmentMap
  */
-export type EnvironmentValue<T = unknown> = T | Fn<[value: string], T>;
+export type EnvironmentResolver = string | Fn<[value: Optional<string>, env: Bun.Env], Nullish<string>>;
 
 /**
- * The environment entries that a runnable unit declares.
- * Each entry is a pair of a string and an `EnvironmentValue`.
+ * Maps keys declared in `Bun.Env` to overrides for one unit.
+ * The CLI evaluates the resolvers independently. Omitted keys retain their original values.
  *
  * @category unit
- * @see RunnableMeta
+ * @see UnitMeta
+ * @see EnvironmentResolver
  */
-export type EnvironmentMap = Rec<string, [string, EnvironmentValue]>;
+export type EnvironmentMap = Partial<Rec<keyof Bun.Env, EnvironmentResolver>>;

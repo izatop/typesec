@@ -2,6 +2,44 @@ import {object} from "@typesec/the";
 import type {BunRequest} from "bun";
 import z from "zod";
 
+const Port = z.string().regex(/^\d{1,5}$/);
+const SocketPath = z.string().regex(/^\/[^\0]+$/);
+
+const TcpAddress = z
+    .union([
+        Port,
+        z.templateLiteral([":", Port]),
+        z.templateLiteral([z.hostname(), ":", Port]),
+        z.templateLiteral(["[", z.ipv6(), "]:", Port]),
+    ])
+    .transform((address) => {
+        const separator = address.lastIndexOf(":");
+        const port = Number(address.slice(separator + 1));
+
+        if (separator <= 0) return {port};
+
+        const hostname = address.startsWith("[") ? address.slice(1, separator - 1) : address.slice(0, separator);
+
+        return {hostname, port};
+    })
+    .refine(({port}) => port <= 65535, "LISTEN port must be between 0 and 65535");
+
+/**
+ * Converts LISTEN into TCP or Unix socket options for Bun.serve.
+ * An absent value leaves the address to Bun. Port zero requests a free port.
+ *
+ * @category unit
+ */
+export const ListenSchema = z.union(
+    [
+        z.undefined().transform(() => ({})),
+        TcpAddress,
+        SocketPath.transform((unix) => ({unix})),
+        z.templateLiteral(["unix:", SocketPath]).transform((address) => ({unix: address.slice(5)})),
+    ],
+    {error: "Invalid LISTEN. Expected a port, host:port, [IPv6]:port or unix:/path."},
+);
+
 /**
  * Checks that a value is a `Request` that `Bun.serve` passed to a route.
  * Such a request has `cookies`. The schema rejects a request created with `new Request`.
@@ -28,7 +66,7 @@ export const ErrorStatusesSchema = z.record(z.string(), z.int().min(400).max(599
  * HTTP status codes from 400 to 599 by the name of the error class.
  *
  * @category routing
- * @example {PaymentRequiredException: 402}
+ * @example const statuses: ErrorStatuses = {PaymentRequiredException: 402}
  */
 export type ErrorStatuses = z.infer<typeof ErrorStatusesSchema>;
 

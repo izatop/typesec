@@ -18,7 +18,7 @@ The unit finds the RPC endpoints in route files, as `WebUnit` does. This example
 
     import indexer from "./routes/@indexer.mjs";
 
-    export const rpc = unit(RPCUnit, {indexer, environment: {}});
+    export const rpc = unit(RPCUnit, {indexer});
     ```
 
 3. Export the endpoint from `routes/rpc/@post.mts`. The second argument creates the context of the procedures:

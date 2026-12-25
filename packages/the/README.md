@@ -1319,7 +1319,7 @@ The base class for application and framework errors on the client and server.
 The transport uses its default error response for subclasses without a specific mapping.
 
 ```text
-class ApplicationExceptionextends Error
+class ApplicationException extends Error
 ```
 
 #### `AssertionException.code`
@@ -1339,7 +1339,7 @@ Module: `@typesec/the/errors`
 An exception for a failed internal check.
 
 ```text
-class AssertionExceptionextends ApplicationException
+class AssertionException extends ApplicationException
 ```
 
 #### `ConflictException`
@@ -1350,7 +1350,7 @@ An exception for an action that conflicts with the current state of a resource.
 Examples are a duplicate name and a change based on an old version.
 
 ```text
-class ConflictExceptionextends ApplicationException
+class ConflictException extends ApplicationException
 ```
 
 #### `ForbiddenException`
@@ -1361,7 +1361,7 @@ An exception for an action that the caller has no permission to do.
 If the identity of the caller is not known, use `UnauthenticatedException`.
 
 ```text
-class ForbiddenExceptionextends ApplicationException
+class ForbiddenException extends ApplicationException
 ```
 
 #### `NotFoundException`
@@ -1373,7 +1373,7 @@ The exception does not specify an HTTP or RPC status.
 For a required configuration value that is absent, use an application error.
 
 ```text
-class NotFoundExceptionextends ApplicationException
+class NotFoundException extends ApplicationException
 ```
 
 #### `NotImplementedException`
@@ -1383,7 +1383,7 @@ Module: `@typesec/the/errors`
 An exception for a feature that is declared but not implemented.
 
 ```text
-class NotImplementedExceptionextends ApplicationException
+class NotImplementedException extends ApplicationException
 ```
 
 #### `RateLimitException.limit`
@@ -1403,7 +1403,7 @@ Module: `@typesec/the/errors`
 An exception for a caller that exceeds the permitted number of actions.
 
 ```text
-class RateLimitExceptionextends ApplicationException
+class RateLimitException extends ApplicationException
 ```
 
 **Example**
@@ -1432,7 +1432,7 @@ An exception for an operation that did not finish in time.
 `AbortSignal.timeout` does not throw this exception. It uses the native `TimeoutError`.
 
 ```text
-class TimeoutExceptionextends ApplicationException
+class TimeoutException extends ApplicationException
 ```
 
 #### `UnauthenticatedException`
@@ -1443,7 +1443,7 @@ An exception for a request without valid proof of identity.
 If the identity is known but has no permission, use `ForbiddenException`.
 
 ```text
-class UnauthenticatedExceptionextends ApplicationException
+class UnauthenticatedException extends ApplicationException
 ```
 
 #### `UnavailableException`
@@ -1454,7 +1454,7 @@ An exception for a temporary state in which the application cannot do the action
 Examples are maintenance and overload. The caller can try again later.
 
 ```text
-class UnavailableExceptionextends ApplicationException
+class UnavailableException extends ApplicationException
 ```
 
 #### `UpstreamException`
@@ -1465,7 +1465,7 @@ An exception for an error or invalid response from an external service.
 If the service did not respond in time, use `TimeoutException`.
 
 ```text
-class UpstreamExceptionextends ApplicationException
+class UpstreamException extends ApplicationException
 ```
 
 #### `ValidationException`
@@ -1475,7 +1475,7 @@ Module: `@typesec/the/errors`
 An exception for input that fails application validation.
 
 ```text
-class ValidationExceptionextends ApplicationException
+class ValidationException extends ApplicationException
 ```
 
 ### API guard

@@ -1,24 +1,25 @@
 import type {TaskResult} from "@typesec/the";
 
 import {UnitAbstract} from "../../UnitAbstract.mts";
-import type {EnvironmentMap} from "../interfaces.mts";
 import type {PathIndexer} from "./indexer/PathIndexer.mts";
 import type {RunningContext} from "./interfaces.mts";
 
 /**
- * The meta of a runnable unit: an indexer for its modules and its environment entries.
+ * Declares the module indexer required by a runnable unit.
+ * The optional `environment` setting comes from `UnitMeta`.
  *
  * @category unit
  * @see RunnableAbstract
  */
 export type RunnableMeta = {
     indexer: PathIndexer;
-    environment: EnvironmentMap;
 };
 
 /**
  * Stores the meta of a unit that can run as a task.
  * Extend this class and implement `run` to define a kind of runnable unit.
+ * Add class-specific settings to a type that extends `RunnableMeta`.
+ * Acquire resources in `run` so that importing the unit does not start the task.
  * If the unit only describes something and does not run, extend `UnitAbstract`.
  *
  * @category unit
@@ -26,7 +27,9 @@ export type RunnableMeta = {
  */
 export abstract class RunnableAbstract<T extends RunnableMeta> extends UnitAbstract<T> {
     /**
-     * Starts the unit and returns a promise of its result.
+     * Starts the unit with the package information and environment supplied by the caller.
+     * Resolve with a disposable resource, `null` or `undefined` when the task finishes.
+     * Reject the promise if startup fails.
      *
      * @category unit
      */
