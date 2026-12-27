@@ -40,6 +40,9 @@
     },
     {
       "path": "./unit/site"
+    },
+    {
+      "path": "../cli"
     }
   ]
 }

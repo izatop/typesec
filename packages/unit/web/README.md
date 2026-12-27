@@ -112,7 +112,8 @@ and apply the same headers in `createErrorResponse`.
 
 ### Select the listening address
 
-`WebUnit`, `SiteUnit` and `RPCUnit` read `context.env.LISTEN` when they start the server.
+`WebUnit`, `SiteUnit` and `RPCUnit` check `LISTEN` with `WebEnvSchema`. In `run`, `context.env.LISTEN` contains
+options for `Bun.serve`, for example `{hostname: "127.0.0.1", port: 8080}`.
 The CLI applies [environment overrides](../unit/doc/advanced-usage.md#resolve-environment-variables)
 before startup. To request a free port even if the shell sets LISTEN, use
 `unit(WebUnit, {indexer, environment: {LISTEN: () => "0"}})`.
@@ -127,8 +128,10 @@ before startup. To request a free port even if the shell sets LISTEN, use
 | `unix:/tmp/app.sock` or `/tmp/app.sock` | Listen on a Unix socket at the absolute path |
 
 Ports must be decimal integers from 0 to 65535. Empty strings, relative socket paths and invalid
-addresses fail at startup. When calling `run` directly, supply the final value in `env`,
-for example `web.run({package: {}, path: import.meta.dir, env: {LISTEN: "127.0.0.1:0"}})`.
+addresses fail before `run`. When calling `run` directly, resolve the environment first,
+for example `web.run({package: {}, path: import.meta.dir, env: web.resolveEnv({LISTEN: "127.0.0.1:0"})})`.
+
+If a subclass creates the server itself, spread the options: `Bun.serve({...context.env.LISTEN, routes})`.
 
 ## API reference
 
@@ -225,6 +228,60 @@ type Route = { /** The path for `Bun.serve`, for example `/users/:id`. */ readon
 
 ### API unit
 
+#### `ListenOptions`
+
+Module: `@unit/web`
+
+The address options for `Bun.serve`. An empty object leaves the address to Bun.
+
+```text
+type ListenOptions = {hostname?: string; port?: number} | {unix: string}
+```
+
+See also: ListenSchema
+
+#### `ListenSchema`
+
+Module: `@unit/web`
+
+Converts LISTEN into TCP or Unix socket options for Bun.serve.
+An absent value leaves the address to Bun. Port zero requests a free port.
+
+```text
+const ListenSchema
+```
+
+#### `WebEnvSchema`
+
+Module: `@unit/web`
+
+Checks the environment of a web unit and converts LISTEN into options for `Bun.serve`.
+Extend this schema to declare the variables of a subclass of `WebUnit`, `SiteUnit` or `RPCUnit`.
+
+```text
+const WebEnvSchema
+```
+
+**Example**
+
+```ts
+const ApiEnvSchema = WebEnvSchema.extend({API_ORIGIN: z.url()});
+```
+
+See also: ListenSchema
+
+#### `WebEnv`
+
+Module: `@unit/web`
+
+The environment that a web unit receives in `context.env`.
+
+```text
+type WebEnv = z.output<typeof WebEnvSchema>
+```
+
+See also: WebEnvSchema
+
 #### `WebUnit.pipe`
 
 Module: `@unit/web`
@@ -254,7 +311,7 @@ The promise rejects before the server starts if a file name is invalid, two file
 a module fails to load, or its default export was not created with `pipe`.
 
 ```text
-WebUnit.run(context: RunningContext): Promise<TaskResult>
+WebUnit.run(context: RunningContext<TEnv>): Promise<TaskResult>
 ```
 
 #### `WebUnitMeta`
@@ -275,7 +332,7 @@ See also: WebUnit
 Module: `@unit/web`
 
 Describes a web unit and creates pipelines for its requests.
-The default server reads `context.env.LISTEN`. Use a port, `host:port`, `[IPv6]:port`,
+`WebEnvSchema` converts LISTEN and the default server passes the result to `Bun.serve`. Use a port, `host:port`, `[IPv6]:port`,
 `unix:/path` or an absolute socket path. Port 0 requests a free port.
 If LISTEN is absent, Bun selects the address. Invalid values prevent startup.
 
@@ -298,7 +355,7 @@ A `RateLimitException` with `retryAfter` also adds the header `Retry-After`.
 Subclasses have the code of their base class. To set the code of another class, use `statuses`.
 
 ```text
-class WebUnit extends RunnableAbstract<WebUnitMeta>
+class WebUnit<TEnv extends WebEnv = WebEnv> extends RunnableAbstract<WebUnitMeta, TEnv>
 ```
 
 **Example**

@@ -4,10 +4,12 @@
   "workspaces": {
     "": {
       "name": "typesec",
+      "dependencies": {
+        "@unit/cli": "workspace:*",
+      },
       "devDependencies": {
         "@types/bun": "catalog:",
         "@typesec/bootstrap": "workspace:*",
-        "@unit/cli": "workspace:*",
         "oxlint": "catalog:build",
         "typescript": "catalog:build",
       },
@@ -109,9 +111,6 @@
     "packages/unit/cli": {
       "name": "@unit/cli",
       "version": "0.1.0",
-      "bin": {
-        "unit": "bin/unit",
-      },
       "dependencies": {
         "@commander-js/extra-typings": "catalog:",
         "@typesec/runtime": "workspace:*",

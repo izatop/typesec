@@ -2,7 +2,7 @@
 
 ### Define a runnable unit
 
-Use `UnitAbstract` for a description. To run a task with `unit run`, extend `RunnableAbstract`
+Use `UnitAbstract` for a description. To run a task with `cli/unit`, extend `RunnableAbstract`
 and implement `run`. The class declares its settings in the meta type. The `unit` factory checks
 the settings at compile time and passes them to the constructor.
 
@@ -94,3 +94,49 @@ For example, `environment: {LISTEN: (value, env) => env.NODE_ENV === "test" ? "0
 requests a free port in test mode. The [web unit](../../web/doc/advanced-usage.md#select-the-listening-address)
 declares `LISTEN` in `Bun.Env`. Declare additional keys in your package's augmentation of `Bun.Env`.
 Direct calls to `run` bypass the CLI. The caller supplies the final `env` object.
+
+### Validate environment variables
+
+After the CLI applies the overrides, the schema of the unit checks the result, converts values and supplies defaults.
+An invalid value stops the command before `run`. To declare the variables of a unit, extend `UnitEnvSchema`
+and pass the schema through `super`:
+
+```ts
+import {
+    RunnableAbstract,
+    type RunnableMeta,
+    type RunningContext,
+    ShutdownTimeoutSchema,
+    UnitEnvSchema,
+    type UnitMeta,
+} from "@typesec/unit";
+import z from "zod";
+
+const WorkerEnvSchema = UnitEnvSchema.extend({
+    SHUTDOWN_TIMEOUT: ShutdownTimeoutSchema.default("5m"),
+    DATABASE_URL: z.url(),
+    CONCURRENCY: z.coerce.number().int().positive().default(4),
+});
+
+type WorkerEnv = z.output<typeof WorkerEnvSchema>;
+
+class WorkerUnit extends RunnableAbstract<RunnableMeta, WorkerEnv> {
+    constructor(meta: RunnableMeta & UnitMeta) {
+        super(meta, WorkerEnvSchema);
+    }
+
+    public async run({env}: RunningContext<WorkerEnv>): Promise<null> {
+        console.log(env.CONCURRENCY); // 4, a number
+
+        return null;
+    }
+}
+```
+
+- Variables without a declaration pass through as strings.
+- If a class sets its own environment type, TypeScript requires the schema in `super`.
+- For a subclass of `WebUnit`, `SiteUnit` or `RPCUnit`, extend `WebEnvSchema` from `@unit/web` and pass the type
+  as an argument: `class ApiUnit extends WebUnit<ApiEnv>`. Its constructor receives `WebUnitMeta & UnitMeta`.
+- `SHUTDOWN_TIMEOUT` limits the time from the exit signal to the end of the process. See
+  [shutdown](../../cli/doc/quick-start.md#shutdown) for its sources and their order.
+- To apply the same rules without the CLI, call `resolveEnv()` and pass the result to `run`.

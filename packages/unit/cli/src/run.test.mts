@@ -1,111 +1,96 @@
-import {afterEach, beforeEach, describe, expect, test} from "bun:test";
-import {mkdtemp, rm} from "node:fs/promises";
-import {tmpdir} from "node:os";
+import {expect, test} from "bun:test";
 import path from "node:path";
 
-import {index, RunnableAbstract, type RunnableMeta, type RunningContext, unit} from "@typesec/unit";
-
-import {loadUnit, runUnit} from "./run.mjs";
-
-const app = path.join(import.meta.dir, "test/app/app.mts");
-
-let dir: string;
-
-beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "unit-cli-"));
-});
-
-afterEach(async () => {
-    await rm(dir, {recursive: true, force: true});
-});
-
-async function load(manifest: {name: string; exports?: unknown; module?: string}, source: string) {
-    await Bun.write(path.join(dir, "package.json"), JSON.stringify(manifest));
-    await Bun.write(path.join(dir, "main.mts"), source);
-
-    return loadUnit({dir, manifest: manifest});
+function start(name: string, env: Record<string, string> = {}, args: string[] = [], flags: string[] = []) {
+    return Bun.spawn(["bun", "./run", ...flags, name, ...args], {
+        cwd: import.meta.dir,
+        env: {...process.env, NODE_ENV: "production", ...env},
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+    });
 }
 
-describe("loadUnit", () => {
-    test.each([{exports: {".": "./main.mts"}}, {module: "./main.mts"}])(
-        "loads the entry point of %j",
-        async (entry) => {
-            const unit = await load({name: "@app/web", ...entry}, `export {app, app as default} from "${app}";`);
+test.each(["SIGINT", "SIGTERM"] as const)(
+    "runs the unit of a package until %s and waits for its cleanup",
+    async (signal) => {
+        await using proc = start("@unit/cli-test");
+        const decoder = new TextDecoder();
+        let output = "";
 
-            expect(unit).toBeInstanceOf(RunnableAbstract);
-        },
-    );
+        for await (const chunk of proc.stdout) {
+            const started = output.includes("\n");
+            output += decoder.decode(chunk, {stream: true});
 
-    test("rejects a package without a runnable unit", async () => {
-        const loading = load({name: "@app/web", module: "./main.mts"}, "export const app = {};");
+            if (!started && output.includes("\n")) {
+                proc.kill(signal);
+            }
+        }
 
-        await expect(loading).rejects.toThrow("must export one runnable unit, but it exports 0");
-    });
+        expect(await proc.exited).toBe(0);
+        expect(output).toContain(
+            JSON.stringify({name: "@unit/cli-test", path: path.join(import.meta.dir, "test/app")}),
+        );
+        expect(output).toContain("stopped");
+        expect(output).toContain("released");
+    },
+    20_000,
+);
 
-    test("rejects a package with several units", async () => {
-        const source = `import {app} from "${app}";
-            export const first = app;
-            export const second = new app.constructor(app.meta);`;
+test("accepts several arguments after the package", async () => {
+    await using proc = start("@unit/cli-test", {APP_FAILURE: "Port is busy"}, ["one", "two", "--three"]);
+    const [out, err] = await Promise.all([proc.stdout.text(), proc.stderr.text()]);
 
-        const loading = load({name: "@app/web", module: "./main.mts"}, source);
+    expect(await proc.exited).toBe(1);
+    expect(out + err).toContain("Port is busy");
+}, 20_000);
 
-        await expect(loading).rejects.toThrow("must export one runnable unit, but it exports 2");
-    });
-});
+test("exits with code 1 if the unit fails", async () => {
+    await using proc = start("@unit/cli-test", {APP_FAILURE: "Port is busy"});
+    const [out, err] = await Promise.all([proc.stdout.text(), proc.stderr.text()]);
 
-class Probe extends RunnableAbstract<RunnableMeta> {
-    received?: Bun.Env;
+    expect(await proc.exited).toBe(1);
+    expect(out + err).toContain("Port is busy");
+}, 20_000);
 
-    public async run({env}: RunningContext): Promise<null> {
-        this.received = env;
+test("exits with code 1 if the workspace has no such package", async () => {
+    await using proc = start("@unit/missing");
+    const err = await proc.stderr.text();
 
-        return null;
-    }
-}
+    expect(await proc.exited).toBe(1);
+    expect(err).toContain('No package "@unit/missing" in the workspace');
+}, 20_000);
 
-describe("runUnit", () => {
-    const indexer = index(import.meta);
+test.each<{title: string; flags: string[]; env: Record<string, string>}>([
+    {title: "the flag", flags: ["--shutdown-timeout", "200ms"], env: {SHUTDOWN_TIMEOUT: "1h"}},
+    {title: "the flag before the command run", flags: ["--shutdown-timeout", "200ms", "run"], env: {}},
+    {title: "the flag of the command run", flags: ["run", "--shutdown-timeout", "200ms"], env: {}},
+    {title: "SHUTDOWN_TIMEOUT", flags: [], env: {SHUTDOWN_TIMEOUT: "200ms"}},
+])(
+    "ends a hanging process after the time from $title",
+    async ({flags, env}) => {
+        await using proc = start("@unit/cli-test", {...env, APP_HANG: "1"}, [], flags);
+        let output = "";
 
-    test("resolves each entry from the original environment without changing the process", async () => {
-        const original = Bun.env.NODE_ENV;
-        const zone = Bun.env.TZ;
-        const probe = unit(Probe, {
-            indexer,
-            environment: {
-                NODE_ENV: "local",
-                TZ: (value, env) => `${env.NODE_ENV}/${value}`,
-            },
-        });
+        for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) {
+            if (!output) {
+                proc.kill("SIGTERM");
+            }
 
-        await runUnit(probe, {dir, manifest: {name: "probe"}});
+            output += chunk;
+        }
 
-        expect(probe.received?.NODE_ENV).toBe("local");
-        expect(probe.received?.TZ).toBe(`${original}/${zone}`);
-        expect(Bun.env.NODE_ENV).toBe(original);
-        expect(Bun.env.TZ).toBe(zone);
-    });
+        expect(await proc.exited).toBe(1);
+        expect(output).not.toContain("released");
+    },
+    20_000,
+);
 
-    test("removes nullish results and preserves empty strings", async () => {
-        const probe = unit(Probe, {indexer, environment: {NODE_ENV: () => null, TZ: () => ""}});
+test("rejects an invalid shutdown timeout before the unit starts", async () => {
+    await using proc = start("@unit/cli-test", {SHUTDOWN_TIMEOUT: "5M"});
+    const [out, err] = await Promise.all([proc.stdout.text(), proc.stderr.text()]);
 
-        await runUnit(probe, {dir, manifest: {name: "probe"}});
-
-        expect(probe.received).not.toHaveProperty("NODE_ENV");
-        expect(probe.received?.TZ).toBe("");
-    });
-
-    test("does not run after a resolver throws", async () => {
-        const probe = unit(Probe, {
-            indexer,
-            environment: {
-                TZ: () => {
-                    throw new Error("invalid zone");
-                },
-            },
-        });
-
-        await expect(runUnit(probe, {dir, manifest: {name: "probe"}})).rejects.toThrow("invalid zone");
-
-        expect(probe.received).toBeUndefined();
-    });
-});
+    expect(await proc.exited).toBe(1);
+    expect(out).toBe("");
+    expect(err).toContain("Invalid SHUTDOWN_TIMEOUT");
+}, 20_000);

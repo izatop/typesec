@@ -25,11 +25,11 @@ describe("Hostess", () => {
         const events: unknown[] = [];
         const released = Promise.withResolvers<void>();
 
-        store.on("termination.enqueue", (old) => void events.push(["enqueue", old]));
+        store.on("release.enqueue", (old) => void events.push(["enqueue", old]));
         store.on("serial.next", (serial) => void events.push(["next", serial, store.serial]));
-        store.on("termination.terminate", (size) => void events.push(["terminate", size]));
-        store.on("termination.release", (errors) => {
-            events.push(["release", errors]);
+        store.on("release.release", (size) => void events.push(["release", size]));
+        store.on("release.done", (errors) => {
+            events.push(["done", errors]);
             released.resolve();
         });
 
@@ -45,12 +45,13 @@ describe("Hostess", () => {
             ["enqueue", runtime.getHost()],
             ["next", 2, 2],
         ];
+
         expect(events).toEqual(announcements);
         expect(release).not.toHaveBeenCalled();
 
         await released.promise;
 
-        expect(events).toEqual([...announcements, ["terminate", 2], ["release", []]]);
+        expect(events).toEqual([...announcements, ["release", 2], ["done", []]]);
         expect(release).toHaveBeenCalledTimes(2);
         expect(close).not.toHaveBeenCalled();
     });
@@ -59,8 +60,8 @@ describe("Hostess", () => {
         const Hostess = await freshHostess();
         const released = Promise.withResolvers<void>();
         const terminate = mock();
-        Hostess.use().on("termination.terminate", terminate);
-        Hostess.use().once("termination.release", () => released.resolve());
+        Hostess.use().on("release.release", terminate);
+        Hostess.use().once("release.done", () => released.resolve());
         using release = spyOn(runtime.getHost(), "release").mockResolvedValue(undefined);
 
         jest.useFakeTimers();
@@ -90,8 +91,8 @@ describe("Hostess", () => {
         const completed = Promise.withResolvers<void>();
 
         const events: string[] = [];
-        Hostess.use().on("termination.terminate", (size) => void events.push(`start ${size}`));
-        Hostess.use().on("termination.release", () => {
+        Hostess.use().on("release.release", (size) => void events.push(`start ${size}`));
+        Hostess.use().on("release.done", () => {
             events.push("end");
             if (events.length === 4) completed.resolve();
         });
@@ -132,7 +133,7 @@ describe("Hostess", () => {
         using close = spyOn(runtime.getHost(), "close").mockImplementation(async () => closed.resolve());
 
         const report = mock();
-        Hostess.use().on("termination.release", report);
+        Hostess.use().on("release.done", report);
 
         await Hostess.increment();
         await Hostess.increment();

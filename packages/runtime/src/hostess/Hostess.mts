@@ -13,9 +13,9 @@ import {RuntimeReleaseController} from "./RuntimeReleaseController.mts";
  */
 export type HostessEventMap = {
     "serial.next": [serial: number];
-    "termination.enqueue": [runtime: HostAbstract];
-    "termination.terminate": [queueSize: number];
-    "termination.release": [errors: unknown[]];
+    "release.enqueue": [runtime: HostAbstract];
+    "release.release": [queueSize: number];
+    "release.done": [errors: unknown[]];
 };
 
 @ctor.satisfies<HostessConstructor>()
@@ -30,11 +30,11 @@ export class Hostess extends Dispatcher<HostessEventMap> {
     #serial: number = 0;
 
     readonly #runtime = new Ref(() => RuntimeController.use());
-    readonly #terminator: RuntimeReleaseController;
+    readonly #releaser: RuntimeReleaseController;
 
     private constructor() {
         super();
-        this.#terminator = new RuntimeReleaseController(this);
+        this.#releaser = new RuntimeReleaseController(this);
     }
 
     /**
@@ -84,7 +84,7 @@ export class Hostess extends Dispatcher<HostessEventMap> {
 
     async #createNextGeneration(): Promise<void> {
         const {RuntimeController} = await import("../controller/RuntimeController.mjs");
-        this.#terminator.enqueue(this.runtime.getHost());
+        this.#releaser.enqueue(this.runtime.getHost());
 
         this.#serial++;
         this.#runtime.replace(RuntimeController.use());

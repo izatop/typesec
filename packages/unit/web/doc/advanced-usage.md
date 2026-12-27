@@ -101,7 +101,8 @@ and apply the same headers in `createErrorResponse`.
 
 ### Select the listening address
 
-`WebUnit`, `SiteUnit` and `RPCUnit` read `context.env.LISTEN` when they start the server.
+`WebUnit`, `SiteUnit` and `RPCUnit` check `LISTEN` with `WebEnvSchema`. In `run`, `context.env.LISTEN` contains
+options for `Bun.serve`, for example `{hostname: "127.0.0.1", port: 8080}`.
 The CLI applies [environment overrides](../../unit/doc/advanced-usage.md#resolve-environment-variables)
 before startup. To request a free port even if the shell sets LISTEN, use
 `unit(WebUnit, {indexer, environment: {LISTEN: () => "0"}})`.
@@ -116,5 +117,7 @@ before startup. To request a free port even if the shell sets LISTEN, use
 | `unix:/tmp/app.sock` or `/tmp/app.sock` | Listen on a Unix socket at the absolute path |
 
 Ports must be decimal integers from 0 to 65535. Empty strings, relative socket paths and invalid
-addresses fail at startup. When calling `run` directly, supply the final value in `env`,
-for example `web.run({package: {}, path: import.meta.dir, env: {LISTEN: "127.0.0.1:0"}})`.
+addresses fail before `run`. When calling `run` directly, resolve the environment first,
+for example `web.run({package: {}, path: import.meta.dir, env: web.resolveEnv({LISTEN: "127.0.0.1:0"})})`.
+
+If a subclass creates the server itself, spread the options: `Bun.serve({...context.env.LISTEN, routes})`.

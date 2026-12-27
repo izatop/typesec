@@ -13,7 +13,7 @@ Unit declaration framework.
 
 ### Define a runnable unit
 
-Use `UnitAbstract` for a description. To run a task with `unit run`, extend `RunnableAbstract`
+Use `UnitAbstract` for a description. To run a task with `cli/unit`, extend `RunnableAbstract`
 and implement `run`. The class declares its settings in the meta type. The `unit` factory checks
 the settings at compile time and passes them to the constructor.
 
@@ -105,6 +105,52 @@ For example, `environment: {LISTEN: (value, env) => env.NODE_ENV === "test" ? "0
 requests a free port in test mode. The [web unit](../web/doc/advanced-usage.md#select-the-listening-address)
 declares `LISTEN` in `Bun.Env`. Declare additional keys in your package's augmentation of `Bun.Env`.
 Direct calls to `run` bypass the CLI. The caller supplies the final `env` object.
+
+### Validate environment variables
+
+After the CLI applies the overrides, the schema of the unit checks the result, converts values and supplies defaults.
+An invalid value stops the command before `run`. To declare the variables of a unit, extend `UnitEnvSchema`
+and pass the schema through `super`:
+
+```ts
+import {
+    RunnableAbstract,
+    type RunnableMeta,
+    type RunningContext,
+    ShutdownTimeoutSchema,
+    UnitEnvSchema,
+    type UnitMeta,
+} from "@typesec/unit";
+import z from "zod";
+
+const WorkerEnvSchema = UnitEnvSchema.extend({
+    SHUTDOWN_TIMEOUT: ShutdownTimeoutSchema.default("5m"),
+    DATABASE_URL: z.url(),
+    CONCURRENCY: z.coerce.number().int().positive().default(4),
+});
+
+type WorkerEnv = z.output<typeof WorkerEnvSchema>;
+
+class WorkerUnit extends RunnableAbstract<RunnableMeta, WorkerEnv> {
+    constructor(meta: RunnableMeta & UnitMeta) {
+        super(meta, WorkerEnvSchema);
+    }
+
+    public async run({env}: RunningContext<WorkerEnv>): Promise<null> {
+        console.log(env.CONCURRENCY); // 4, a number
+
+        return null;
+    }
+}
+```
+
+- Variables without a declaration pass through as strings.
+- If a class sets its own environment type, TypeScript requires the schema in `super`.
+- For a subclass of `WebUnit`, `SiteUnit` or `RPCUnit`, extend `WebEnvSchema` from `@unit/web` and pass the type
+  as an argument: `class ApiUnit extends WebUnit<ApiEnv>`. Its constructor receives `WebUnitMeta & UnitMeta`.
+- `SHUTDOWN_TIMEOUT` limits the time from the exit signal to the end of the process. See
+  [shutdown](../cli/doc/quick-start.md#shutdown) for its sources and their order.
+- To apply the same rules without the CLI, call `resolveEnv()` and pass the result to `run`.
 
 ## API reference
 
@@ -267,7 +313,7 @@ Resolve with a disposable resource, `null` or `undefined` when the task finishes
 Reject the promise if startup fails.
 
 ```text
-RunnableAbstract.run(context: RunningContext): Promise<TaskResult>
+RunnableAbstract.run(context: RunningContext<TEnv>): Promise<TaskResult>
 ```
 
 #### `RunnableAbstract`
@@ -277,11 +323,12 @@ Module: `@typesec/unit`
 Stores the meta of a unit that can run as a task.
 Extend this class and implement `run` to define a kind of runnable unit.
 Add class-specific settings to a type that extends `RunnableMeta`.
+To declare variables, pass a schema through `super(meta, schema)` and its output type as `TEnv`.
 Acquire resources in `run` so that importing the unit does not start the task.
 If the unit only describes something and does not run, extend `UnitAbstract`.
 
 ```text
-abstract class RunnableAbstract<T extends RunnableMeta> extends UnitAbstract<T>
+abstract class RunnableAbstract<T extends RunnableMeta, TEnv extends UnitEnv = Bun.Env> extends UnitAbstract< T, T & UnitMeta, TEnv >
 ```
 
 See also: UnitAbstract
@@ -304,14 +351,43 @@ See also: RunnableAbstract
 Module: `@typesec/unit`
 
 The package data, path and environment variables that a unit receives when it starts.
-The CLI supplies the package manifest, its absolute directory and a copy of `Bun.env`
-with the unit's overrides applied. Direct callers supply the final `env` themselves.
+The CLI supplies the package manifest, its absolute directory and the result of `resolveEnv`.
+Direct callers supply the final `env` themselves.
 
 ```text
-type RunningContext = { package: Rec<string, unknown>; path: string; env: Bun.Env; }
+type RunningContext<TEnv = Bun.Env> = { package: Rec<string, unknown>; path: string; env: TEnv; }
 ```
 
 See also: RunnableAbstract.run
+
+#### `ShutdownTimeoutSchema`
+
+Module: `@typesec/unit`
+
+Checks a time such as `500ms`, `50s`, `5m` or `1h`.
+The number is a positive integer. The longest time is about 24 days.
+
+```text
+const ShutdownTimeoutSchema
+```
+
+**Example**
+
+```ts
+ShutdownTimeoutSchema.parse("50s"); // "50s"
+```
+
+#### `ShutdownTimeout`
+
+Module: `@typesec/unit`
+
+A time from the exit signal to the end of the process.
+
+```text
+type ShutdownTimeout = z.output<typeof ShutdownTimeoutSchema>
+```
+
+See also: ShutdownTimeoutSchema
 
 #### `UnitAbstract.meta`
 
@@ -323,15 +399,33 @@ Returns the meta that the unit received at creation.
 UnitAbstract.meta: T
 ```
 
+#### `UnitAbstract.resolveEnv`
+
+Module: `@typesec/unit`
+
+Applies `meta.environment` to a copy of the process environment, then `overrides`, then the schema of the unit.
+Each resolver receives the original environment, so the order of the entries has no effect.
+If a value is invalid, the method throws a `ZodError`. The process environment stays unchanged.
+
+```text
+UnitAbstract.resolveEnv(overrides: Rec<string, Optional<string>> = {}): TEnv
+```
+
+**Example**
+
+```ts
+worker.resolveEnv({SHUTDOWN_TIMEOUT: "50s"});
+```
+
 #### `UnitAbstract`
 
 Module: `@typesec/unit`
 
-Stores the meta of a unit.
+Stores the meta of a unit and resolves its environment.
 Extend this class to define a kind of unit.
 
 ```text
-abstract class UnitAbstract<U extends Rec, T extends U & UnitMeta = U & UnitMeta>
+abstract class UnitAbstract< U extends Rec, T extends U & UnitMeta = U & UnitMeta, TEnv extends UnitEnv = Bun.Env, >
 ```
 
 See also: unit
@@ -341,9 +435,42 @@ See also: unit
 Module: `@typesec/unit`
 
 The constructor arguments of a unit class.
+If the class sets its own `TEnv`, the schema is required. Otherwise the base class supplies the schema for `TDefault`.
 
 ```text
-type UnitConstructorArgs<T extends Rec> = [meta: T]
+type UnitConstructorArgs<T extends Rec, TEnv = Bun.Env, TDefault = Bun.Env> = TDefault extends TEnv ? [meta: T, envSchema?: z.ZodType<TEnv>] : [meta: T, envSchema: z.ZodType<TEnv>]
+```
+
+#### `UnitEnvSchema`
+
+Module: `@typesec/unit`
+
+Checks the environment of a unit. Variables without a declaration pass through unchanged.
+Extend this schema to declare the variables of your unit and their default values.
+
+```text
+const UnitEnvSchema
+```
+
+**Example**
+
+```ts
+const WorkerEnvSchema = UnitEnvSchema.extend({
+    SHUTDOWN_TIMEOUT: ShutdownTimeoutSchema.default("5m"),
+    CONCURRENCY: z.coerce.number().int().positive().default(4),
+});
+```
+
+See also: UnitAbstract.resolveEnv
+
+#### `UnitEnv`
+
+Module: `@typesec/unit`
+
+The variables that each environment schema must keep for the CLI.
+
+```text
+type UnitEnv = {SHUTDOWN_TIMEOUT?: Optional<ShutdownTimeout>}
 ```
 
 #### `UnitMeta`
@@ -351,7 +478,7 @@ type UnitConstructorArgs<T extends Rec> = [meta: T]
 Module: `@typesec/unit`
 
 Settings available to every unit, including units with their own meta type.
-The CLI resolves the optional environment overrides before calling `run`.
+`resolveEnv` applies the optional environment overrides before the schema of the unit checks them.
 
 ```text
 type UnitMeta = { environment?: EnvironmentMap; }
@@ -378,7 +505,7 @@ TypeScript checks the description against the constructor. The factory calls the
 with the description and returns the instance. It does not call `run`.
 
 ```text
-function unit<T extends Rec, TUnit extends UnitAbstract<T>>( ctor: Constructor<TUnit, UnitConstructorArgs<T>>, description: NoInfer<T>, ): TUnit
+function unit<T extends Rec, TUnit extends UnitAbstract<T, T, UnitEnv>>( ctor: Constructor<TUnit, [meta: T]>, description: NoInfer<T>, ): TUnit
 ```
 
 **Example**

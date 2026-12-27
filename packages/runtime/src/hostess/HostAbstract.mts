@@ -1,7 +1,23 @@
+import type {Optional} from "@typesec/the";
 import {DeadlineTimeout} from "@typesec/the/async";
+import type {TTLValue} from "@typesec/the/ttl";
 
 import type {TaskController} from "../controller/TaskController.mjs";
 import {logger} from "../logger.mjs";
+
+/**
+ * Settings that a host receives when the runtime starts.
+ *
+ * @category runtime
+ * @see main
+ */
+export type HostOptions = {
+    /**
+     * Time from the exit signal to the end of the process, in milliseconds or as text such as `50s`.
+     * The default is 60 seconds. The longest time is about 24 days.
+     */
+    readonly shutdownTimeout?: Optional<TTLValue>;
+};
 
 /**
  * Defines how a host monitors the runtime, releases resources and terminates the process.
@@ -52,7 +68,7 @@ export abstract class HostAbstract extends DisposableStack {
     /**
      * Installs the lifecycle listeners for this environment.
      */
-    public abstract watch(): void;
+    public abstract watch(options?: HostOptions): void;
 
     /**
      * Releases the runtime according to the rules for this environment.

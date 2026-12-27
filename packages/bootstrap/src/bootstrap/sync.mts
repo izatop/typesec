@@ -3,7 +3,7 @@ import {mkdir, rename} from "node:fs/promises";
 import path from "node:path";
 
 import {findRoot} from "../api/workspace.mjs";
-import {agentInstructions, canWriteInstruction, syncClaudeSkills} from "./agents.mjs";
+import {agentInstructions, canWriteInstruction, syncClaudeSkills, syncCli} from "./agents.mjs";
 import {unifiedDiff} from "./diff.mjs";
 import {migrateFiles} from "./migrations.mjs";
 import {mergeVscodeSettings} from "./vscode.mjs";
@@ -68,6 +68,7 @@ type Manifest = {
     catalog?: Catalog;
     catalogs?: Record<string, Catalog>;
     scripts?: Record<string, string>;
+    dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
     [key: string]: unknown;
 };
@@ -94,6 +95,10 @@ const SCRIPTS: Record<string, string> = {
     up: "bun update -ri --latest",
 };
 
+const DEPENDENCIES: Record<string, string> = {
+    "@unit/cli": "workspace:*",
+};
+
 const DEV_DEPENDENCIES: Record<string, string> = {
     "@types/bun": "catalog:",
     "@typesec/bootstrap": "workspace:*",
@@ -113,7 +118,7 @@ const OBSOLETE_DEPENDENCIES: Record<string, string> = {
 
 /**
  * Updates the TypeSec configuration of a project.
- * The command adds missing files, catalog entries, workspace patterns, development dependencies and scripts.
+ * The command adds missing files, catalog entries, workspace patterns, dependencies and scripts.
  * It keeps existing version pins.
  *
  * The command requests approval before it replaces a local file or script.
@@ -121,7 +126,7 @@ const OBSOLETE_DEPENDENCIES: Record<string, string> = {
  * It moves each file that it replaces to `.backup/<time>/`.
  *
  * In TypeSec itself, the command links `.claude/skills` to `../.agents/skills`.
- * In consuming projects, it adds TypeSec instructions and skill entry points.
+ * In consuming projects, it adds TypeSec instructions and skill entry points and links `cli` to the TypeSec commands.
  * It keeps conflicting Claude skill links and reports a warning.
  * Changes to existing instruction files require approval.
  * The command updates VS Code settings automatically.
@@ -155,6 +160,8 @@ export async function sync(options: SyncOptions): Promise<void> {
                 `Move the submodule there and run sync again.`,
         );
     }
+
+    if (submodule !== "") await syncCli(target, submodule, log);
 
     const claude = await syncClaudeSkills(target, submodule === "", log);
     const instructions = await agentInstructions(source, submodule, claude === "separate");
@@ -420,6 +427,17 @@ async function removeDependencies(manifest: Manifest, prompt: SyncPrompt | undef
 }
 
 function syncDependencies(manifest: Manifest, log: (line: string) => void) {
+    for (const [name, version] of Object.entries(DEPENDENCIES)) {
+        if (manifest.dependencies?.[name] !== undefined) continue;
+
+        // A production install skips `devDependencies`, but the project needs these packages there too.
+        const current = manifest.devDependencies?.[name];
+
+        delete manifest.devDependencies?.[name];
+        manifest.dependencies = {...manifest.dependencies, [name]: current ?? version};
+        log(`dependencies: ${current ? "moved" : "added"} ${name}@${current ?? version}`);
+    }
+
     const dependencies = (manifest.devDependencies ??= {});
 
     for (const [name, version] of Object.entries(DEV_DEPENDENCIES)) {

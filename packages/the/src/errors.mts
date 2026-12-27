@@ -135,3 +135,60 @@ export class UnavailableException extends ApplicationException {}
  * @category exception
  */
 export class TimeoutException extends ApplicationException {}
+
+/**
+ * An exception for work that stops because the process received an exit signal.
+ * As a subclass of `UnavailableException`, it tells the caller to try again later.
+ *
+ * @category exception
+ * @example controller.abort(new ShutdownException("SIGTERM"))
+ */
+export class ShutdownException extends UnavailableException {
+    /**
+     * The name of the exit signal, for example `SIGTERM`.
+     *
+     * @category exception
+     */
+    public readonly signal: string;
+
+    public constructor(signal: string, options?: ErrorOptions) {
+        super(`Runtime shutdown requested by ${signal}`, options);
+
+        this.signal = signal;
+    }
+}
+
+/**
+ * An exception for work that was cancelled before it finished.
+ * If a process exit signal caused the cancellation, use `ShutdownException`.
+ *
+ * @category exception
+ */
+export class AbortException extends ApplicationException {}
+
+/**
+ * Checks if the error or one of its nested causes is the given reason.
+ * The function compares by identity and does not search `AggregateError.errors` or `SuppressedError.suppressed`.
+ *
+ * @category exception
+ * @example
+ * const reason = new AbortException("Cancelled")
+ * isCausedBy(new Error("Import failed", {cause: reason}), reason) // true
+ */
+export function isCausedBy(error: unknown, reason: unknown): boolean {
+    const seen = new Set<unknown>();
+
+    for (let cause = error; !seen.has(cause); cause = cause.cause) {
+        if (cause === reason) {
+            return true;
+        }
+
+        if (!(cause instanceof Error)) {
+            return false;
+        }
+
+        seen.add(cause);
+    }
+
+    return false;
+}

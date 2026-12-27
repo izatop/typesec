@@ -44,12 +44,12 @@ describe("TaskController", () => {
         expect(next.stack).toEqual({level: 1, serial: 0});
     });
 
-    it("tracks the child during run and reports hasParent() as true only for the root", async () => {
+    it("tracks the child during run and reports hasParent() as false only for the root", async () => {
         await using root = new TestController();
-        expect(root.hasParent()).toBeTrue();
+        expect(root.hasParent()).toBeFalse();
 
         await root.run(() => {
-            expect(use().hasParent()).toBeFalse();
+            expect(use().hasParent()).toBeTrue();
             expect(root.size).toBe(1);
             return null;
         });

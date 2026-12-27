@@ -1,4 +1,5 @@
 import {object} from "@typesec/the";
+import {UnitEnvSchema} from "@typesec/unit";
 import type {BunRequest} from "bun";
 import z from "zod";
 
@@ -25,20 +26,48 @@ const TcpAddress = z
     .refine(({port}) => port <= 65535, "LISTEN port must be between 0 and 65535");
 
 /**
+ * The address options for `Bun.serve`. An empty object leaves the address to Bun.
+ *
+ * @category unit
+ * @see ListenSchema
+ */
+export type ListenOptions = {hostname?: string; port?: number} | {unix: string};
+
+/**
  * Converts LISTEN into TCP or Unix socket options for Bun.serve.
  * An absent value leaves the address to Bun. Port zero requests a free port.
  *
  * @category unit
  */
-export const ListenSchema = z.union(
-    [
-        z.undefined().transform(() => ({})),
-        TcpAddress,
-        SocketPath.transform((unix) => ({unix})),
-        z.templateLiteral(["unix:", SocketPath]).transform((address) => ({unix: address.slice(5)})),
-    ],
-    {error: "Invalid LISTEN. Expected a port, host:port, [IPv6]:port or unix:/path."},
-);
+export const ListenSchema = z
+    .union(
+        [
+            TcpAddress,
+            SocketPath.transform((unix) => ({unix})),
+            z.templateLiteral(["unix:", SocketPath]).transform((address) => ({unix: address.slice(5)})),
+        ],
+        {error: "Invalid LISTEN. Expected a port, host:port, [IPv6]:port or unix:/path."},
+    )
+    .transform((options): ListenOptions => options)
+    .default({});
+
+/**
+ * Checks the environment of a web unit and converts LISTEN into options for `Bun.serve`.
+ * Extend this schema to declare the variables of a subclass of `WebUnit`, `SiteUnit` or `RPCUnit`.
+ *
+ * @category unit
+ * @example const ApiEnvSchema = WebEnvSchema.extend({API_ORIGIN: z.url()})
+ * @see ListenSchema
+ */
+export const WebEnvSchema = UnitEnvSchema.extend({LISTEN: ListenSchema});
+
+/**
+ * The environment that a web unit receives in `context.env`.
+ *
+ * @category unit
+ * @see WebEnvSchema
+ */
+export type WebEnv = z.output<typeof WebEnvSchema>;
 
 /**
  * Checks that a value is a `Request` that `Bun.serve` passed to a route.

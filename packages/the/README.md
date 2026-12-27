@@ -1311,6 +1311,17 @@ events.dispose();
 
 ### API exception
 
+#### `AbortException`
+
+Module: `@typesec/the/errors`
+
+An exception for work that was cancelled before it finished.
+If a process exit signal caused the cancellation, use `ShutdownException`.
+
+```text
+class AbortException extends ApplicationException
+```
+
 #### `ApplicationException`
 
 Module: `@typesec/the/errors`
@@ -1424,6 +1435,33 @@ type RateLimit = { /** The largest permitted number of actions in one `window`. 
 
 See also: RateLimitException
 
+#### `ShutdownException.signal`
+
+Module: `@typesec/the/errors`
+
+The name of the exit signal, for example `SIGTERM`.
+
+```text
+ShutdownException.signal: string
+```
+
+#### `ShutdownException`
+
+Module: `@typesec/the/errors`
+
+An exception for work that stops because the process received an exit signal.
+As a subclass of `UnavailableException`, it tells the caller to try again later.
+
+```text
+class ShutdownException extends UnavailableException
+```
+
+**Example**
+
+```ts
+controller.abort(new ShutdownException("SIGTERM"));
+```
+
 #### `TimeoutException`
 
 Module: `@typesec/the/errors`
@@ -1476,6 +1514,24 @@ An exception for input that fails application validation.
 
 ```text
 class ValidationException extends ApplicationException
+```
+
+#### `isCausedBy`
+
+Module: `@typesec/the/errors`
+
+Checks if the error or one of its nested causes is the given reason.
+The function compares by identity and does not search `AggregateError.errors` or `SuppressedError.suppressed`.
+
+```text
+function isCausedBy(error: unknown, reason: unknown): boolean
+```
+
+**Example**
+
+```ts
+const reason = new AbortException("Cancelled");
+isCausedBy(new Error("Import failed", {cause: reason}), reason); // true
 ```
 
 ### API guard
@@ -1916,7 +1972,7 @@ You can supply the value after initialization.
 Disposal clears the reference and leaves the resource unchanged.
 
 ```text
-class ReadonlyRef<T, TActual extends T | undefined = undefined> implements Disposable
+class ReadonlyRef<T, TActual extends T | undefined = T | undefined> implements Disposable
 ```
 
 **Example**

@@ -1,32 +1,22 @@
 import {ProductionHost} from "./ProductionHost.mts";
 
 /**
- * Uses the production signal handlers.
- * The generation number determines if this host releases the runtime.
+ * Ends the process after a shutdown signal, although `bun --hot` keeps it alive.
+ * When a hot reload replaces the generation, its host releases the runtime and does not end the process.
  *
  * @category runtime
  */
 export class DevelopmentHost extends ProductionHost {
     /**
-     * Installs the same process signal handlers as the production host.
+     * Releases the runtime and, after a shutdown signal, ends the process with code 0.
+     * A nonzero code or a failed release ends the process with an error code first.
      *
      * @category runtime
      */
-    public override async watch(): Promise<void> {
-        super.watch();
-    }
-
-    /**
-     * Releases the runtime only when the generation number is zero.
-     *
-     * @category runtime
-     */
-    public override async release(): Promise<void> {
-        const hostess = Hostess.use();
-        if (hostess.serial > 0) {
-            return;
+    public override async close(code: number, reason?: unknown): Promise<void> {
+        await super.close(code, reason);
+        if (this.signalReceived.has()) {
+            setImmediate(() => process.exit(0));
         }
-
-        return super.release();
     }
 }

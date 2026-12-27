@@ -3,7 +3,7 @@ import {STATUS_CODES} from "node:http";
 import type {Backend, ProtocolResponse} from "@mrpc/rpc";
 import {AssertionException, type Promisify, type Rec} from "@typesec/the";
 import {wrap} from "@typesec/tracer";
-import {type RoutePipeline, WebUnit} from "@unit/web";
+import {type RoutePipeline, type WebEnv, WebUnit} from "@unit/web";
 import type {BunRequest} from "bun";
 import z from "zod";
 
@@ -18,7 +18,7 @@ import {createQuerySchema, QueryException, readQuery} from "./query.mts";
  * @example unit(RPCUnit, {indexer: index(import.meta)})
  * @see WebUnit
  */
-export class RPCUnit extends WebUnit {
+export class RPCUnit<TEnv extends WebEnv = WebEnv> extends WebUnit<TEnv> {
     readonly #logger = wrap(this);
 
     /**

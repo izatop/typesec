@@ -1,4 +1,4 @@
-import {type LoadedRoute, type Method, type RouteHandler, type RouteTable, WebUnit} from "@unit/web";
+import {type LoadedRoute, type Method, type RouteHandler, type RouteTable, type WebEnv, WebUnit} from "@unit/web";
 
 /**
  * Extends `WebUnit` with 308 redirects that remove a trailing slash.
@@ -14,7 +14,7 @@ import {type LoadedRoute, type Method, type RouteHandler, type RouteTable, WebUn
  * @example const site = unit(SiteUnit, {indexer})
  * @see WebUnit
  */
-export class SiteUnit extends WebUnit {
+export class SiteUnit<TEnv extends WebEnv = WebEnv> extends WebUnit<TEnv> {
     protected override createRoutes(routes: LoadedRoute[]): RouteTable {
         return this.withSlashRedirects(super.createRoutes(routes));
     }

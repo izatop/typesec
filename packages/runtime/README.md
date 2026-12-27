@@ -83,6 +83,18 @@ events.defer(() => console.log("closed"));
 events.once("ready", () => console.log("ready")).fire("ready");
 ```
 
+#### `HostOptions`
+
+Module: `@typesec/runtime`
+
+Settings that a host receives when the runtime starts.
+
+```text
+type HostOptions = { /** * Time from the exit signal to the end of the process, in milliseconds or as text such as `50s`. * The default is 60 seconds. The longest time is about 24 days. */ readonly shutdownTimeout?: Optional<TTLValue>; }
+```
+
+See also: main
+
 #### `NodeEnvSchema`
 
 Module: `@typesec/runtime`
@@ -121,9 +133,10 @@ Module: `@typesec/runtime`
 Starts the host and runs the entry task in the runtime context.
 The host logs code zero on success or one on failure and releases the runtime.
 After a failure, the host also terminates the process.
+If an abort of the runtime caused the failure, the host logs code zero.
 
 ```text
-RuntimeController.start<R extends TaskResult>(main: Task<[], R>): Promise<void>
+RuntimeController.start<R extends TaskResult>(main: Task<[], R>, options?: HostOptions): Promise<void>
 ```
 
 #### `RuntimeController.use`
@@ -151,11 +164,23 @@ class RuntimeController extends TaskController
 
 Module: `@typesec/runtime`
 
-Sends an abort signal with the specified reason.
+Aborts this controller and its live children with the same reason.
+A string becomes the message of an `AbortException`. The parent and siblings stay active.
+An abort does not dispose of the controllers.
 
 ```text
-TaskController.abort(reason?: unknown): void
+TaskController.abort(reason: string | ApplicationException = "Task aborted"): void
 ```
+
+**Example**
+
+```ts
+const task = runtime().spawn();
+task.abort("Cancelled by the user");
+task.signal.reason.message; // "Cancelled by the user"
+```
+
+See also: isCausedBy
 
 #### `TaskController.getPath`
 
@@ -172,8 +197,8 @@ TaskController.getPath(reason: unknown): string | undefined
 
 Module: `@typesec/runtime`
 
-Returns `true` if this controller is its own parent.
-A child controller returns `false`.
+Returns `true` if this controller has a parent.
+The shared runtime controller returns `false`.
 
 ```text
 TaskController.hasParent(): boolean
@@ -238,7 +263,8 @@ TaskController.size: number
 Module: `@typesec/runtime`
 
 Creates a child controller with an optional label for task paths.
-The parent tracks the child until disposal.
+The parent tracks the child until disposal and passes its abort to the child.
+After an abort, the method throws the reason. After disposal, it throws an `AssertionException`.
 
 ```text
 TaskController.spawn(label?: string): TaskController
@@ -259,7 +285,7 @@ TaskController.stack: TaskStack
 Module: `@typesec/runtime`
 
 Waits for the specified number of milliseconds.
-If the controller receives an abort signal, the promise rejects.
+After an abort, the promise rejects with an `AbortError`. Its `cause` is the abort reason.
 
 ```text
 TaskController.wait(delay: number): Promise<void>
@@ -329,10 +355,20 @@ Module: `@typesec/runtime`
 Runs the entry task without arguments.
 The runtime asks the host to close after success or failure.
 After success, the process ends when nothing keeps it alive. After a failure, it exits with code one.
+A failure that an exit signal caused counts as success.
+Use `shutdownTimeout` to change the time from the signal to the end of the process.
 
 ```text
-function main<R extends TaskResult, T extends Task<[], R>>(fn: T): Promise<void>
+function main<R extends TaskResult, T extends Task<[], R>>(fn: T, options?: HostOptions): Promise<void>
 ```
+
+**Example**
+
+```ts
+await main(run, {shutdownTimeout: "50s"});
+```
+
+See also: HostOptions
 
 #### `runtime`
 

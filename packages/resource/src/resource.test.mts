@@ -189,3 +189,74 @@ describe("ResourceRegistry", () => {
         expect(disposed.sort()).toEqual(["1", "2", "shared"]);
     });
 });
+
+describe("ResourceContainer disposal", () => {
+    it.each(["persistent", "factory"] as const)("rejects new requests after disposal with %s", async (strategy) => {
+        let calls = 0;
+        const container = resource(() => ++calls, strategy);
+
+        await container.resolve();
+        await container.disposeAsync();
+
+        await expect(container.resolve()).rejects.toThrow("Resource container has been disposed");
+        expect(calls).toBe(1);
+    });
+
+    it("releases a resource once if its factory finishes after disposal", async () => {
+        const pending = Promise.withResolvers<Disposable>();
+        let releases = 0;
+        const container = resource(() => pending.promise);
+        const requests = Promise.allSettled([container.resolve(), container.resolve()]);
+
+        await container.disposeAsync();
+        pending.resolve({[Symbol.dispose]: () => void releases++});
+
+        expect((await requests).map(({status}) => status)).toEqual(["rejected", "rejected"]);
+        expect(releases).toBe(1);
+    });
+
+    it("waits for the other cleanups if one of them fails", async () => {
+        const error = new Error("busy");
+        let released = false;
+        const resources = [
+            {
+                [Symbol.dispose]() {
+                    throw error;
+                },
+            },
+            {
+                async [Symbol.asyncDispose]() {
+                    await Bun.sleep(5);
+                    released = true;
+                },
+            },
+        ];
+
+        const container = resource(() => resources.shift(), "factory");
+
+        await container.resolve();
+        await container.resolve();
+
+        await expect(container.disposeAsync()).rejects.toBe(error);
+        expect(released).toBeTrue();
+    });
+
+    it("reports all cleanup failures together", async () => {
+        const errors = [new Error("first"), new Error("second")];
+        const failures = errors.values();
+        const container = resource(() => {
+            const error = failures.next().value;
+
+            return {
+                [Symbol.dispose]() {
+                    throw error;
+                },
+            };
+        }, "factory");
+
+        await container.resolve();
+        await container.resolve();
+
+        await expect(container.disposeAsync()).rejects.toMatchObject({errors});
+    });
+});

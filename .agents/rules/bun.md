@@ -11,7 +11,7 @@ requires a package directory. Check existing scripts before adding tooling.
 | Run a package script                                                  | `bun run <script>`                                                        |
 | Run a standalone file                                                 | `bun <file.mts>`                                                          |
 | Run a package executable                                              | Prefer the installed tool. Use `bunx <package> <args>` for a one-off CLI. |
-| Start a [runnable unit](../skills/typesec-unit/SKILL.md#run-the-unit) | `NODE_ENV=development bun unit run @app/web`                              |
+| Start a [runnable unit](../skills/typesec-unit/SKILL.md#run-the-unit) | `NODE_ENV=development bun cli/unit @app/web`                              |
 | Run unit tests                                                        | `bun test` with `bun:test`                                                |
 | Run integration tests                                                 | `bun run test:integration`                                                |
 | Check the workspace                                                   | `bun run check` runs `bun check -b -p packages`                           |
@@ -38,7 +38,7 @@ libraries independent of Bun-only globals. Preserve existing integrations outsid
 - Use `Bun.$` for shell commands and `Bun.spawn` for process control.
 - Use `bun:sqlite` for SQLite, `Bun.sql` for PostgreSQL and `Bun.redis` for Redis.
   Use the built-in `WebSocket` client.
-- Bun loads environment files by default. Avoid adding dotenv. With `unit run`, the working directory
+- Bun loads environment files by default. Avoid adding dotenv. With `cli/unit`, the working directory
   determines where Bun looks for these files. Validate configuration at the boundary. Read the mode
   through `getNodeEnv()` from `@typesec/runtime`.
 
@@ -46,7 +46,7 @@ libraries independent of Bun-only globals. Preserve existing integrations outsid
 
 Use [TypeSec units](../skills/typesec-unit/SKILL.md) for application servers. Choose `WebUnit` for file
 routes, `SiteUnit` for site redirects and `RPCUnit` for MRPC endpoints. The unit owns the Bun server.
-Export one runnable unit and let `unit run` call `main`. Keep server startup out of route modules.
+Export one runnable unit and let `cli/unit` call `main`. Keep server startup out of route modules.
 
 Use `Bun.serve` when implementing a server directly, for example inside a custom unit. Prefer Bun's
 HTML entry points and bundler for new frontend builds before adding Vite, webpack or esbuild.

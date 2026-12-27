@@ -9,13 +9,13 @@ Read the [runtime rules](../../rules/runtime.md). For mode-dependent behavior, a
 [environment policy](../../rules/environment.md).
 Check the pinned contracts of `main`, `runtime`, `use` and `TaskController.run`.
 
-1. Start the application through `main`. If the package exports a [unit](../typesec-unit/SKILL.md), `unit run` calls `main`. Read the validated mode with `getNodeEnv()`.
+1. Start the application through `main`. If the package exports a [unit](../typesec-unit/SKILL.md), `cli/unit` calls `main`. Read the validated mode with `getNodeEnv()`.
 2. Use `runtime()` for the shared controller and `use()` for the active task. Assign cleanup immediately
    after acquiring a resource. Use a local disposable scope for shorter lifetimes.
 3. Use `run` for a child task. Its result must be disposable, null or undefined. The controller releases
    a returned resource before the caller resumes. Avoid registering the same cleanup twice.
-4. For work that must stop on process shutdown, pass `runtime().signal`. Parent abort does not propagate
-   to children. An active task's signal alone cannot observe every shutdown.
+4. For work that must stop on process shutdown, pass `use().signal`. A parent passes its abort to its live children.
+   An abort does not dispose of a task: `watch()` still waits for disposal. After an abort, `spawn` and `run` fail.
 
 ```ts
 import {main, runtime, use} from "@typesec/runtime";
@@ -25,7 +25,7 @@ void main(async () => {
     use().defer(() => clearInterval(timer));
 
     await runtime().run(() => {
-        runtime().signal.throwIfAborted();
+        use().signal.throwIfAborted();
 
         return undefined;
     });

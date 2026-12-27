@@ -8,7 +8,7 @@ describe("ReadonlyRef", () => {
         const ref = new ReadonlyRef<number>();
 
         expect(ref.has()).toBeFalse();
-        expect(isXEqualToY<typeof ref.value, undefined>(true)).toBeTruthy();
+        expect(isXEqualToY<typeof ref.value, number | undefined>(true)).toBeTruthy();
 
         const value = Math.random();
         const settled = ref.assign(value);

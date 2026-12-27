@@ -13,7 +13,7 @@ describe("WebUnit lifecycle", () => {
         const finished = controller.with(() =>
             web.run({
                 package: packageJson,
-                env: {LISTEN: "127.0.0.1:0"},
+                env: web.resolveEnv({LISTEN: "127.0.0.1:0"}),
                 path: "./",
             }),
         );
@@ -40,7 +40,7 @@ describe("WebUnit lifecycle", () => {
         try {
             await using controller = runtime().spawn("Unix");
             const finished = controller.with(() =>
-                web.run({package: packageJson, env: {LISTEN: `unix:${unix}`}, path: "./"}),
+                web.run({package: packageJson, env: web.resolveEnv({LISTEN: `unix:${unix}`}), path: "./"}),
             );
 
             await web.started;

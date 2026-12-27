@@ -9,8 +9,8 @@ TypeSec is a set of **TypeScript-first packages** for describing **data contract
 - **Runtime** (`@typesec/runtime`):
     - One shared `RuntimeController` is the root of the task tree. `use()` resolves the active `TaskController` through
       `AsyncLocalStorage`.
-    - A controller is an `AsyncDisposableStack` with an abort signal. The parent tracks its children, but an abort does
-      not cascade to them.
+    - A controller is an `AsyncDisposableStack` with an abort signal. The parent tracks its children and passes
+      its abort to them.
     - A host for each environment (`production`, `development`, `stage`, `test`) handles process signals and shutdown.
     - `Hostess` on `globalThis` counts the generations of a hot reload and releases the hosts of replaced generations.
     - Contracts and limits: README, "Runtime".
@@ -33,13 +33,13 @@ TypeSec is a set of **TypeScript-first packages** for describing **data contract
 
 - `@typesec/the`: foundational utilities (types, arrays, numbers, strings, date, asserts).
 - `@typesec/runtime`: application lifecycle, tasks, cancellation and cleanup.
-- `@typesec/resource`: internal resource registries.
+- `@typesec/resource`: lazy shared resources that close with the runtime or a task.
 - `@typesec/pipe`: typed pipelines and state transitions.
 - `@mrpc/rpc`: contract-first RPC.
 - `@mrpc/react`: React hooks for MRPC queries.
 - `@mrpc/unit`: web unit that serves MRPC backends, in development.
 - `@typesec/unit`, `@unit/web`, `@unit/site`: unit declarations, in development.
-- `@unit/cli`: the command `unit run <package>`, in development.
+- `@unit/cli`: the command `bun cli/unit <package>`, in development.
 - `@typesec/bootstrap`: project scaffolding and the API index.
 - `@typesec/tracer`: structured logging/tracing.
 

@@ -5,13 +5,14 @@ import {join} from "node:path";
 
 import {AssertionException} from "@typesec/the";
 import {isXEqualToY} from "@typesec/the/test";
-import {PathIndexer, unit} from "@typesec/unit";
+import {PathIndexer, unit, type UnitMeta} from "@typesec/unit";
 import {type BunRequest, CookieMap} from "bun";
 import z from "zod";
 
 import {inout} from "./pipelines.mts";
+import {WebEnvSchema} from "./schema.mts";
 import {web} from "./test/web.mts";
-import {WebUnit} from "./WebUnit.mts";
+import {WebUnit, type WebUnitMeta} from "./WebUnit.mts";
 
 const plain = new Request("http://localhost/users");
 
@@ -63,6 +64,33 @@ describe("WebUnit statuses", () => {
     });
 });
 
+describe("WebUnit.resolveEnv", () => {
+    const ApiEnvSchema = WebEnvSchema.extend({LIMIT: z.coerce.number().default(10)});
+    type ApiEnv = z.output<typeof ApiEnvSchema>;
+
+    class ApiUnit extends WebUnit<ApiEnv> {
+        constructor(meta: WebUnitMeta & UnitMeta) {
+            super(meta, ApiEnvSchema);
+        }
+    }
+
+    const indexer = new PathIndexer(import.meta);
+
+    it("converts LISTEN and leaves the address to Bun if LISTEN is absent", () => {
+        const absent = unit(WebUnit, {indexer, environment: {LISTEN: () => null}});
+
+        expect(absent.resolveEnv().LISTEN).toEqual({});
+        expect(absent.resolveEnv({LISTEN: "127.0.0.1:8080"}).LISTEN).toEqual({hostname: "127.0.0.1", port: 8080});
+        expect(() => absent.resolveEnv({LISTEN: "somewhere"})).toThrow("Invalid LISTEN");
+    });
+
+    it("adds the variables of a subclass to the variables of a web unit", () => {
+        const env = unit(ApiUnit, {indexer}).resolveEnv({LISTEN: "0", LIMIT: "25"});
+
+        expect(env).toMatchObject({LISTEN: {port: 0}, LIMIT: 25});
+    });
+});
+
 describe("WebUnit.run", () => {
     let dir: string;
 
@@ -95,6 +123,6 @@ describe("WebUnit.run", () => {
         const indexer = new PathIndexer({dir, path: join(dir, "@indexer.mts")} as ImportMeta);
         const broken = unit(WebUnit, {indexer});
 
-        await expect(broken.run({package: {}, path: dir, env: {}})).rejects.toThrow(message);
+        await expect(broken.run({package: {}, path: dir, env: broken.resolveEnv()})).rejects.toThrow(message);
     });
 });

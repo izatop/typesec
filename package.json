@@ -36,10 +36,12 @@
     "up": "bun update -ri --latest",
     "fmt:check": "bun fmt --check"
   },
+  "dependencies": {
+    "@unit/cli": "workspace:*"
+  },
   "devDependencies": {
     "@types/bun": "catalog:",
     "@typesec/bootstrap": "workspace:*",
-    "@unit/cli": "workspace:*",
     "oxlint": "catalog:build",
     "typescript": "catalog:build"
   },

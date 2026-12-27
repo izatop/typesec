@@ -6,16 +6,23 @@ import {als} from "./als.mts";
 import {Heartbeat} from "./controller/Heartbeat.mts";
 import {RuntimeController} from "./controller/RuntimeController.mts";
 import {TaskController} from "./controller/TaskController.mjs";
+import type {HostOptions} from "./hostess/HostAbstract.mts";
+
+export type {HostOptions} from "./hostess/HostAbstract.mts";
 
 /**
  * Runs the entry task without arguments.
  * The runtime asks the host to close after success or failure.
  * After success, the process ends when nothing keeps it alive. After a failure, it exits with code one.
+ * A failure that an exit signal caused counts as success.
+ * Use `shutdownTimeout` to change the time from the signal to the end of the process.
  *
  * @category runtime
+ * @example await main(run, {shutdownTimeout: "50s"})
+ * @see HostOptions
  */
-export async function main<R extends TaskResult, T extends Task<[], R>>(fn: T): Promise<void> {
-    await RuntimeController.start(fn);
+export async function main<R extends TaskResult, T extends Task<[], R>>(fn: T, options?: HostOptions): Promise<void> {
+    await RuntimeController.start(fn, options);
 }
 
 /**

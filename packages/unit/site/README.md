@@ -70,7 +70,7 @@ An explicit OPTIONS handler also gets a redirect for the path with a trailing sl
 Send CORS preflight requests to the canonical path.
 
 ```text
-class SiteUnit extends WebUnit
+class SiteUnit<TEnv extends WebEnv = WebEnv> extends WebUnit<TEnv>
 ```
 
 **Example**

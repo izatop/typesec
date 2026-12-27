@@ -13,6 +13,7 @@ import {type CreateFactoryArgs, ResourceRegistry} from "./resource/ResourceRegis
  *
  * @category resource
  * @example
+ * const db = resource(() => new Bun.SQL({ max: 5 })) // shared, closes with the runtime
  * let calls = 0
  * const counter = resource(() => ++calls, "factory")
  * await resolve(counter) // 1
@@ -28,7 +29,7 @@ export function resource<T>(...args: CreateFactoryArgs<T>): ResourceContainer<T>
 /**
  * Resolves a container directly or looks up a factory in the shared runtime registry.
  * An unregistered factory causes a synchronous throw.
- * If the factory fails, the returned promise rejects.
+ * If the factory fails or the container is closed, the returned promise rejects.
  *
  * @category resource
  * @example

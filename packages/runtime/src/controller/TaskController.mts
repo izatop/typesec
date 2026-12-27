@@ -1,6 +1,17 @@
 import {scheduler} from "node:timers/promises";
 
-import {assert, AssertionException, type Fn, isWeakKey, type Promisify, type Task, type TaskResult} from "@typesec/the";
+import {
+    AbortException,
+    ApplicationException,
+    assert,
+    AssertionException,
+    type Fn,
+    is,
+    isWeakKey,
+    type Promisify,
+    type Task,
+    type TaskResult,
+} from "@typesec/the";
 
 import {als} from "../als.mts";
 import {Heartbeat} from "./Heartbeat.mts";
@@ -99,22 +110,25 @@ export class TaskController extends AsyncDisposableStack {
     }
 
     /**
-     * Returns `true` if this controller is its own parent.
-     * A child controller returns `false`.
+     * Returns `true` if this controller has a parent.
+     * The shared runtime controller returns `false`.
      *
      * @category runtime
      */
     public hasParent(): boolean {
-        return this.#frame.parent === undefined;
+        return this.#frame.parent !== undefined;
     }
 
     /**
      * Creates a child controller with an optional label for task paths.
-     * The parent tracks the child until disposal.
+     * The parent tracks the child until disposal and passes its abort to the child.
+     * After an abort, the method throws the reason. After disposal, it throws an `AssertionException`.
      *
      * @category runtime
      */
     public spawn(label?: string): TaskController {
+        this.livenessAssertion();
+
         const child = new TaskController(this, label);
         this.#children.add(child);
         this.#spawns++;
@@ -167,7 +181,7 @@ export class TaskController extends AsyncDisposableStack {
 
     /**
      * Waits for the specified number of milliseconds.
-     * If the controller receives an abort signal, the promise rejects.
+     * After an abort, the promise rejects with an `AbortError`. Its `cause` is the abort reason.
      *
      * @category runtime
      */
@@ -176,12 +190,24 @@ export class TaskController extends AsyncDisposableStack {
     }
 
     /**
-     * Sends an abort signal with the specified reason.
+     * Aborts this controller and its live children with the same reason.
+     * A string becomes the message of an `AbortException`. The parent and siblings stay active.
+     * An abort does not dispose of the controllers.
      *
      * @category runtime
+     * @example
+     * const task = runtime().spawn()
+     * task.abort("Cancelled by the user")
+     * task.signal.reason.message // "Cancelled by the user"
+     * @see isCausedBy
      */
-    public abort(reason?: unknown): void {
+    public abort(reason: string | ApplicationException = "Task aborted"): void {
+        reason = is(reason, "string") ? new AbortException(reason) : reason;
+
         this.#ac.abort(reason);
+        for (const child of this.#children) {
+            child.abort(reason);
+        }
     }
 
     /**

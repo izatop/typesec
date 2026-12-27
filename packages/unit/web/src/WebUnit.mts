@@ -1,13 +1,19 @@
 import {heartbeat, use} from "@typesec/runtime";
 import type {TaskResult} from "@typesec/the";
 import {wrap} from "@typesec/tracer";
-import {RunnableAbstract, type RunnableMeta, type RunningContext} from "@typesec/unit";
+import {
+    RunnableAbstract,
+    type RunnableMeta,
+    type RunningContext,
+    type UnitConstructorArgs,
+    type UnitMeta,
+} from "@typesec/unit";
 import type {BunRequest} from "bun";
 
 import {DEFAULT_STATUSES, toHeaders, toStatus} from "./errors.mts";
 import {pipe} from "./pipelines.mts";
 import {assignCatchAll, createRoutes, type LoadedRoute, loadRoutes, type RouteTable} from "./routes.mts";
-import {type ErrorStatuses, ErrorStatusesSchema, ListenSchema} from "./schema.mts";
+import {type ErrorStatuses, ErrorStatusesSchema, type WebEnv, WebEnvSchema} from "./schema.mts";
 
 /**
  * Configures route discovery and the HTTP status codes for errors.
@@ -23,7 +29,7 @@ export type WebUnitMeta = RunnableMeta & {
 
 /**
  * Describes a web unit and creates pipelines for its requests.
- * The default server reads `context.env.LISTEN`. Use a port, `host:port`, `[IPv6]:port`,
+ * `WebEnvSchema` converts LISTEN and the default server passes the result to `Bun.serve`. Use a port, `host:port`, `[IPv6]:port`,
  * `unix:/path` or an absolute socket path. Port 0 requests a free port.
  * If LISTEN is absent, Bun selects the address. Invalid values prevent startup.
  *
@@ -50,9 +56,19 @@ export type WebUnitMeta = RunnableMeta & {
  * @example const testWeb = unit(WebUnit, {indexer, environment: {LISTEN: () => "0"}})
  * @example unit(WebUnit, {indexer, statuses: {PaymentRequiredException: 402}})
  */
-export class WebUnit extends RunnableAbstract<WebUnitMeta> {
+export class WebUnit<TEnv extends WebEnv = WebEnv> extends RunnableAbstract<WebUnitMeta, TEnv> {
     readonly #logger = wrap(this);
     readonly #statuses = ErrorStatusesSchema.parse({...DEFAULT_STATUSES, ...this.meta.statuses});
+
+    /**
+     * Uses `WebEnvSchema` for the environment. To declare variables, pass its extension through `super(meta, schema)`.
+     *
+     * @category unit
+     */
+    constructor(...args: UnitConstructorArgs<WebUnitMeta & UnitMeta, TEnv, WebEnv>) {
+        const [meta, envSchema = WebEnvSchema] = args;
+        super(...([meta, envSchema] as unknown as UnitConstructorArgs<WebUnitMeta & UnitMeta, TEnv>));
+    }
 
     /**
      * Starts a route pipeline with the request from `Bun.serve`.
@@ -74,7 +90,7 @@ export class WebUnit extends RunnableAbstract<WebUnitMeta> {
      *
      * @category unit
      */
-    public async run(context: RunningContext): Promise<TaskResult> {
+    public async run(context: RunningContext<TEnv>): Promise<TaskResult> {
         const routes = await loadRoutes(this.meta.indexer.entries());
 
         const hb = heartbeat();
@@ -83,8 +99,8 @@ export class WebUnit extends RunnableAbstract<WebUnitMeta> {
         return hb.watch(null);
     }
 
-    protected createServer(context: RunningContext, routes: LoadedRoute[]): Bun.Server<unknown> {
-        return Bun.serve({...ListenSchema.parse(context.env.LISTEN), routes: this.createRoutes(routes)});
+    protected createServer(context: RunningContext<TEnv>, routes: LoadedRoute[]): Bun.Server<unknown> {
+        return Bun.serve({...context.env.LISTEN, routes: this.createRoutes(routes)});
     }
 
     /**

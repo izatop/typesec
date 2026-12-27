@@ -97,6 +97,16 @@ Any other link, including an absolute path to the same directory, produces a war
 Sync keeps the link and skips writes through it.
 In TypeSec itself, sync also warns and keeps a file or directory that occupies the link path.
 
+### Unit command
+
+Sync adds `@unit/cli` to `dependencies` and creates the relative link `cli` → `vendor/<directory>/cli`.
+Run a unit from the project root with `bun cli/unit @app/web`. See the [command guide](../unit/cli/doc/quick-start.md).
+Commit the link. The template `.dockerignore` permits the link and its files in the Docker context.
+
+If `cli` is a directory, a file or a link to another path, sync keeps it and shows a warning.
+If the project has `@unit/cli` in `devDependencies`, sync moves it to `dependencies`. A production install needs it.
+In TypeSec itself, `cli` is the original directory and sync does not create a link.
+
 ### VS Code settings
 
 Sync automatically merges `src/files/.vscode/settings.json` into the project's `.vscode/settings.json`.

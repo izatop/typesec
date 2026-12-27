@@ -1,6 +1,6 @@
-/**
- * The numeric constant `1` exported by `@typesec/resource`.
- *
- * @category resource
- */
-export const foo = 1;
+export * from "./interface.mjs";
+export * from "./resource/PersistentResource.mjs";
+export * from "./resource/ResourceContainer.mjs";
+export * from "./resource/ResourceFabric.mjs";
+export * from "./resource/ResourceRegistry.mjs";
+export * from "./resource.mjs";

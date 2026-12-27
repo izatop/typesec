@@ -1,6 +1,6 @@
 import type {Constructor, Rec} from "@typesec/the";
 
-import type {UnitAbstract, UnitConstructorArgs} from "./UnitAbstract.mts";
+import type {UnitAbstract, UnitEnv} from "./UnitAbstract.mts";
 
 /**
  * Wraps arguments in an `args` field. The `unit` factory returns a class instance.
@@ -18,8 +18,8 @@ export type Unit<T> = {args: T};
  * @example unit(WebUnit, {indexer})
  * @see UnitAbstract
  */
-export function unit<T extends Rec, TUnit extends UnitAbstract<T>>(
-    ctor: Constructor<TUnit, UnitConstructorArgs<T>>,
+export function unit<T extends Rec, TUnit extends UnitAbstract<T, T, UnitEnv>>(
+    ctor: Constructor<TUnit, [meta: T]>,
     description: NoInfer<T>,
 ): TUnit {
     return new ctor(description);

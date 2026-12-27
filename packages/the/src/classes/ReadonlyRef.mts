@@ -33,7 +33,7 @@ export type ReadonlyContainer<T> = ReadonlySettledValue<T> | ReadonlyEmptyValue;
  * @category lib
  * @example using ref = new ReadonlyRef<string>()
  */
-export class ReadonlyRef<T, TActual extends T | undefined = undefined> implements Disposable {
+export class ReadonlyRef<T, TActual extends T | undefined = T | undefined> implements Disposable {
     readonly #container = {value: undefined};
 
     /**

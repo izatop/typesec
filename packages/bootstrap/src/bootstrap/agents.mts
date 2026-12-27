@@ -36,6 +36,29 @@ function inspectPath(filename: string) {
 }
 
 /**
+ * Links `cli` in the project to the TypeSec commands. The link is relative, so the project can keep it in Git.
+ * Any other content at this path stays unchanged and produces a warning.
+ *
+ * @category tooling
+ */
+export async function syncCli(target: string, submodule: string, log: (line: string) => void): Promise<void> {
+    const expected = `${submodule}/cli`;
+    const link = path.join(target, "cli");
+    const existing = await inspectPath(link);
+
+    if (existing) {
+        if (!existing.isSymbolicLink() || (await readlink(link)) !== expected) {
+            log(`warning: cli already exists, expected a link to ${expected}, kept`);
+        }
+
+        return;
+    }
+
+    await symlink(expected, link, "dir");
+    log(`cli: linked to ${expected}`);
+}
+
+/**
  * Links Claude to the original skills in TypeSec and checks existing links in other projects.
  * Only the exact relative target is valid. Keep conflicting paths and warn once.
  *

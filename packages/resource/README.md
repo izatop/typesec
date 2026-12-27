@@ -2,29 +2,416 @@
 
 # @typesec/resource
 
-Internal registries create resources on demand and release them when the owning task or runtime closes.
+Registries that create resources on demand and release them when the owning task or runtime closes.
 
 ## Table of contents
 
+- [Quick start](#quick-start)
 - [Architecture and concepts](#architecture-and-concepts)
 - [API reference](#api-reference)
 
+## Quick start
+
+Register a connection once. The first request creates it, and the runtime closes it during shutdown.
+
+1. Add `"@typesec/resource": "workspace:*"` to `dependencies` of the package that uses it. Then run `bun install`.
+2. Register the resource at module level. Registration does not call the factory:
+
+    ```ts
+    import {resource} from "@typesec/resource";
+    import {SQL} from "bun";
+
+    export const db = resource(() => new SQL({url: Bun.env.DATABASE_URL, max: 5}));
+    ```
+
+3. Request the resource inside a task:
+
+    ```ts
+    import {resolve} from "@typesec/resource";
+
+    import {db} from "./db.mjs";
+
+    export async function countUsers(): Promise<number> {
+        const sql = await resolve(db);
+        const [row] = await sql`select count(*)::int as count from users`;
+
+        return row.count;
+    }
+    ```
+
+All callers get the same `SQL` client. If the factory fails, the request rejects and the next request calls the factory again.
+
+### Release a client without `Symbol.dispose`
+
+The container releases only objects with `Symbol.dispose` or `Symbol.asyncDispose`.
+`SQL` has this method. `RedisClient` does not have it, so add the cleanup in the factory:
+
+```ts
+import {resource} from "@typesec/resource";
+import {toDisposable} from "@typesec/the/disposable";
+import {RedisClient} from "bun";
+
+export const redis = resource(() => {
+    const client = new RedisClient(Bun.env.REDIS_URL);
+
+    return Object.assign(
+        client,
+        toDisposable(() => client.close()),
+    );
+});
+```
+
 ## Architecture and concepts
 
-The [registry implementation](src/resource.mts) manages lazy resources.
-The package entry point currently exports only `foo`.
-The registry functions are internal.
+A registry belongs to one task controller. It holds a container for each registered factory.
+A container creates resources on request and tracks the disposable ones until it closes.
+
+### Reuse policy
+
+| Policy       | Function                      | Class            | Result                                                |
+| ------------ | ----------------------------- | ---------------- | ----------------------------------------------------- |
+| `persistent` | `resource(create)`            | static `persist` | All requests share the first successful result.       |
+| `factory`    | `resource(create, "factory")` | static `factory` | Each request calls the factory and gets a new result. |
+
+Use an arrow function for a function factory. The registry treats a function that you can call with `new` as a class.
+A class needs one of the static methods:
+
+```ts
+import {resolve, resource} from "@typesec/resource";
+
+class Session {
+    public static persist(): Session {
+        return new this();
+    }
+}
+
+resource(Session);
+
+const session = await resolve(Session);
+```
+
+The factory or the class is the registration key. A second registration of the same key throws.
+You can pass the key or the container to `resolve`.
+
+### Lifetime
+
+`resource` and `resolve` always use the registry of the shared runtime, even inside a child task.
+For resources that must close with a task, use the registry of that task:
+
+```ts
+import {ResourceRegistry} from "@typesec/resource";
+import {runtime} from "@typesec/runtime";
+
+await using task = runtime().spawn("Import");
+const files = ResourceRegistry.use(task).createFactory(() => new AsyncDisposableStack());
+
+await files.resolve();
+```
+
+With the `factory` policy, the container keeps each disposable result until it closes.
+Use a task registry for short-lived results, so that they do not collect in the runtime.
+
+### Release
+
+- When the controller closes, the registry closes its containers one at a time, in reverse order of registration.
+  Register a dependency before the resources that use it.
+- A container releases its resources concurrently and waits for all of them. If a cleanup fails, disposal rejects.
+- After disposal, `resolve` rejects. If a factory finishes after disposal, the container releases the result
+  and the request rejects.
 
 ## API reference
 
 ### API resource
 
-#### `foo`
+#### `CreateFactoryArgs`
 
 Module: `@typesec/resource`
 
-The numeric constant `1` exported by `@typesec/resource`.
+Arguments for registration with a class or a function and an optional reuse policy.
+A class selects its own policy through a static method.
 
 ```text
-const foo
+type CreateFactoryArgs<T> = | [ctor: ResourceCtorFactory<T>] | [factory: ResourceFunctionFactory<T>, strategy?: FactoryStrategy]
 ```
+
+#### `FactoryStrategy`
+
+Module: `@typesec/resource`
+
+The reuse policy for a function factory.
+`persistent` shares the first successful result. `factory` calls the function on each request.
+
+```text
+type FactoryStrategy = "persistent" | "factory"
+```
+
+#### `PersistentResource.factory`
+
+Module: `@typesec/resource`
+
+Calls the factory only if the container has no pending or successful result.
+Use `resolve` to track disposable results.
+
+```text
+PersistentResource.factory(factory: ResourceFunctionFactory<T>): Promise<T>
+```
+
+See also: ResourceContainer.resolve
+
+#### `PersistentResource`
+
+Module: `@typesec/resource`
+
+Shares pending work and caches the first successful resource for this container.
+The next request retries the factory after a failure.
+
+```text
+class PersistentResource<T> extends ResourceContainer<T>
+```
+
+See also: ResourceFabric
+
+#### `ResourceContainer.resolve`
+
+Module: `@typesec/resource`
+
+Gets a resource according to the reuse policy and tracks it for disposal.
+If the factory throws or returns a rejected promise, this method rejects.
+It also rejects after disposal of the container. If the factory finishes after disposal,
+the container releases the new resource and does not return it.
+
+```text
+ResourceContainer.resolve(): Promise<T>
+```
+
+See also: PersistentResource, ResourceFabric
+
+#### `ResourceContainer`
+
+Module: `@typesec/resource`
+
+Tracks disposable resources until the container closes.
+Disposal starts cleanup for each distinct object once and waits for all cleanups.
+If one cleanup fails, disposal rejects with its error. Several failures give an `AggregateError`.
+
+```text
+abstract class ResourceContainer<T> extends AsyncDisposableStack
+```
+
+#### `ResourceCtorFactory`
+
+Module: `@typesec/resource`
+
+A class with a static `persist` or `factory` method that supplies its instances.
+The registry calls the method on the class. The method controls construction.
+
+```text
+type ResourceCtorFactory<T> = Constructor<T, any[], ResourceCtorProps<T>>
+```
+
+#### `ResourceCtorProps`
+
+Module: `@typesec/resource`
+
+The static method that selects how a class creates resource instances.
+Use `persist` to share an instance or `factory` to request one on each call.
+
+```text
+type ResourceCtorProps<T> = | { factory: () => Promisify<T>; persist?: undefined; } | { persist: () => Promisify<T>; factory?: undefined; }
+```
+
+#### `ResourceFabric.factory`
+
+Module: `@typesec/resource`
+
+Runs the supplied factory once and converts a synchronous throw to a rejected promise.
+Use `resolve` to track disposable results.
+
+```text
+ResourceFabric.factory(factory: ResourceFunctionFactory<T>): Promise<T>
+```
+
+See also: ResourceContainer.resolve
+
+#### `ResourceFabric`
+
+Module: `@typesec/resource`
+
+Calls the resource factory on every request, including concurrent requests.
+
+```text
+class ResourceFabric<T> extends ResourceContainer<T>
+```
+
+See also: PersistentResource
+
+#### `ResourceFactory`
+
+Module: `@typesec/resource`
+
+A function or class that serves as the registration key for a resource.
+
+```text
+type ResourceFactory<T> = ResourceFunctionFactory<T> | ResourceCtorFactory<T>
+```
+
+#### `ResourceFunctionFactory`
+
+Module: `@typesec/resource`
+
+A function that returns a resource or a promise for it.
+Use an arrow function so the registry treats it as a function factory.
+
+```text
+type ResourceFunctionFactory<T> = Fn<[], Promisify<T>>
+```
+
+#### `ResourceRef`
+
+Module: `@typesec/resource`
+
+A registered factory or a container that can resolve a resource directly.
+
+```text
+type ResourceRef<T> = ResourceFactory<T> | ResourceContainer<T>
+```
+
+See also: ResourceRegistry.resolve
+
+#### `ResourceRegistry.createClassFactory`
+
+Module: `@typesec/resource`
+
+Creates an unregistered container from a static `persist` or `factory` method.
+The method throws synchronously if the class has neither static method.
+The caller owns disposal of the container.
+
+```text
+ResourceRegistry.createClassFactory<T>(ctor: ResourceCtorFactory<T>): ResourceContainer<T>
+```
+
+See also: ResourceRegistry.createFactory
+
+#### `ResourceRegistry.createFactory`
+
+Module: `@typesec/resource`
+
+Registers a lazy container and adds it to this registry for disposal.
+Registration throws if the same factory is already registered or the strategy is invalid.
+The registry treats any constructible function as a class. Use an arrow for a function factory.
+
+```text
+ResourceRegistry.createFactory<T>(...args: CreateFactoryArgs<T>): ResourceContainer<T>
+```
+
+See also: ResourceRegistry.resolve
+
+#### `ResourceRegistry.createFunctionFactory`
+
+Module: `@typesec/resource`
+
+Creates an unregistered container that shares the first successful result by default.
+Pass `"factory"` to call the function on each request. An unknown strategy causes a throw.
+The caller owns disposal of the container.
+
+```text
+ResourceRegistry.createFunctionFactory<T>( factory: ResourceFunctionFactory<T>, strategy: FactoryStrategy = "persistent", ): ResourceContainer<T>
+```
+
+See also: ResourceRegistry.createFactory
+
+#### `ResourceRegistry.resolve`
+
+Module: `@typesec/resource`
+
+Resolves a container directly or finds a registered factory by identity in this registry.
+The container can belong to another registry.
+An unknown factory causes a synchronous throw. Factory failures reject the returned promise.
+
+```text
+ResourceRegistry.resolve<T>(id: ResourceRef<T>): Promise<T>
+```
+
+#### `ResourceRegistry.use`
+
+Module: `@typesec/resource`
+
+Gets or creates the registry for a task controller.
+The default is the active task controller or the shared runtime outside a task.
+The `resource` and `resolve` functions always use the shared runtime registry.
+
+```text
+ResourceRegistry.use(controller: TaskController = use())
+```
+
+**Example**
+
+```ts
+await using task = runtime().spawn();
+const stack = ResourceRegistry.use(task).createFactory(() => new AsyncDisposableStack());
+await stack.resolve(); // closes with the task
+```
+
+See also: resource
+
+#### `ResourceRegistry`
+
+Module: `@typesec/resource`
+
+Manages resource registrations and container disposal for one task controller.
+When the controller closes, it disposes the registered containers in reverse order of registration.
+
+```text
+class ResourceRegistry extends AsyncDisposableStack
+```
+
+See also: ResourceRegistry.use
+
+#### `resolve`
+
+Module: `@typesec/resource`
+
+Resolves a container directly or looks up a factory in the shared runtime registry.
+An unregistered factory causes a synchronous throw.
+If the factory fails or the container is closed, the returned promise rejects.
+
+```text
+function resolve<T>(id: ResourceRef<T>): Promise<T>
+```
+
+**Example**
+
+```ts
+const create = () => ({ready: true});
+const container = resource(create);
+const first = await resolve(create);
+first === (await resolve(container)); // true
+```
+
+See also: resource
+
+#### `resource`
+
+Module: `@typesec/resource`
+
+Registers a lazy resource in the shared runtime registry.
+Use an arrow function to share the first successful result by default.
+Pass `"factory"` to call the function on each request.
+For a constructor, supply a static `persist` or `factory` method.
+Registration throws synchronously if the factory is already registered or the strategy is invalid.
+
+```text
+function resource<T>(...args: CreateFactoryArgs<T>): ResourceContainer<T>
+```
+
+**Example**
+
+```ts
+const db = resource(() => new Bun.SQL({max: 5})); // shared, closes with the runtime
+let calls = 0;
+const counter = resource(() => ++calls, "factory");
+await resolve(counter); // 1
+await resolve(counter); // 2
+```
+
+See also: resolve

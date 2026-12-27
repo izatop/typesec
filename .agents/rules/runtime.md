@@ -1,10 +1,11 @@
 # Runtime and resources
 
 - Start an application with `main` from `@typesec/runtime`. If the package exports a unit, start it with
-  [`unit run`](../skills/typesec-unit/SKILL.md#run-the-unit), which calls `main`. Reach the shared controller through `runtime()` and
+  [`cli/unit`](../skills/typesec-unit/SKILL.md#run-the-unit), which calls `main`. Reach the shared controller through `runtime()` and
   the controller of the active task through `use()`.
-- An abort does not pass from a parent controller to its children. Read `runtime().signal` in work that must stop
-  on `SIGINT` or `SIGTERM`.
+- An abort passes from a parent controller to its live children. Read `use().signal` in work that must stop
+  on `SIGINT` or `SIGTERM`. Do not ignore a rejected `use().wait()` in a loop: the loop would block the process.
+- Abort with a string or an `ApplicationException`. Do not call `spawn` or `run` in cleanup: they fail after an abort.
 - Do not read `process.env.NODE_ENV` directly. Use `getNodeEnv()` from `@typesec/runtime`.
 - Anything that must be released implements `Symbol.dispose` or `Symbol.asyncDispose`. `run`
   disposes of what a task returns; register other resources on the controller with `use`, `adopt` or `defer`.

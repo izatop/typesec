@@ -34,12 +34,12 @@ Identify the changed behavior, its owner and a check that would detect a regress
 - Use `@typesec/the` subpaths for guards, types, collections and time. Use `@typesec/the/assert` for invariants.
 - Validate external data with Zod. Use [pipe](../typesec-pipe/SKILL.md) for typed steps and transitions.
 - Use [runtime](../typesec-runtime/SKILL.md) for task ownership and `@typesec/tracer` for tagged diagnostics.
-  Internal resource registries in `@typesec/resource` are unavailable to consumers.
+  Use `@typesec/resource` for shared connections and clients that must close with the runtime or a task.
 - Use [MRPC](../typesec-mrpc/SKILL.md) for remote contracts (`@mrpc/rpc`), React hooks (`@mrpc/react`)
   and HTTP endpoints (`@mrpc/unit`). For large contract trees, follow the
   [namespace guidance](../typesec-mrpc/SKILL.md#organize-the-domain-first).
 - Use [units](../typesec-unit/SKILL.md) for runnable parts of an application: HTTP APIs (`@unit/web`), sites (`@unit/site`),
-  custom units (`@typesec/unit`) and the command `unit run` (`@unit/cli`). These APIs are in development.
+  custom units (`@typesec/unit`) and the command `cli/unit` (`@unit/cli`). These APIs are in development.
   Check the pinned exports and migration notes before you use them.
 
 Review only the affected areas and update their public documentation.

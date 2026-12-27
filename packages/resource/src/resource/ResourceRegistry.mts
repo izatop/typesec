@@ -22,17 +22,12 @@ export type CreateFactoryArgs<T> =
     | [ctor: ResourceCtorFactory<T>]
     | [factory: ResourceFunctionFactory<T>, strategy?: FactoryStrategy];
 
-/**
- * The registry for each controller that has called `ResourceRegistry.use`.
- *
- * @category resource
- * @see ResourceRegistry.use
- */
-export const mappings = new WeakMap<TaskController, ResourceRegistry>();
+/** The registry for each controller that has called `ResourceRegistry.use`. */
+const mappings = new WeakMap<TaskController, ResourceRegistry>();
 
 /**
  * Manages resource registrations and container disposal for one task controller.
- * The controller disposes the registry and its registered containers when it closes.
+ * When the controller closes, it disposes the registered containers in reverse order of registration.
  *
  * @category resource
  * @see ResourceRegistry.use
@@ -134,6 +129,10 @@ export class ResourceRegistry extends AsyncDisposableStack {
      * The `resource` and `resolve` functions always use the shared runtime registry.
      *
      * @category resource
+     * @example
+     * await using task = runtime().spawn()
+     * const stack = ResourceRegistry.use(task).createFactory(() => new AsyncDisposableStack())
+     * await stack.resolve() // closes with the task
      * @see resource
      */
     public static use(controller: TaskController = use()) {

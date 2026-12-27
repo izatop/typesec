@@ -175,16 +175,48 @@ the resources of the task and then its own.
 
 ### Cancellation
 
-An abort does not pass from a parent controller to its children. In every environment except `test`, `SIGINT` and
-`SIGTERM` abort the shared controller only. A task that must stop on a signal has to read `runtime().signal`:
-`signal()` returns the signal of the active task.
+An abort passes from a controller to its live children, but not to its parent. In every environment except `test`,
+`SIGINT` and `SIGTERM` abort the shared controller with a `ShutdownException`, so each task can read `use().signal`:
+
+```ts
+const {signal} = use();
+
+for (const item of items) {
+    if (signal.aborted) break;
+
+    await save(item);
+}
+```
+
+- An abort does not dispose of a controller. `watch()` and `heartbeat()` continue to wait until disposal.
+- After an abort, `spawn` and `run` fail with the abort reason. Do not call them in cleanup.
+- `wait(delay)` rejects with an `AbortError`. Do not ignore this error in a loop: the next `wait` rejects
+  immediately and the loop blocks the process.
+- `isCausedBy(error, signal.reason)` from `@typesec/the/errors` tells an abort from other failures.
 
 ### Exit
 
-After a successful task, the runtime releases the resources and does not call `process.exit`. The process ends when
-nothing keeps it alive.
+After a successful task, the runtime releases the resources. The process ends when nothing keeps it alive.
 If the task fails, the runtime logs the error, releases the resources and exits with code `1`.
-If the release fails or takes more than five seconds, the runtime also exits with code `1`.
+If a signal interrupts the task and the abort is the cause of the failure, the exit code is `0`.
+In `development`, the process exits immediately after the release that follows a signal, also under `bun --hot`.
+
+The runtime limits the time of each step:
+
+| Step                                       | Limit      | Exit code after the limit |
+| ------------------------------------------ | ---------- | ------------------------- |
+| From the signal to the end of the process  | 60 seconds | `1`                       |
+| Release of the runtime resources           | 5 seconds  | `1`                       |
+| From the release to the end of the process | 5 seconds  | `2`                       |
+
+A failed release also gives code `1`. Code `2` means that the work is complete, but a timer, connection or server
+is still open. Register its cleanup with `use().defer`. Docker and Kubernetes treat each nonzero code as a failure
+and can restart the process.
+
+To change the first limit, pass `main(task, {shutdownTimeout: "50s"})` or, for a unit, set
+[`SHUTDOWN_TIMEOUT`](packages/unit/cli/doc/quick-start.md#shutdown).
+Set the grace period of the container to more than this limit. By default, Docker waits 10 seconds and
+Kubernetes waits 30 seconds before they kill the process. A second signal ends the process immediately.
 In the `test` environment, the runtime never ends the process.
 
 ### Environment
@@ -201,13 +233,13 @@ Breaking changes and their migrations are listed in [`.agents/CHANGELOG.md`](.ag
 | [`@typesec/the`](packages/the)             | Foundation: type utilities, guards, collections, dates, TTLs, environment. |
 | [`@typesec/tracer`](packages/tracer)       | Structured, tagged tracing.                                                |
 | [`@typesec/runtime`](packages/runtime)     | Application lifecycle: tasks, cancellation, resources and shutdown.        |
-| [`@typesec/resource`](packages/resource)   | Internal resource registries. The package has no usable public API yet.    |
+| [`@typesec/resource`](packages/resource)   | Lazy shared resources that close with the runtime or a task.               |
 | [`@typesec/pipe`](packages/pipe)           | Typed pipelines and state transition graphs.                               |
 | [`@mrpc/rpc`](packages/mrpc/rpc)           | Contract-first RPC over Zod, shared by backend and client.                 |
 | [`@mrpc/react`](packages/mrpc/react)       | React hooks for MRPC queries.                                              |
 | [`@mrpc/unit`](packages/mrpc/unit)         | Web unit that serves MRPC backends over HTTP. In development.              |
 | [`@typesec/unit`](packages/unit/unit)      | Base class and factory for unit declarations. In development.              |
-| [`@unit/cli`](packages/unit/cli)           | Command `unit run` for the unit of a workspace package. In development.    |
+| [`@unit/cli`](packages/unit/cli)           | Command `cli/unit` for the unit of a workspace package. In development.    |
 | [`@unit/web`](packages/unit/web)           | Web unit built on `@typesec/unit`. In development.                         |
 | [`@unit/site`](packages/unit/site)         | Web unit for sites that people and search engines visit. In development.   |
 | [`@typesec/bootstrap`](packages/bootstrap) | Project scaffolding and the API index below.                               |

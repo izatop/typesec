@@ -1,5 +1,5 @@
 import type {RunningContext} from "@typesec/unit";
-import type {LoadedRoute} from "@unit/web";
+import type {LoadedRoute, WebEnv} from "@unit/web";
 
 import {SiteUnit} from "../SiteUnit.mts";
 
@@ -11,7 +11,7 @@ export class SiteTestUnit extends SiteUnit {
         return this.#server.promise;
     }
 
-    protected override createServer(context: RunningContext, routes: LoadedRoute[]): Bun.Server<unknown> {
+    protected override createServer(context: RunningContext<WebEnv>, routes: LoadedRoute[]): Bun.Server<unknown> {
         const server = super.createServer(context, routes);
         this.#server.resolve(server);
 

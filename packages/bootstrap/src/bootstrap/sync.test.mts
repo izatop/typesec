@@ -85,7 +85,7 @@ describe("sync", () => {
         await sync({target, source, now, log: (line) => logs.push(line)});
 
         expect(logs.filter((line) => line.startsWith("scripts:"))).toEqual(["scripts: added typesec:api"]);
-        expect(logs.filter((line) => line.startsWith("devDependencies:"))).toEqual([]);
+        expect(logs.filter((line) => /^(devD|d)ependencies:/.test(line))).toEqual([]);
     });
 
     test("removes an obsolete script and dependency with their catalog entries when the prompt agrees", async () => {
@@ -150,7 +150,9 @@ describe("sync", () => {
         expect(result.workspaces.packages).toEqual(["vendor/*/packages/**"]);
         expect(result.workspaces.catalog).toEqual(typesec.workspaces.catalog);
         expect(result.workspaces.catalogs.build).toEqual(typesec.workspaces.catalogs.build);
+        expect(result.dependencies).toEqual({"@unit/cli": "workspace:*"});
         expect(result.devDependencies["@typesec/bootstrap"]).toBe("workspace:*");
+        expect(await readlink(path.join(target, "cli"))).toBe("vendor/typesec/cli");
         expect(result.scripts.lint).toBe("oxlint --quiet");
         expect(result.scripts["typesec:api"]).toBe("typesec api --root vendor/typesec");
         expect(installed).toEqual([target]);
@@ -347,6 +349,65 @@ describe("sync", () => {
 
         expect(await read("package.json")).toBe(written);
         expect(logs.some((line) => line.startsWith("catalog: kept zod@3.0.0"))).toBeTrue();
+    });
+});
+
+describe("unit command", () => {
+    test("moves the package from devDependencies for production installs", async () => {
+        await writeManifest({name: "app", devDependencies: {"@unit/cli": "workspace:*"}});
+
+        await sync({target, source, now});
+
+        const {dependencies, devDependencies} = await manifest();
+
+        expect(dependencies).toEqual({"@unit/cli": "workspace:*"});
+        expect(devDependencies).not.toHaveProperty("@unit/cli");
+    });
+
+    test("links cli once", async () => {
+        const logs: string[] = [];
+        const options = {target, source, now, log: (line: string) => logs.push(line)};
+
+        await writeManifest({name: "app"});
+        await sync(options);
+
+        expect(logs).toContain("cli: linked to vendor/typesec/cli");
+
+        logs.length = 0;
+
+        await sync(options);
+
+        expect(logs).toEqual([]);
+    });
+
+    test("warns and keeps the project directory cli", async () => {
+        const logs: string[] = [];
+
+        await writeManifest({name: "app"});
+        await Bun.write(path.join(target, "cli/own.mts"), "custom");
+
+        await sync({target, source, now, log: (line) => logs.push(line)});
+
+        expect(await readdir(path.join(target, "cli"))).toEqual(["own.mts"]);
+        expect(logs).toContain("warning: cli already exists, expected a link to vendor/typesec/cli, kept");
+    });
+
+    test("warns and keeps a link to another path", async () => {
+        const logs: string[] = [];
+
+        await writeManifest({name: "app"});
+        await symlink("tools", path.join(target, "cli"), "dir");
+
+        await sync({target, source, now, log: (line) => logs.push(line)});
+
+        expect(await readlink(path.join(target, "cli"))).toBe("tools");
+        expect(logs).toContain("warning: cli already exists, expected a link to vendor/typesec/cli, kept");
+    });
+
+    test("does not link cli in TypeSec itself", async () => {
+        await sync({target: source, source, now});
+
+        expect(await readdir(source)).not.toContain("cli");
     });
 });
 

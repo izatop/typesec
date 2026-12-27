@@ -16,7 +16,7 @@ export class RuntimeReleaseController {
 
     readonly #queue: HostAbstract[] = [];
 
-    readonly #terminationTimeout = 5000;
+    readonly #releaseTimeout = 5_000;
 
     constructor(hostess: Hostess) {
         this.#hostess = hostess;
@@ -30,24 +30,25 @@ export class RuntimeReleaseController {
      * @see Hostess.increment
      */
     public enqueue(host: HostAbstract): void {
-        this.#hostess.fire("termination.enqueue", host);
+        this.#hostess.fire("release.enqueue", host);
         this.#queue.push(host);
 
-        const id = setTimeout(() => {
-            this.#hostess.off("termination.enqueue", listener);
+        const release = () => {
+            this.#hostess.off("release.enqueue", listener);
             this.#release(this.#queue.splice(0));
-        }, 1);
+        };
 
+        const id = setTimeout(release, 1);
         const listener = () => void clearTimeout(id);
-        this.#hostess.once("termination.enqueue", listener);
+        this.#hostess.once("release.enqueue", listener);
     }
 
     #release = async (queue: readonly HostAbstract[]): Promise<void> => {
-        this.#hostess.fire("termination.terminate", queue.length);
+        this.#hostess.fire("release.release", queue.length);
 
         try {
             const ops: Promise<void>[] = [];
-            const tc = new DeadlineTimeout(this.#terminationTimeout);
+            const tc = new DeadlineTimeout(this.#releaseTimeout);
             for (const host of queue) {
                 ops.push(host.release());
             }
@@ -61,7 +62,7 @@ export class RuntimeReleaseController {
                 }
             }
 
-            this.#hostess.fire("termination.release", errors);
+            this.#hostess.fire("release.done", errors);
 
             assert(
                 errors.length === 0,
@@ -75,6 +76,8 @@ export class RuntimeReleaseController {
             const host = this.#hostess.runtime.getHost();
 
             return host.close(1, reason);
+        } finally {
+            queue.forEach((host) => host.dispose());
         }
     };
 }

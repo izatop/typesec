@@ -1,10 +1,30 @@
 import {use, watch} from "@typesec/runtime";
-import {index, RunnableAbstract, type RunnableMeta, type RunningContext, unit} from "@typesec/unit";
+import {
+    index,
+    RunnableAbstract,
+    type RunnableMeta,
+    type RunningContext,
+    unit,
+    UnitEnvSchema,
+    type UnitMeta,
+} from "@typesec/unit";
+import z from "zod";
+
+const AppEnvSchema = UnitEnvSchema.extend({
+    APP_FAILURE: z.string().optional(),
+    APP_HANG: z.stringbool().default(false),
+});
+
+type AppEnv = z.output<typeof AppEnvSchema>;
 
 /** Prints its context, waits until its task ends and prints each step of the shutdown. */
-class AppUnit extends RunnableAbstract<RunnableMeta> {
-    public async run(context: RunningContext): Promise<null> {
-        const {APP_FAILURE} = context.env as Record<string, string | undefined>;
+class AppUnit extends RunnableAbstract<RunnableMeta, AppEnv> {
+    constructor(meta: RunnableMeta & UnitMeta) {
+        super(meta, AppEnvSchema);
+    }
+
+    public async run(context: RunningContext<AppEnv>): Promise<null> {
+        const {APP_FAILURE, APP_HANG} = context.env;
 
         if (APP_FAILURE) {
             throw new Error(APP_FAILURE);
@@ -15,7 +35,7 @@ class AppUnit extends RunnableAbstract<RunnableMeta> {
 
         use().defer(async () => {
             clearInterval(keepAlive);
-            await Bun.sleep(50);
+            await Bun.sleep(APP_HANG ? 4_000 : 10);
             console.log("released");
         });
 

@@ -1,12 +1,12 @@
 ---
 name: typesec-unit
-description: Write, test or run TypeSec units. Use for web, site or RPC units, file routes, shared request pipelines, CORS, response headers, custom unit classes and unit run.
+description: Write, test or run TypeSec units. Use for web, site or RPC units, file routes, shared request pipelines, CORS, response headers, custom unit classes and the command cli/unit.
 ---
 
 # Write and run a unit
 
 A unit is an object that describes one runnable part of an application. `unit(Class, meta)` creates it.
-Creation starts nothing. The unit starts when `unit run` or a test calls `run`.
+Creation starts nothing. The unit starts when `cli/unit` or a test calls `run`.
 
 Read the [runtime rules](../../rules/runtime.md). The unit packages are in development. Check each symbol
 with `bun run typesec:api show <symbol>` in a consuming project. Use `bun typesec api` in TypeSec.
@@ -68,7 +68,10 @@ Read `context.env` inside `run`. The CLI applies [optional overrides](../../../p
 from `meta.environment` to a copy of `Bun.env`. A resolver receives the original value and environment.
 For web, site and RPC units, use [LISTEN](../../../packages/unit/web/doc/advanced-usage.md#select-the-listening-address)
 for a port, host and port or Unix socket. Use `environment: {LISTEN: () => "0"}` for a free port with the CLI.
-Direct calls to `run` must pass the final `env`, for example `env: {LISTEN: "127.0.0.1:0"}` in an HTTP test.
+To validate variables or set defaults, pass through `super(meta, schema)` an
+[extension of `UnitEnvSchema` or, for web units, `WebEnvSchema`](../../../packages/unit/unit/doc/advanced-usage.md#validate-environment-variables).
+Set `SHUTDOWN_TIMEOUT` below the grace period of the container.
+Direct calls to `run` must pass the final `env`, for example `env: web.resolveEnv({LISTEN: "127.0.0.1:0"})` in an HTTP test.
 
 ### Share checks and headers
 
@@ -150,16 +153,18 @@ export const ticker = unit(TickerUnit, {indexer: index(import.meta), interval: 1
   A loop that does not observe this event prevents shutdown.
 - A pending promise does not keep the process alive. A server, timer or open connection does.
 - For a unit that finishes its work, return after the last operation. The process then exits with code 0.
+  If a timer, connection or server stays open, the process exits with code 2.
 - Return a disposable object, `null` or `undefined`. The runtime disposes of the result.
 - Let a startup error reject `run`. Do not call `process.exit`.
 - Keep protected methods for the steps that a subclass can replace, such as `createServer` in `WebUnit`.
 
 ## Run the unit
 
-Add `"@unit/cli": "workspace:*"` to the root `devDependencies` and run `bun install`. Then run the unit by package name.
+Run `bun typesec sync` to add `@unit/cli` and the link `cli`. Then run the unit by package name from the project root.
+Put Bun flags such as `--hot` before `cli/unit`.
 
 ```sh
-NODE_ENV=development bun unit run @app/web
+NODE_ENV=development bun cli/unit @app/web
 ```
 
 The entry point of the package must export exactly one runnable unit. The package must belong to the workspace.
@@ -195,4 +200,4 @@ test("stops when its task ends", async () => {
 Use `with`, not `run`: `run` creates one more child, and disposal of `controller` does not stop it.
 Test startup failure and the release of each resource. For a web unit, send real requests in an
 [integration test](../../rules/testing.md). Cover a valid request, invalid input and an unsupported method.
-Before you report the result, start the package with `unit run`, send a request and stop it with `SIGINT`.
+Before you report the result, start the package with `cli/unit`, send a request and stop it with `SIGINT`.

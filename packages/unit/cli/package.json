@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "description": "Command line that runs the unit of a workspace package.",
   "license": "MIT",
-  "bin": {
-    "unit": "bin/unit"
-  },
   "type": "module",
+  "exports": {
+    "./run": {
+      "import": "./src/run.mts"
+    }
+  },
   "dependencies": {
     "@commander-js/extra-typings": "catalog:",
     "@typesec/runtime": "workspace:*",

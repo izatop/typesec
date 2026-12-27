@@ -15,6 +15,60 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-27 — Validated unit environment
+
+Each unit has a Zod schema that checks the environment after `meta.environment` and supplies defaults.
+A class passes its own schema through `super(meta, schema)`. In `WebUnit`, `SiteUnit` and `RPCUnit`,
+`context.env.LISTEN` is now an object with options for `Bun.serve` and not a string.
+The CLI rejects an invalid environment before `run`. The variable `SHUTDOWN_TIMEOUT` and the flag
+`--shutdown-timeout` limit the time from the exit signal to the end of the process.
+
+- Migrate: in subclasses of these units, replace `RunningContext` with `RunningContext<WebEnv>` from `@unit/web`
+  and `port: context.env.LISTEN` with `...context.env.LISTEN`. In direct calls of `run`, replace `env: {LISTEN: "0"}`
+  with `env: web.resolveEnv({LISTEN: "0"})`. Optionally replace manual checks of `context.env` with an
+  [extension of `UnitEnvSchema`](../packages/unit/unit/doc/advanced-usage.md#validate-environment-variables).
+  Rename members of your units that are called `resolveEnv`.
+- Check: `SHUTDOWN_TIMEOUT=5M bun cli/unit <package>` fails with `Invalid SHUTDOWN_TIMEOUT`.
+
+## 2026-12-27 — Shutdown and cancellation
+
+An abort now passes from a controller to its live children. `SIGINT` and `SIGTERM` abort the runtime with a
+`ShutdownException`. A task that this abort interrupts ends the process with code 0. Under `bun --hot`, one signal
+ends the process and a reload releases the resources of the replaced generation. The process has 60 seconds after
+a signal and five seconds after the release. See the [limits](../README.md#exit).
+
+- Migrate: pass a string or an `ApplicationException` to `TaskController.abort`. Do not call `spawn` or `run` in cleanup:
+  after an abort they throw the reason. In work that must finish during shutdown, do not pass `use().signal` to `fetch`
+  or a database query. Close timers and connections: five seconds after the release the process exits with code 2.
+  Set `SHUTDOWN_TIMEOUT`, for example to `50s`, below `stop_grace_period` in Compose or
+  `terminationGracePeriodSeconds` in Kubernetes. The default is 60 seconds.
+  Rename the `Hostess` events `termination.enqueue`, `termination.terminate` and `termination.release` to
+  `release.enqueue`, `release.release` and `release.done`.
+  Reverse the checks that use `TaskController.hasParent()`: it now returns `true` for a child and `false` for the root.
+- Check: stop each service with `SIGTERM`. It exits with code 0 before the grace period ends.
+
+## 2026-12-26 — Public resource registries
+
+`@typesec/resource` now exports `resource`, `resolve` and `ResourceRegistry`. Use them for connections and clients that
+one process shares and the runtime closes. The placeholder export `foo` is removed.
+
+- Migrate: no action is necessary. To use the package, add `"@typesec/resource": "workspace:*"` to the package that needs it
+  and run `bun install`. See the [guide](../packages/resource/doc/quick-start.md).
+- Check: `bun run typesec:api show resource` prints the import `@typesec/resource`.
+
+## 2026-12-26 — Unit command in `cli/unit`
+
+`@unit/cli` no longer has the executable `unit`. Run units with `bun cli/unit <package>`. Bun flags before the path,
+such as `--hot` and `--no-env-file`, now reach the unit. Sync adds `@unit/cli` to `dependencies` and links `cli`
+to `vendor/typesec/cli`.
+
+- Migrate: run `bun vendor/typesec/packages/bootstrap/bin/typesec sync` and commit the link `cli`. If the project
+  has its own `cli`, sync keeps it and shows a warning: rename it and run sync again. Accept the change to `.dockerignore`.
+  Sync moves `@unit/cli` from `devDependencies` to `dependencies`, so a production install includes it.
+  Replace `bun unit run <package>` and paths to `packages/unit/cli/bin/unit` with `bun <flags> cli/unit <package>`
+  in Compose files, Dockerfiles and scripts.
+- Check: `bun cli/unit --help` prints the usage. Start a unit with `NODE_ENV=development bun cli/unit <package>`.
+
 ## 2026-12-25 — Unit environment and listening address
 
 The CLI resolves optional `UnitMeta.environment` entries before it calls `run`. Web, site and RPC

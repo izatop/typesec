@@ -90,7 +90,7 @@ It handles the same route files as `WebUnit`. A file that exports the result of 
 an MRPC client at its path. A file that exports a pipeline created with `pipe` is an ordinary route.
 
 ```text
-class RPCUnit extends WebUnit
+class RPCUnit<TEnv extends WebEnv = WebEnv> extends WebUnit<TEnv>
 ```
 
 **Example**

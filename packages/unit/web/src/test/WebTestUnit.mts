@@ -2,6 +2,7 @@ import {assert, AssertionException, type TaskResult} from "@typesec/the";
 import {type RunningContext} from "@typesec/unit";
 
 import type {LoadedRoute} from "../routes.mts";
+import type {WebEnv} from "../schema.mts";
 import {WebUnit} from "../WebUnit.mts";
 
 export class WebTestUnit extends WebUnit {
@@ -23,7 +24,7 @@ export class WebTestUnit extends WebUnit {
         return this.#server;
     }
 
-    public override run(context: RunningContext): Promise<TaskResult> {
+    public override run(context: RunningContext<WebEnv>): Promise<TaskResult> {
         const started = Promise.withResolvers<void>();
         this.#started = started;
         started.promise.catch(() => {});
@@ -34,7 +35,7 @@ export class WebTestUnit extends WebUnit {
         return result;
     }
 
-    protected override createServer(context: RunningContext, routes: LoadedRoute[]): Bun.Server<unknown> {
+    protected override createServer(context: RunningContext<WebEnv>, routes: LoadedRoute[]): Bun.Server<unknown> {
         this.#server = super.createServer(context, routes);
         this.#started.resolve();
 

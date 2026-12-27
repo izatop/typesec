@@ -10,6 +10,11 @@
 !tsconfig.json
 !tsconfig.*.json
 
+# The TypeSec commands. In a project that uses TypeSec, `cli` is a link to the submodule.
+!cli
+!vendor/*/cli/unit.mts
+!vendor/*/cli/tsconfig.json
+
 # The packages, at any depth under packages/ (`**` also matches no directory at all, which covers
 # packages/tsconfig.json): sources, executables and the manifests of each package. Without the
 # manifests `bun install --frozen-lockfile` fails, because the lockfile names workspaces that are
@@ -22,7 +27,8 @@
 !packages/**/bunfig.toml
 
 # The same five for the packages of every submodule in vendor/, TypeSec among them: the lockfile
-# lists them as workspaces too. Nothing else of a submodule is allowed.
+# lists them as workspaces too. Of the rest of a submodule only
+# `cli` is allowed, above.
 !vendor/*/packages/**/src
 !vendor/*/packages/**/bin
 !vendor/*/packages/**/package.json
