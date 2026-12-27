@@ -99,7 +99,7 @@ export class TaskController extends AsyncDisposableStack {
     }
 
     /**
-     * Creates a heartbeat that this controller disposes during cleanup.
+     * Creates a heartbeat that this controller disposes after an abort or during cleanup.
      * Use a separate heartbeat for each group of watches you want to resolve together.
      *
      * @category runtime
@@ -121,7 +121,7 @@ export class TaskController extends AsyncDisposableStack {
 
     /**
      * Creates a child controller with an optional label for task paths.
-     * The parent tracks the child until disposal and passes its abort to the child.
+     * The parent tracks the child until disposal, passes its abort to the child and disposes of it.
      * After an abort, the method throws the reason. After disposal, it throws an `AssertionException`.
      *
      * @category runtime
@@ -211,6 +211,32 @@ export class TaskController extends AsyncDisposableStack {
     }
 
     /**
+     * Disposes of all live children at the same time and then releases the resources of this controller.
+     * If one child fails, the others and this controller still release their resources and the promise rejects
+     * with its error. Several failed children give an `AggregateError`. Disposal does not abort the signal.
+     *
+     * @category runtime
+     */
+    public override disposeAsync(): Promise<void> {
+        if (!this.disposed) {
+            // The last deferred callback runs first, so children can use the resources of their parent.
+            this.defer(() => this.#disposeChildren());
+        }
+
+        return super.disposeAsync();
+    }
+
+    /**
+     * Disposes of the controller at the end of an `await using` scope.
+     *
+     * @category runtime
+     * @see TaskController.disposeAsync
+     */
+    public override [Symbol.asyncDispose](): Promise<void> {
+        return this.disposeAsync();
+    }
+
+    /**
      * Throws an exception after disposal or cancellation of the controller.
      *
      * @category runtime
@@ -224,6 +250,15 @@ export class TaskController extends AsyncDisposableStack {
         );
 
         this.signal.throwIfAborted();
+    }
+
+    async #disposeChildren(): Promise<void> {
+        const results = await Promise.allSettled(Array.from(this.#children, (child) => child.disposeAsync()));
+        const errors = results.filter((result) => result.status === "rejected").map(({reason}) => reason);
+
+        if (errors.length > 0) {
+            throw errors.length === 1 ? errors[0] : new AggregateError(errors, "Failed to dispose of child tasks");
+        }
     }
 
     #track(reason: unknown): void {

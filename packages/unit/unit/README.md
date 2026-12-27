@@ -41,8 +41,8 @@ export const ticker = unit(TickerUnit, {indexer: index(import.meta), intervalMs:
 ```
 
 Set the package entry point to `./src/ticker.mts` and [run the package](../cli/doc/quick-start.md)
-in development mode. The unit prints its package directory once per second. On `SIGINT`, the CLI
-disposes of the task. This clears the timer and resolves `watch()`.
+in development mode. The unit prints its package directory once per second. `SIGINT` aborts
+the task and resolves `watch()`. When `run` ends, the CLI disposes of the task and this clears the timer.
 
 ### Extend a web unit
 

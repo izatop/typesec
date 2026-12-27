@@ -168,7 +168,7 @@ NODE_ENV=development bun cli/unit @app/web
 ```
 
 The entry point of the package must export exactly one runnable unit. The package must belong to the workspace.
-`NODE_ENV` is required. Outside test mode, the command disposes of the task on `SIGINT` or `SIGTERM` and waits for cleanup.
+`NODE_ENV` is required. Outside test mode, `SIGINT` or `SIGTERM` aborts the task. The command waits until `run` ends and then for cleanup.
 See the [command guide](../../../packages/unit/cli/doc/quick-start.md) for package search, `.env` files and exit codes.
 
 Do not call `main` in the module that exports the unit. The command calls it.
@@ -197,7 +197,6 @@ test("stops when its task ends", async () => {
 });
 ```
 
-Use `with`, not `run`: `run` creates one more child, and disposal of `controller` does not stop it.
 Test startup failure and the release of each resource. For a web unit, send real requests in an
 [integration test](../../rules/testing.md). Cover a valid request, invalid input and an unsupported method.
 Before you report the result, start the package with `cli/unit`, send a request and stop it with `SIGINT`.

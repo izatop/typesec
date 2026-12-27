@@ -182,6 +182,18 @@ task.signal.reason.message; // "Cancelled by the user"
 
 See also: isCausedBy
 
+#### `TaskController.disposeAsync`
+
+Module: `@typesec/runtime`
+
+Disposes of all live children at the same time and then releases the resources of this controller.
+If one child fails, the others and this controller still release their resources and the promise rejects
+with its error. Several failed children give an `AggregateError`. Disposal does not abort the signal.
+
+```text
+TaskController.disposeAsync(): Promise<void>
+```
+
 #### `TaskController.getPath`
 
 Module: `@typesec/runtime`
@@ -208,7 +220,7 @@ TaskController.hasParent(): boolean
 
 Module: `@typesec/runtime`
 
-Creates a heartbeat that this controller disposes during cleanup.
+Creates a heartbeat that this controller disposes after an abort or during cleanup.
 Use a separate heartbeat for each group of watches you want to resolve together.
 
 ```text
@@ -263,7 +275,7 @@ TaskController.size: number
 Module: `@typesec/runtime`
 
 Creates a child controller with an optional label for task paths.
-The parent tracks the child until disposal and passes its abort to the child.
+The parent tracks the child until disposal, passes its abort to the child and disposes of it.
 After an abort, the method throws the reason. After disposal, it throws an `AssertionException`.
 
 ```text
@@ -339,7 +351,7 @@ function getNodeEnv(): NodeEnv
 
 Module: `@typesec/runtime`
 
-Creates a heartbeat that resolves pending watches when the selected controller closes.
+Creates a heartbeat that resolves pending watches when the selected controller is aborted or disposed.
 The default is the active task controller. Dispose the heartbeat to resolve the watches early.
 
 ```text
@@ -407,8 +419,8 @@ function use(): TaskController
 
 Module: `@typesec/runtime`
 
-Returns a promise that resolves when the selected task controller is disposed.
-The default is the active controller. Aborting the task alone leaves the promise pending.
+Returns a promise that resolves when the selected task controller is aborted or disposed.
+The default is the active controller. An exit signal aborts all tasks, so a task can wait for it and then return.
 Use `heartbeat` to control when a group of watches resolves.
 
 ```text

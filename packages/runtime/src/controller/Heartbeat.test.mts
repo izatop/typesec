@@ -86,3 +86,69 @@ describe("Heartbeat disposal", () => {
         expect(next.disposed).toBeTrue();
     });
 });
+
+describe("Heartbeat abort", () => {
+    it("resolves the watches of a task and its children when the task is aborted", async () => {
+        await using controller = new TestController();
+        await using other = new TestController();
+        const own = new Heartbeat(controller).watch("own");
+        const nested = new Heartbeat(controller.spawn()).watch("nested");
+        const independent = new Heartbeat(other);
+
+        controller.abort("Shutdown");
+
+        expect(await Promise.all([own, nested])).toEqual(["own", "nested"]);
+        expect(controller.disposed).toBeFalse();
+        expect(independent.disposed).toBeFalse();
+    });
+
+    it("resolves a new watch at once after the abort", async () => {
+        await using controller = new TestController();
+        const previous = new Heartbeat(controller);
+
+        controller.abort("Shutdown");
+
+        expect(await previous.watch(1)).toBe(1);
+        expect(await new Heartbeat(controller).watch(2)).toBe(2);
+    });
+
+    it("removes its abort listener on disposal", async () => {
+        await using controller = new TestController();
+        using remove = spyOn(controller.signal, "removeEventListener");
+
+        new Heartbeat(controller).dispose();
+
+        expect(remove).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("Heartbeat in a chain of tasks", () => {
+    it.each(["abort", "disposeAsync"] as const)("resolves the watches of all descendants after %s", async (method) => {
+        await using root = new TestController();
+        const child = root.spawn();
+        const nested = child.spawn();
+        const deepest = nested.spawn();
+        const watches = [child, nested, deepest].map((task, level) => task.heartbeat().watch(level));
+
+        await root[method]();
+
+        expect(await Promise.all(watches)).toEqual([0, 1, 2]);
+    });
+
+    it.each(["abort", "disposeAsync"] as const)(
+        "keeps the watches of the parent and the sibling after %s of a task",
+        async (method) => {
+            await using root = new TestController();
+            const child = root.spawn();
+            const parent = root.heartbeat();
+            const sibling = root.spawn().spawn().heartbeat();
+            const nested = child.spawn().heartbeat();
+
+            await child[method]();
+
+            expect(nested.disposed).toBeTrue();
+            expect(parent.disposed).toBeFalse();
+            expect(sibling.disposed).toBeFalse();
+        },
+    );
+});

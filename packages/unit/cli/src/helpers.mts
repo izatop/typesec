@@ -1,4 +1,4 @@
-import {runtime, use} from "@typesec/runtime";
+import {use} from "@typesec/runtime";
 import {assert, AssertionException, type TaskResult} from "@typesec/the";
 import {RunnableAbstract, type RunnableMeta, type UnitEnv} from "@typesec/unit";
 
@@ -23,28 +23,13 @@ export async function loadUnit({dir, manifest}: WorkspacePackage): Promise<Runna
     return unit;
 }
 
-/**
- * Runs a unit in a task of its own and ends the task when the runtime receives an exit signal.
- * An abort does not dispose of a task, so a unit that waits for the disposal of its task would never stop.
- */
+/** Runs a unit in a task with the name of its package. The task releases its resources after the unit ends. */
 export async function runUnit(
     unit: RunnableUnit,
     {dir, manifest}: WorkspacePackage,
     env: UnitEnv,
 ): Promise<TaskResult> {
     await using controller = use().spawn(manifest.name);
-    let closing: Promise<void> | undefined;
 
-    const close = () => {
-        closing = controller.disposeAsync();
-    };
-
-    runtime().signal.addEventListener("abort", close, {once: true});
-    controller.defer(() => runtime().signal.removeEventListener("abort", close));
-
-    const result = await controller.with(() => unit.run({package: manifest, path: dir, env}));
-
-    await closing;
-
-    return result;
+    return await controller.with(() => unit.run({package: manifest, path: dir, env}));
 }

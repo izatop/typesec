@@ -55,7 +55,7 @@ export function signal(): AbortSignal {
 }
 
 /**
- * Creates a heartbeat that resolves pending watches when the selected controller closes.
+ * Creates a heartbeat that resolves pending watches when the selected controller is aborted or disposed.
  * The default is the active task controller. Dispose the heartbeat to resolve the watches early.
  *
  * @category runtime
@@ -67,8 +67,8 @@ export function heartbeat(controller: TaskController = use()): Heartbeat {
 }
 
 /**
- * Returns a promise that resolves when the selected task controller is disposed.
- * The default is the active controller. Aborting the task alone leaves the promise pending.
+ * Returns a promise that resolves when the selected task controller is aborted or disposed.
+ * The default is the active controller. An exit signal aborts all tasks, so a task can wait for it and then return.
  * Use `heartbeat` to control when a group of watches resolves.
  *
  * @category runtime

@@ -53,9 +53,9 @@ NODE_ENV=development bun --hot --no-env-file cli/unit @app/web
 
 ### Shutdown
 
-On `SIGINT` or `SIGTERM`, the command disposes of the task controller of the unit and waits until `run` ends.
+On `SIGINT` or `SIGTERM`, the runtime aborts the task of the unit. The command waits until `run` ends and then disposes of the task.
 In a [custom unit](../unit/doc/advanced-usage.md#define-a-runnable-unit), register cleanup with `use().defer`.
-Use `await watch()` or `return heartbeat().watch(null)` from `@typesec/runtime` to wait for disposal.
+Use `await watch()` or `return heartbeat().watch(null)` from `@typesec/runtime` to wait for the signal.
 The process has 60 seconds to end after the signal. Then the command exits with code 1. To change the time:
 
 ```sh

@@ -169,7 +169,7 @@ the resources of the task and then its own.
 - `spawn(label)` creates a child controller. The label appears in the task path that `TaskController.getPath(error)`
   returns.
 - `with(fn, controller)` calls a function in the context of a controller. It always returns a promise.
-- `watch()` returns a promise that resolves when the controller is disposed. Use `heartbeat()` to group
+- `watch()` returns a promise that resolves when the controller is aborted or disposed. Use `heartbeat()` to group
   watches and `heartbeat().watch(value)` to resolve a watch with a value.
 - A controller is an `AsyncDisposableStack`. Register cleanup with `use`, `adopt` or `defer`.
 
@@ -188,7 +188,7 @@ for (const item of items) {
 }
 ```
 
-- An abort does not dispose of a controller. `watch()` and `heartbeat()` continue to wait until disposal.
+- An abort resolves `watch()` and `heartbeat()`. It does not dispose of a controller: `run` does this when the task returns.
 - After an abort, `spawn` and `run` fail with the abort reason. Do not call them in cleanup.
 - `wait(delay)` rejects with an `AbortError`. Do not ignore this error in a loop: the next `wait` rejects
   immediately and the loop blocks the process.

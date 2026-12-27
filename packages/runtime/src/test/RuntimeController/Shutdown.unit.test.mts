@@ -3,7 +3,7 @@ import {afterEach, beforeEach, describe, expect, it, jest, type Mock, spyOn} fro
 import {fn} from "@typesec/the";
 
 import type {RuntimeController} from "../../controller/RuntimeController.mts";
-import {use} from "../../runtime.mts";
+import {use, watch} from "../../runtime.mts";
 import {importRuntime} from "../importRuntime.mts";
 
 async function waitForAbort(): Promise<null> {
@@ -83,6 +83,22 @@ describe("RuntimeController shutdown", () => {
         await finished;
 
         expect(events).toEqual(["released"]);
+        expect(exit).not.toHaveBeenCalled();
+    });
+
+    it("releases a task that waits in watch() after the signal", async () => {
+        const finished = runtime.start(async () => {
+            use().defer(() => void events.push("task released"));
+            await watch();
+            events.push("stopped");
+
+            return null;
+        });
+
+        process.emit("SIGTERM", "SIGTERM");
+        await finished;
+
+        expect(events).toEqual(["stopped", "task released", "released"]);
         expect(exit).not.toHaveBeenCalled();
     });
 

@@ -15,7 +15,7 @@ Check the pinned contracts of `main`, `runtime`, `use` and `TaskController.run`.
 3. Use `run` for a child task. Its result must be disposable, null or undefined. The controller releases
    a returned resource before the caller resumes. Avoid registering the same cleanup twice.
 4. For work that must stop on process shutdown, pass `use().signal`. A parent passes its abort to its live children.
-   An abort does not dispose of a task: `watch()` still waits for disposal. After an abort, `spawn` and `run` fail.
+   An abort resolves `watch()` but does not dispose of the task: return from it. After an abort, `spawn` and `run` fail.
 
 ```ts
 import {main, runtime, use} from "@typesec/runtime";

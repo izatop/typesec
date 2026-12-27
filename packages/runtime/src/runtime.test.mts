@@ -10,7 +10,7 @@ describe("runtime", () => {
         expect(use()).toBe(runtime());
     });
 
-    it("uses the active task signal and settles watches on disposal but not on abort", async () => {
+    it("uses the active task signal and settles watches on abort before the disposal", async () => {
         await using child = runtime().spawn();
         const group = await child.with(() => heartbeat());
         const {closed} = await child.with(() => ({closed: watch()}));
@@ -20,15 +20,15 @@ describe("runtime", () => {
         expect(signal()).toBe(runtime().signal);
         expect(await child.with(() => signal())).toBe(child.signal);
 
-        child.abort();
         await Promise.resolve();
         expect(group.disposed).toBeFalse();
         expect(settled).not.toHaveBeenCalled();
 
-        await child.disposeAsync();
+        child.abort();
         await closed;
         expect(group.disposed).toBeTrue();
         expect(settled).toHaveBeenCalledTimes(1);
+        expect(child.disposed).toBeFalse();
     });
 
     it("binds explicit watches and controller heartbeats to the selected child", async () => {

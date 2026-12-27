@@ -15,6 +15,25 @@ adds what is missing and asks before replacing differing files and scripts, exce
 and obsolete file-line migrations. Those run automatically with a backup, including without a terminal. Run sync first, then go through
 the entries for what it does not cover. See the [bootstrap guide](../packages/bootstrap/README.md).
 
+## 2026-12-27 — Abort resolves `watch()`
+
+`watch()` and `heartbeat().watch(value)` now resolve when their task is aborted and not only when it is disposed.
+A task that waits for them stops on `SIGINT` and `SIGTERM` with `main` and with `cli/unit`. `cli/unit` no longer disposes of
+the task at the signal: the unit finishes its work first, and then the task releases its resources.
+
+- Migrate: if a unit waits only for a callback from `use().defer`, replace this wait with `await watch()`. If code must
+  wait for the disposal of a controller after its abort, use a promise that `controller.defer` resolves.
+- Check: stop each service with `SIGTERM`. It exits with code 0 before the grace period ends.
+
+## 2026-12-27 — Disposal of child controllers
+
+The disposal of a `TaskController` now also disposes of its live children. The children go first and at the same time,
+then the controller releases its own resources. An error in one child does not stop the others.
+
+- Migrate: do not use a child from `spawn` after the disposal of its parent. The host waits five seconds for the release
+  of the runtime, and this time now includes all children. Manual disposal of a child still works.
+- Check: `bun run check` passes. Stop each service with `SIGTERM`: it exits with code 0.
+
 ## 2026-12-27 — Validated unit environment
 
 Each unit has a Zod schema that checks the environment after `meta.environment` and supplies defaults.
