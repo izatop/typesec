@@ -1,6 +1,6 @@
 import {heartbeat, use} from "@typesec/runtime";
 import type {TaskResult} from "@typesec/the";
-import {withDisposable} from "@typesec/the/disposable";
+import {toDisposable} from "@typesec/the/disposable";
 import {wrap} from "@typesec/tracer";
 import {
     RunnableAbstract,
@@ -97,7 +97,7 @@ export class WebUnit<TEnv extends WebEnv = WebEnv> extends RunnableAbstract<WebU
         const hb = heartbeat();
         const server = this.createServer(context, routes);
 
-        return hb.watch(withDisposable(server, () => server.stop()));
+        return hb.watch(toDisposable(() => server.stop()));
     }
 
     protected createServer(context: RunningContext<TEnv>, routes: LoadedRoute[]): Bun.Server<unknown> {
