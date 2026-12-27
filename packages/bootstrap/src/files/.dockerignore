@@ -12,7 +12,6 @@
 
 # The TypeSec commands. In a project that uses TypeSec, `cli` is a link to the submodule.
 !cli
-!vendor/*/cli/unit.mts
 !vendor/*/cli/tsconfig.json
 
 # The packages, at any depth under packages/ (`**` also matches no directory at all, which covers
