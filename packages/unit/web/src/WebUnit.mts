@@ -1,5 +1,6 @@
 import {heartbeat, use} from "@typesec/runtime";
 import type {TaskResult} from "@typesec/the";
+import {withDisposable} from "@typesec/the/disposable";
 import {wrap} from "@typesec/tracer";
 import {
     RunnableAbstract,
@@ -8,7 +9,7 @@ import {
     type UnitConstructorArgs,
     type UnitMeta,
 } from "@typesec/unit";
-import type {BunRequest} from "bun";
+import {type BunRequest} from "bun";
 
 import {DEFAULT_STATUSES, toHeaders, toStatus} from "./errors.mts";
 import {pipe} from "./pipelines.mts";
@@ -94,9 +95,9 @@ export class WebUnit<TEnv extends WebEnv = WebEnv> extends RunnableAbstract<WebU
         const routes = await loadRoutes(this.meta.indexer.entries());
 
         const hb = heartbeat();
-        hb.use(this.createServer(context, routes));
+        const server = this.createServer(context, routes);
 
-        return hb.watch(null);
+        return hb.watch(withDisposable(server, () => server.stop()));
     }
 
     protected createServer(context: RunningContext<TEnv>, routes: LoadedRoute[]): Bun.Server<unknown> {
