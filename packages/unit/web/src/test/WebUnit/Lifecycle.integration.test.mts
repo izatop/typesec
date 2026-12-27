@@ -29,7 +29,11 @@ describe("WebUnit lifecycle", () => {
 
         await controller.disposeAsync();
 
-        expect(await finished).toBeNull();
+        // The caller releases the result, as the runtime does for its tasks. The release stops the server.
+        {
+            await using _server = await finished;
+        }
+
         await expect(fetch(web.url)).rejects.toThrow();
     });
 
@@ -52,7 +56,11 @@ describe("WebUnit lifecycle", () => {
 
             await controller.disposeAsync();
 
-            expect(await finished).toBeNull();
+            {
+                await using _server = await finished;
+            }
+
+            await expect(fetch("http://localhost/", {unix})).rejects.toThrow();
         } finally {
             await rm(dir, {recursive: true, force: true});
         }
