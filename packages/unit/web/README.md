@@ -310,7 +310,8 @@ Loads all routes and starts an HTTP server for them. The promise resolves when t
 for example by an exit signal, or disposed. The disposal of the task stops the server and waits for the
 requests in progress.
 The promise rejects before the server starts if a file name is invalid, two files handle the same requests,
-a module fails to load, or its default export was not created with `pipe`.
+a module fails to load, or its default export was not created with `pipe`. It also rejects if the task
+is aborted or disposed while the routes load.
 
 ```text
 WebUnit.run(context: RunningContext<TEnv>): Promise<TaskResult>

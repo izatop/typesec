@@ -1,8 +1,9 @@
-import {afterEach, beforeEach, describe, expect, it} from "bun:test";
+import {afterEach, beforeEach, describe, expect, it, spyOn} from "bun:test";
 import {mkdtemp, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
+import {runtime} from "@typesec/runtime";
 import {AssertionException} from "@typesec/the";
 import {isXEqualToY} from "@typesec/the/test";
 import {PathIndexer, unit, type UnitMeta} from "@typesec/unit";
@@ -124,5 +125,25 @@ describe("WebUnit.run", () => {
         const broken = unit(WebUnit, {indexer});
 
         await expect(broken.run({package: {}, path: dir, env: broken.resolveEnv()})).rejects.toThrow(message);
+    });
+    it.each([
+        {method: "abort", message: "Task aborted"},
+        {method: "disposeAsync", message: "has been disposed"},
+    ] as const)("does not start the server after $method while the routes load", async ({method, message}) => {
+        await Bun.write(join(dir, "a.mts"), valid);
+
+        const indexer = new PathIndexer({dir, path: join(dir, "@indexer.mts")} as ImportMeta);
+        const web = unit(WebUnit, {indexer});
+        using serve = spyOn(Bun, "serve");
+        await using controller = runtime().spawn("Web");
+
+        const finished = controller.with(() =>
+            web.run({package: {}, path: dir, env: web.resolveEnv({LISTEN: "127.0.0.1:0"})}),
+        );
+        const rejection = expect(finished).rejects.toThrow(message);
+        await controller[method]();
+
+        await rejection;
+        expect(serve).not.toHaveBeenCalled();
     });
 });

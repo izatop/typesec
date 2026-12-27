@@ -88,13 +88,18 @@ export class WebUnit<TEnv extends WebEnv = WebEnv> extends RunnableAbstract<WebU
      * for example by an exit signal, or disposed. The disposal of the task stops the server and waits for the
      * requests in progress.
      * The promise rejects before the server starts if a file name is invalid, two files handle the same requests,
-     * a module fails to load, or its default export was not created with `pipe`.
+     * a module fails to load, or its default export was not created with `pipe`. It also rejects if the task
+     * is aborted or disposed while the routes load.
      *
      * @category unit
      */
     public async run(context: RunningContext<TEnv>): Promise<TaskResult> {
         const controller = use();
         const routes = await loadRoutes(this.meta.indexer.entries());
+
+        // The task can end while the routes load. A disposed task cannot stop the server.
+        controller.livenessAssertion();
+
         const server = this.createServer(context, routes);
         controller.defer(() => server.stop());
 
