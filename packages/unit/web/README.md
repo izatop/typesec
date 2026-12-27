@@ -306,7 +306,9 @@ export default base.pipe(({request, headers}) => new Response(request.url, {head
 
 Module: `@unit/web`
 
-Loads all routes, starts an HTTP server for them and stops it when the current task ends.
+Loads all routes and starts an HTTP server for them. The promise resolves when the current task is aborted,
+for example by an exit signal, or disposed. The disposal of the task stops the server and waits for the
+requests in progress.
 The promise rejects before the server starts if a file name is invalid, two files handle the same requests,
 a module fails to load, or its default export was not created with `pipe`.
 

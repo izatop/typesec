@@ -1,6 +1,5 @@
-import {heartbeat, use} from "@typesec/runtime";
+import {use} from "@typesec/runtime";
 import type {TaskResult} from "@typesec/the";
-import {toAsyncDisposable} from "@typesec/the/disposable";
 import {wrap} from "@typesec/tracer";
 import {
     RunnableAbstract,
@@ -85,19 +84,21 @@ export class WebUnit<TEnv extends WebEnv = WebEnv> extends RunnableAbstract<WebU
     public readonly pipe = pipe;
 
     /**
-     * Loads all routes, starts an HTTP server for them and stops it when the current task ends.
+     * Loads all routes and starts an HTTP server for them. The promise resolves when the current task is aborted,
+     * for example by an exit signal, or disposed. The disposal of the task stops the server and waits for the
+     * requests in progress.
      * The promise rejects before the server starts if a file name is invalid, two files handle the same requests,
      * a module fails to load, or its default export was not created with `pipe`.
      *
      * @category unit
      */
     public async run(context: RunningContext<TEnv>): Promise<TaskResult> {
+        const controller = use();
         const routes = await loadRoutes(this.meta.indexer.entries());
-
-        const hb = heartbeat();
         const server = this.createServer(context, routes);
+        controller.defer(() => server.stop());
 
-        return hb.watch(toAsyncDisposable(() => server.stop()));
+        return controller.heartbeat().watch(null);
     }
 
     protected createServer(context: RunningContext<TEnv>, routes: LoadedRoute[]): Bun.Server<unknown> {
