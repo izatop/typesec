@@ -15,8 +15,8 @@
   every `test()` into a separate file. Shared fixtures stay in `test/`. A mixed suite that uses real external services
   is integration until its independent cases are separated.
 - Unit tests run independently of real external services; isolated temporary filesystem fixtures
-  are acceptable. Integration tests use real PostgreSQL, Redis, S3 or HTTP, including local HTTP
-  servers serving synthetic fixtures.
+  are acceptable. Integration tests use real PostgreSQL, Redis, S3, HTTP or Git, including local HTTP
+  servers serving synthetic fixtures and clones of a local repository.
 
 ## Test selection
 
