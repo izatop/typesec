@@ -1,4 +1,4 @@
-import {describe, expect, it} from "bun:test";
+import {describe, expect, it, mock} from "bun:test";
 
 import {runtime} from "@typesec/runtime";
 import {ApplicationException, AssertionException} from "@typesec/the";
@@ -217,7 +217,8 @@ describe("ResourceContainer disposal", () => {
 
     it("waits for the other cleanups if one of them fails", async () => {
         const error = new Error("busy");
-        let released = false;
+        const pending = Promise.withResolvers<void>();
+        const settled = mock();
         const resources = [
             {
                 [Symbol.dispose]() {
@@ -225,10 +226,7 @@ describe("ResourceContainer disposal", () => {
                 },
             },
             {
-                async [Symbol.asyncDispose]() {
-                    await Bun.sleep(5);
-                    released = true;
-                },
+                [Symbol.asyncDispose]: () => pending.promise,
             },
         ];
 
@@ -237,8 +235,14 @@ describe("ResourceContainer disposal", () => {
         await container.resolve();
         await container.resolve();
 
-        await expect(container.disposeAsync()).rejects.toBe(error);
-        expect(released).toBeTrue();
+        const disposal = container.disposeAsync();
+        disposal.catch(settled);
+
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(settled).not.toHaveBeenCalled();
+
+        pending.resolve();
+        await expect(disposal).rejects.toBe(error);
     });
 
     it("reports all cleanup failures together", async () => {

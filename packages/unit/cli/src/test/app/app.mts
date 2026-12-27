@@ -12,7 +12,6 @@ import z from "zod";
 
 const AppEnvSchema = UnitEnvSchema.extend({
     APP_FAILURE: z.string().optional(),
-    APP_HANG: z.stringbool().default(false),
 });
 
 type AppEnv = z.output<typeof AppEnvSchema>;
@@ -24,7 +23,7 @@ class AppUnit extends RunnableAbstract<RunnableMeta, AppEnv> {
     }
 
     public async run(context: RunningContext<AppEnv>): Promise<null> {
-        const {APP_FAILURE, APP_HANG} = context.env;
+        const {APP_FAILURE} = context.env;
 
         if (APP_FAILURE) {
             throw new Error(APP_FAILURE);
@@ -33,9 +32,8 @@ class AppUnit extends RunnableAbstract<RunnableMeta, AppEnv> {
         // A pending promise does not keep the process alive, unlike the server of a real unit.
         const keepAlive = setInterval(() => {}, 1000);
 
-        use().defer(async () => {
+        use().defer(() => {
             clearInterval(keepAlive);
-            await Bun.sleep(APP_HANG ? 4_000 : 10);
             console.log("released");
         });
 

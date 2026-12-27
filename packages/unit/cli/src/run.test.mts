@@ -1,20 +1,20 @@
-import {expect, test} from "bun:test";
+import {afterEach, beforeAll, beforeEach, describe, expect, type Mock, spyOn, test} from "bun:test";
 import path from "node:path";
 
-function start(name: string, env: Record<string, string> = {}, args: string[] = [], flags: string[] = []) {
-    return Bun.spawn(["bun", "./run", ...flags, name, ...args], {
-        cwd: import.meta.dir,
-        env: {...process.env, NODE_ENV: "production", ...env},
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-    });
-}
+import {program} from "@commander-js/extra-typings";
+import {RuntimeController} from "@typesec/runtime";
 
+// Only a real process shows that `./run` starts the command and that the process ends by itself.
 test.each(["SIGINT", "SIGTERM"] as const)(
     "runs the unit of a package until %s and waits for its cleanup",
     async (signal) => {
-        await using proc = start("@unit/cli-test");
+        await using proc = Bun.spawn(["bun", "./run", "@unit/cli-test"], {
+            cwd: import.meta.dir,
+            env: {...process.env, NODE_ENV: "production"},
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "ignore",
+        });
         const decoder = new TextDecoder();
         let output = "";
 
@@ -37,60 +37,69 @@ test.each(["SIGINT", "SIGTERM"] as const)(
     20_000,
 );
 
-test("accepts several arguments after the package", async () => {
-    await using proc = start("@unit/cli-test", {APP_FAILURE: "Port is busy"}, ["one", "two", "--three"]);
-    const [out, err] = await Promise.all([proc.stdout.text(), proc.stderr.text()]);
+describe("command line", () => {
+    // Without the types of the settings, a test can assign an invalid value.
+    const env: Record<string, string | undefined> = process.env;
+    const names = ["APP_FAILURE", "SHUTDOWN_TIMEOUT"] as const;
+    const previous = names.map((name) => [name, env[name]] as const);
+    let start: Mock<typeof RuntimeController.start>;
 
-    expect(await proc.exited).toBe(1);
-    expect(out + err).toContain("Port is busy");
-}, 20_000);
+    const run = (...args: string[]) => program.parseAsync(args, {from: "user"});
 
-test("exits with code 1 if the unit fails", async () => {
-    await using proc = start("@unit/cli-test", {APP_FAILURE: "Port is busy"});
-    const [out, err] = await Promise.all([proc.stdout.text(), proc.stderr.text()]);
+    beforeAll(async () => {
+        // The module parses the arguments of the test process on import.
+        using _parse = spyOn(program, "parseAsync").mockResolvedValue(program);
+        await import("./run.mjs");
+    });
 
-    expect(await proc.exited).toBe(1);
-    expect(out + err).toContain("Port is busy");
-}, 20_000);
+    beforeEach(() => {
+        names.forEach((name) => delete env[name]);
+        start = spyOn(RuntimeController, "start").mockResolvedValue(undefined);
+    });
 
-test("exits with code 1 if the workspace has no such package", async () => {
-    await using proc = start("@unit/missing");
-    const err = await proc.stderr.text();
+    afterEach(() => {
+        start.mockRestore();
 
-    expect(await proc.exited).toBe(1);
-    expect(err).toContain('No package "@unit/missing" in the workspace');
-}, 20_000);
-
-test.each<{title: string; flags: string[]; env: Record<string, string>}>([
-    {title: "the flag", flags: ["--shutdown-timeout", "200ms"], env: {SHUTDOWN_TIMEOUT: "1h"}},
-    {title: "the flag before the command run", flags: ["--shutdown-timeout", "200ms", "run"], env: {}},
-    {title: "the flag of the command run", flags: ["run", "--shutdown-timeout", "200ms"], env: {}},
-    {title: "SHUTDOWN_TIMEOUT", flags: [], env: {SHUTDOWN_TIMEOUT: "200ms"}},
-])(
-    "ends a hanging process after the time from $title",
-    async ({flags, env}) => {
-        await using proc = start("@unit/cli-test", {...env, APP_HANG: "1"}, [], flags);
-        let output = "";
-
-        for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) {
-            if (!output) {
-                proc.kill("SIGTERM");
-            }
-
-            output += chunk;
+        for (const [name, value] of previous) {
+            if (value === undefined) delete env[name];
+            else env[name] = value;
         }
+    });
 
-        expect(await proc.exited).toBe(1);
-        expect(output).not.toContain("released");
-    },
-    20_000,
-);
+    test.each([{args: []}, {args: ["one", "two", "--three"]}])(
+        "passes a failure of the unit to the runtime with the arguments %j",
+        async ({args}) => {
+            env.APP_FAILURE = "Port is busy";
 
-test("rejects an invalid shutdown timeout before the unit starts", async () => {
-    await using proc = start("@unit/cli-test", {SHUTDOWN_TIMEOUT: "5M"});
-    const [out, err] = await Promise.all([proc.stdout.text(), proc.stderr.text()]);
+            await run("@unit/cli-test", ...args);
 
-    expect(await proc.exited).toBe(1);
-    expect(out).toBe("");
-    expect(err).toContain("Invalid SHUTDOWN_TIMEOUT");
-}, 20_000);
+            expect(start).toHaveBeenCalledTimes(1);
+            await expect(start.mock.calls[0]![0]()).rejects.toThrow("Port is busy");
+        },
+    );
+
+    test("rejects a package that is not in the workspace", async () => {
+        await expect(run("@unit/missing")).rejects.toThrow('No package "@unit/missing" in the workspace');
+        expect(start).not.toHaveBeenCalled();
+    });
+
+    test.each<{title: string; flags: string[]; value?: string}>([
+        {title: "the flag", flags: ["--shutdown-timeout", "200ms"], value: "1h"},
+        {title: "the flag before the command run", flags: ["--shutdown-timeout", "200ms", "run"]},
+        {title: "the flag of the command run", flags: ["run", "--shutdown-timeout", "200ms"]},
+        {title: "SHUTDOWN_TIMEOUT", flags: [], value: "200ms"},
+    ])("limits the shutdown to the time from $title", async ({flags, value}) => {
+        if (value) env.SHUTDOWN_TIMEOUT = value;
+
+        await run(...flags, "@unit/cli-test");
+
+        expect(start.mock.calls.map(([, options]) => options)).toEqual([{shutdownTimeout: "200ms"}]);
+    });
+
+    test("rejects an invalid shutdown timeout before the unit starts", async () => {
+        env.SHUTDOWN_TIMEOUT = "5M";
+
+        await expect(run("@unit/cli-test")).rejects.toThrow("Invalid SHUTDOWN_TIMEOUT");
+        expect(start).not.toHaveBeenCalled();
+    });
+});

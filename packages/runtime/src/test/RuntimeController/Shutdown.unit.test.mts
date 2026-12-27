@@ -1,143 +1,147 @@
-import {afterEach, beforeEach, describe, expect, it} from "bun:test";
-import {mkdtemp, rm} from "node:fs/promises";
-import {tmpdir} from "node:os";
-import path from "node:path";
+import {afterEach, beforeEach, describe, expect, it, jest, type Mock, spyOn} from "bun:test";
 
-let dir: string;
+import {fn} from "@typesec/the";
 
-beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "runtime-shutdown-"));
-});
+import type {RuntimeController} from "../../controller/RuntimeController.mts";
+import {use} from "../../runtime.mts";
+import {importRuntime} from "../importRuntime.mts";
 
-afterEach(async () => {
-    await rm(dir, {recursive: true, force: true});
-});
+async function waitForAbort(): Promise<null> {
+    await use().wait(60_000);
 
-/**
- * Runs the task body in `main` and optionally sends SIGTERM after the body prints "ready".
- * Returns the exit code, or "running" if the process does not end.
- */
-async function run(body: string, signal?: NodeJS.Signals, limit = 3000) {
-    const file = path.join(dir, "entry.mts");
-    const runtime = JSON.stringify(path.resolve(import.meta.dir, "../../index.mts"));
-    await Bun.write(
-        file,
-        `import {main, runtime, use} from ${runtime};
-
-        // A pending promise does not keep the process alive.
-        const keepAlive = setInterval(() => {}, 1000);
-
-        void main(async () => {
-            runtime().defer(() => {
-                clearInterval(keepAlive);
-                console.log("released");
-            });
-            ${body}
-
-            return null;
-        });`,
-    );
-
-    await using proc = Bun.spawn(["bun", file], {
-        env: {...process.env, NODE_ENV: "production"},
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "ignore",
-    });
-
-    let output = "";
-    let sent = false;
-    const read = (async () => {
-        for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) {
-            output += chunk;
-
-            if (signal && !sent && /^ready$/m.test(output)) {
-                sent = true;
-                proc.kill(signal);
-            }
-        }
-    })();
-
-    const code = await Promise.race([proc.exited, Bun.sleep(limit).then(() => "running" as const)]);
-
-    if (code === "running") {
-        proc.kill("SIGKILL");
-    }
-
-    await read;
-
-    return {code, events: output.match(/^(ready|stopped|released)$/gm) ?? []};
+    return null;
 }
 
 describe("RuntimeController shutdown", () => {
+    let runtime: typeof RuntimeController;
+    let exit: Mock<typeof process.exit>;
+    let events: string[];
+
+    beforeEach(async () => {
+        runtime = await importRuntime("production");
+        events = [];
+        runtime.use().defer(() => void events.push("released"));
+
+        jest.useFakeTimers();
+        exit = spyOn(process, "exit").mockImplementation(fn.stub());
+    });
+
+    afterEach(() => {
+        runtime.use().getHost().dispose();
+        exit.mockRestore();
+        jest.useRealTimers();
+    });
+
     it("lets a nested task finish its work when use().signal aborts", async () => {
-        const result = await run(
-            `await use().run(async () => {
-                const {signal} = use();
-                console.log("ready");
+        const saved = Promise.withResolvers<void>();
+        const finished = runtime.start(async () => {
+            await use().run(async () => {
+                const aborted = Promise.withResolvers<void>();
+                use().signal.addEventListener("abort", () => aborted.resolve(), {once: true});
+                events.push("ready");
 
-                while (!signal.aborted) {
-                    await Bun.sleep(5);
-                }
+                await aborted.promise;
+                events.push("aborted");
+                await saved.promise;
+                events.push("stopped");
 
-                console.log("stopped");
-            });`,
-            "SIGTERM",
-        );
+                return null;
+            });
 
-        expect(result).toEqual({code: 0, events: ["ready", "stopped", "released"]});
-    }, 10_000);
+            return null;
+        });
 
-    it("exits with code 0 if the signal interrupts a wait and the task does not catch the abort", async () => {
-        const result = await run(`console.log("ready"); await use().wait(60_000);`, "SIGTERM");
+        process.emit("SIGTERM", "SIGTERM");
+        await Promise.resolve();
+        expect(events).toEqual(["ready", "aborted"]);
 
-        expect(result).toEqual({code: 0, events: ["ready", "released"]});
-    }, 10_000);
+        saved.resolve();
+        await finished;
 
-    it("exits with code 0 if the task wraps the abort in its own error", async () => {
-        const result = await run(
-            `console.log("ready");
-            await use().wait(60_000).catch((cause) => {
+        expect(events).toEqual(["ready", "aborted", "stopped", "released"]);
+        expect(exit).not.toHaveBeenCalled();
+    });
+
+    it("does not request an error code if the signal interrupts a wait and the task does not catch the abort", async () => {
+        const finished = runtime.start(waitForAbort);
+
+        process.emit("SIGTERM", "SIGTERM");
+        await finished;
+
+        expect(events).toEqual(["released"]);
+        expect(exit).not.toHaveBeenCalled();
+    });
+
+    it("does not request an error code if the task wraps the abort in its own error", async () => {
+        const finished = runtime.start(() =>
+            waitForAbort().catch((cause) => {
                 throw new Error("Import interrupted", {cause});
-            });`,
-            "SIGTERM",
+            }),
         );
 
-        expect(result).toEqual({code: 0, events: ["ready", "released"]});
-    }, 10_000);
+        process.emit("SIGTERM", "SIGTERM");
+        await finished;
+
+        expect(events).toEqual(["released"]);
+        expect(exit).not.toHaveBeenCalled();
+    });
 
     it("exits with code 1 if the task fails for another reason after the signal", async () => {
-        const result = await run(
-            `const aborted = new Promise((resolve) => runtime().signal.addEventListener("abort", resolve));
-            console.log("ready");
-            await aborted;
-            throw new Error("Cannot save the state");`,
-            "SIGTERM",
-        );
+        const work = Promise.withResolvers<null>();
+        const finished = runtime.start(() => work.promise);
 
-        expect(result).toEqual({code: 1, events: ["ready", "released"]});
-    }, 10_000);
+        process.emit("SIGTERM", "SIGTERM");
+        work.reject(new Error("Cannot save the state"));
+        await finished;
 
-    it.each([
-        {title: "a successful task", body: "", signal: undefined},
-        {
-            title: "a shutdown signal",
-            body: `console.log("ready"); await use().wait(60_000);`,
-            signal: "SIGTERM" as const,
-        },
-    ])(
-        "exits with code 2 if a timer stays open after $title",
-        async ({body, signal}) => {
-            const result = await run(`setInterval(() => {}, 1000); ${body}`, signal, 8_000);
-
-            expect(result).toEqual({code: 2, events: signal ? ["ready", "released"] : ["released"]});
-        },
-        12_000,
-    );
+        expect(events).toEqual(["released"]);
+        expect(exit.mock.calls).toEqual([[1]]);
+    });
 
     it("exits with code 1 if a task aborts without a signal and does not catch the abort", async () => {
-        const result = await run(`use().abort("Cancelled"); await use().wait(60_000);`);
+        await runtime.start(async () => {
+            use().abort("Cancelled");
 
-        expect(result).toEqual({code: 1, events: ["released"]});
-    }, 10_000);
+            return waitForAbort();
+        });
+
+        expect(events).toEqual(["released"]);
+        expect(exit.mock.calls).toEqual([[1]]);
+    });
+
+    it.each([
+        {title: "the default 60 seconds", options: undefined, limit: 60_000},
+        {title: "the time from shutdownTimeout", options: {shutdownTimeout: "50s"} as const, limit: 50_000},
+    ])("exits with code 1 if the task does not end within $title after the signal", async ({options, limit}) => {
+        const work = Promise.withResolvers<null>();
+        const finished = runtime.start(() => work.promise, options);
+
+        // The limit starts at the signal, not at the start of the task.
+        jest.advanceTimersByTime(limit);
+        process.emit("SIGTERM", "SIGTERM");
+
+        jest.advanceTimersByTime(limit - 1);
+        expect(exit).not.toHaveBeenCalled();
+
+        jest.advanceTimersByTime(1);
+        expect(exit.mock.calls).toEqual([[1]]);
+        expect(events).toEqual([]);
+
+        work.resolve(null);
+        await finished;
+    });
+
+    it("exits with code 2 if the process is still alive five seconds after a shutdown signal and the release", async () => {
+        const finished = runtime.start(waitForAbort);
+
+        process.emit("SIGTERM", "SIGTERM");
+        await finished;
+        expect(events).toEqual(["released"]);
+
+        jest.advanceTimersByTime(4_999);
+        expect(exit).not.toHaveBeenCalled();
+
+        jest.advanceTimersByTime(1);
+        expect(exit.mock.calls).toEqual([[2]]);
+    });
 });

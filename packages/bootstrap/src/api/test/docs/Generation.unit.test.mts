@@ -1,18 +1,27 @@
-import {afterEach, beforeEach, describe, expect, test} from "bun:test";
+import {afterEach, beforeEach, describe, expect, spyOn, test} from "bun:test";
 import {mkdtemp, rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 
-const bin = path.resolve(import.meta.dir, "../../../../bin/typesec-api");
+import {apiCommand} from "../../command.mjs";
 
 describe("api docs", () => {
     let root: string;
     const file = (relative: string) => Bun.file(path.join(root, "packages", relative));
     const readme = () => file("tools/README.md");
-    const run = (...args: string[]) => {
-        const result = Bun.spawnSync([process.execPath, bin, "docs", ...args], {cwd: root});
+    const run = async (...args: string[]) => {
+        using _cwd = spyOn(process, "cwd").mockReturnValue(root);
+        using write = spyOn(process.stdout, "write").mockReturnValue(true);
+        const previous = process.exitCode;
 
-        return {code: result.exitCode, output: result.stdout.toString() + result.stderr.toString()};
+        try {
+            process.exitCode = 0;
+            await apiCommand("typesec-api").parseAsync(["docs", ...args], {from: "user"});
+
+            return {code: process.exitCode, output: write.mock.calls.map(([text]) => text).join("")};
+        } finally {
+            process.exitCode = previous ?? 0;
+        }
     };
 
     beforeEach(async () => {
@@ -67,7 +76,7 @@ export const array = {count};
             ].join("\n"),
         );
 
-        expect(run("--package", "tools").code).toBe(0);
+        expect((await run("--package", "tools")).code).toBe(0);
         const text = await readme().text();
 
         expect(text).toContain("# @example/tools\n\nCount items.");
@@ -89,17 +98,17 @@ export const array = {count};
     });
 
     test("reports missing and stale files without writing and leaves current files unchanged", async () => {
-        expect(run("--check").code).toBe(1);
+        expect((await run("--check")).code).toBe(1);
         expect(await readme().exists()).toBeFalse();
 
-        expect(run().code).toBe(0);
-        expect(run("--check").code).toBe(0);
-        expect(run().output).toBe("");
+        expect((await run()).code).toBe(0);
+        expect((await run("--check")).code).toBe(0);
+        expect((await run()).output).toBe("");
         expect(await file("other/README.md").text()).not.toContain("## Table of contents");
 
         const before = await readme().text();
         await Bun.write(file("tools/doc/architecture.md"), "## Model\n\nOne input.");
-        const stale = run("--package", "@example/tools", "--check");
+        const stale = await run("--package", "@example/tools", "--check");
 
         expect(stale.code).toBe(1);
         expect(stale.output).toContain("Outdated packages/tools/README.md");
@@ -109,40 +118,40 @@ export const array = {count};
     test("protects manual files and validates all packages before writing", async () => {
         await Bun.write(readme(), "# Handwritten");
 
-        expect(run().code).toBe(1);
+        expect((await run()).code).toBe(1);
         expect(await readme().text()).toBe("# Handwritten");
         expect(await file("other/README.md").exists()).toBeFalse();
     });
 
     test("rejects partial and ambiguous package names", async () => {
-        expect(run("--package", "tool").code).toBe(1);
+        expect((await run("--package", "tool")).code).toBe(1);
         await Bun.write(file("other/package.json"), JSON.stringify({name: "@other/tools", description: "Other."}));
 
-        expect(run("--package", "tools").code).toBe(1);
-        expect(run("--package", "@example/tools").code).toBe(0);
+        expect((await run("--package", "tools")).code).toBe(1);
+        expect((await run("--package", "@example/tools")).code).toBe(0);
         expect(await file("other/README.md").exists()).toBeFalse();
     });
 
     test("reports an unnamed package before indexing symbols", async () => {
         await Bun.write(file("other/package.json"), JSON.stringify({description: "Other."}));
 
-        expect(run().output).toContain("requires a name");
+        expect((await run()).output).toContain("requires a name");
         expect(await readme().exists()).toBeFalse();
     });
 
     test("rejects guide titles that would duplicate a generated anchor", async () => {
         await Bun.write(file("tools/doc/architecture.md"), "## API reference");
 
-        expect(run().output).toContain("duplicate heading");
+        expect((await run()).output).toContain("duplicate heading");
         expect(await readme().exists()).toBeFalse();
     });
 
     test("reports a missing description or malformed guide before creating a README", async () => {
         await Bun.write(file("other/package.json"), JSON.stringify({name: "@example/other"}));
-        expect(run().output).toContain("requires a description");
+        expect((await run()).output).toContain("requires a description");
 
         await Bun.write(file("tools/doc/quick-start.md"), "# Title");
-        expect(run("--package", "tools").output).toContain("level-two heading");
+        expect((await run("--package", "tools")).output).toContain("level-two heading");
         expect(await readme().exists()).toBeFalse();
     });
 });
